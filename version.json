@@ -3,6 +3,6 @@
   "versionName": "1.0.12",
   "appName": "小羽水印相机",
   "notes": "1. 修复拖动排序时把行文本拖进输入框的问题：以前长按一行拖到另一行上，\"problem\"/\"content\" 这类文本会被插进对方的栏目名或内容里（所以出现\"天气prob\"、检查问题变成 content）\n2. 栏目名限制 6 字改用输入过滤器，不再在输入过程中改写文字，中文输入法不再串字、丢字\n3. 历史已串的数据启动时自动清掉：栏目名里的英文字母、内容里恰好是 content/problem 这类字段名的，会恢复成默认\n4. 拖动排序仍为长按一行拖动，松手即换位置",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.12.apk",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.12b.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
