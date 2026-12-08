@@ -1,8 +1,8 @@
 {
-  "versionCode": 7,
-  "versionName": "1.0.6",
+  "versionCode": 8,
+  "versionName": "1.0.7",
   "appName": "小羽水印相机",
-  "notes": "1. 新增「水印样式方案」：内置常规巡检 / 质量问题 / 纯留痕三套，可另存新样式、随时切换、长按删除\n2. 拍照页点右上角样式名即可快速切换；加水印页顶部也有「样式」入口\n3. 拖动改过的位置和大小会记到当前样式，切回来还是原来那样\n4. 样式只管版式和项目信息，检查问题与天气按当前内容保留\n5. 修复：缩放手柄点不中、连续输入反复写盘、切页仍刷时间、保存失败留空图等\n6. 优化：画笔与换行缓存复用、照片预览预缩放、局部重绘、解码长边降到 2560",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.6.apk",
+  "notes": "1. 默认水印宽度改为 32%（原来 20% 偏小），拖动四角还能再放大\n2. 施工区域下面新增「施工内容」栏，默认样式五行：施工区域 / 施工内容 / 检查问题 / 拍摄时间 / 天气\n3. 新增自定义栏目：编辑页「水印栏目」区可加任意栏目（最多 6 字），自己起名\n4. 栏目可调顺序（↑↓），可开关显示，自定义栏目可删除，改完立即生效\n5. 保存相册目录改成「小羽水印相机」，文件名前缀改为「小羽水印_」\n6. 更新不再在应用内下载，发现新版本直接打开云盘文件夹，自己下载安装\n7. 栏目表会跟水印样式一起保存，样式切换时顺序和栏目跟着样式走，填写内容保留",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.7.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
