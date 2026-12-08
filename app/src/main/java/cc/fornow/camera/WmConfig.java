@@ -29,6 +29,13 @@ public class WmConfig {
     /** 出图时算的防篡改校验码（只在内存里，不落盘） */
     public String verifyCode = "";
 
+    /** 版式模板：engineering 工程卡片 / clock 时间地点 / attendance 考勤 / custom 自定义 / duty 执勤 / stopwatch 秒表 */
+    public String template = TPL_ENGINEERING;
+
+    public static final String TPL_ENGINEERING = "engineering", TPL_CLOCK = "clock",
+            TPL_ATTENDANCE = "attendance", TPL_CUSTOM = "custom",
+            TPL_DUTY = "duty", TPL_STOPWATCH = "stopwatch";
+
     /** 当前使用的样式方案名 */
     public String styleName = "常规巡检";
 
@@ -210,6 +217,7 @@ public class WmConfig {
         c.widthRatio = widthRatio; c.posX = posX; c.posY = posY; c.opacity = opacity;
         c.loc = loc; c.gridOn = gridOn;
         c.styleName = styleName;
+        c.template = template;
         return c;
     }
 
@@ -316,6 +324,7 @@ public class WmConfig {
         if (c.content == null) c.content = "";
         if (c.unit == null || c.unit.trim().isEmpty()) c.unit = DEF_UNIT;
         c.styleName = sp.getString("styleName", "常规巡检");
+        c.template = sp.getString("template", TPL_ENGINEERING);
         c.showLogo = sp.getBoolean("showLogo", true);
         c.showProject = sp.getBoolean("showProject", true);
         c.showUnit = sp.getBoolean("showUnit", true);
@@ -380,6 +389,7 @@ public class WmConfig {
                 .putString("loc", loc)
                 .putString("unit", unit)
                 .putString("styleName", styleName)
+                .putString("template", template == null ? TPL_ENGINEERING : template)
                 .putString("rows", rowsJson())
                 .putBoolean("showLogo", showLogo)
                 .putBoolean("showProject", showProject)

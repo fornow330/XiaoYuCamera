@@ -91,6 +91,10 @@ public class Watermark {
     /* ---------------- 测量 ---------------- */
 
     public static Metrics measure(float W, float H, WmConfig cfg) {
+        if (cfg != null && cfg.template != null
+                && !WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
+            return WatermarkTemplates.measure(W, H, cfg);
+        }
         Metrics m = new Metrics();
         // 横拍时以画面短边为基准，避免水印被拉得过大
         float base = (W > H * 1.25f) ? H * 1.15f : W;
@@ -128,6 +132,10 @@ public class Watermark {
 
     /** 水印卡片矩形（左上角为画面原点）；有自定义位置时按归一化中心摆放，并保证不出画 */
     public static RectF cardRect(float W, float H, WmConfig cfg) {
+        if (cfg != null && cfg.template != null
+                && !WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
+            return WatermarkTemplates.rect(W, H, cfg);
+        }
         Metrics m = measure(W, H, cfg);
         float cw = m.totalW, ch = m.totalH;
         float left, top;
@@ -152,6 +160,10 @@ public class Watermark {
 
     public static void draw(Canvas canvas, float W, float H, WmConfig cfg, Bitmap logo, String timeStr) {
         if (W <= 0 || H <= 0 || cfg == null) return;
+        if (cfg.template != null && !WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
+            WatermarkTemplates.draw(canvas, W, H, cfg, logo, timeStr);
+            return;
+        }
         synchronized (PEN) {
             Metrics m = measure(W, H, cfg);
             if (m.totalH <= 1) return;

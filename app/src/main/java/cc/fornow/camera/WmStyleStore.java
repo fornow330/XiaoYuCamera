@@ -29,6 +29,8 @@ public class WmStyleStore {
         public boolean showUnit = true;
         /** 栏目表（含顺序、显示开关、名称） */
         public String rowsJson = "";
+        /** 版式：engineering 工程卡 / clock 时间地点 / attendance 考勤 / custom 自定义 / duty 执勤 / stopwatch 秒表 */
+        public String template = WmConfig.TPL_ENGINEERING;
         public float widthRatio = WmConfig.DEF_RATIO;
         public float posX = -1f;
         public float posY = -1f;
@@ -45,6 +47,7 @@ public class WmStyleStore {
                         .put("showProject", showProject)
                         .put("showUnit", showUnit)
                         .put("rows", rowsJson)
+                        .put("template", template)
                         .put("widthRatio", widthRatio)
                         .put("posX", posX)
                         .put("posY", posY);
@@ -64,6 +67,7 @@ public class WmStyleStore {
             s.showProject = o.optBoolean("showProject", true);
             s.showUnit = o.optBoolean("showUnit", true);
             s.rowsJson = o.optString("rows", "");
+            s.template = o.optString("template", WmConfig.TPL_ENGINEERING);
             if (s.rowsJson.isEmpty()) {
                 // 老样式只有四个开关，按开关还原栏目表
                 List<WmConfig.Row> rows = WmConfig.defaultRows();
@@ -95,89 +99,153 @@ public class WmStyleStore {
     public static List<Style> defaults() {
         List<Style> out = new ArrayList<>();
 
-        Style a = new Style();
-        a.name = "常规巡检";
-        a.project = WmConfig.DEF_PROJECT;
-        a.area = WmConfig.DEF_AREA;
-        a.content = WmConfig.DEF_CONTENT;
-        a.unit = WmConfig.DEF_UNIT;
-        a.rowsJson = WmConfig.jsonOf(WmConfig.defaultRows());
-        a.widthRatio = 0.32f;
-        out.add(a);
+        // 1 工程记录（原质量检查的位置）
+        Style eng = new Style();
+        eng.name = "工程记录";
+        eng.project = WmConfig.DEF_PROJECT;
+        eng.area = WmConfig.DEF_AREA;
+        eng.content = WmConfig.DEF_CONTENT;
+        eng.unit = WmConfig.DEF_UNIT;
+        eng.rowsJson = WmConfig.jsonOf(WmConfig.defaultRows());
+        eng.widthRatio = 0.32f;
+        eng.template = WmConfig.TPL_ENGINEERING;
+        out.add(eng);
 
-        Style b = new Style();
-        b.name = "质量问题";
-        b.project = WmConfig.DEF_PROJECT;
-        b.area = WmConfig.DEF_AREA;
-        b.content = WmConfig.DEF_CONTENT;
-        b.unit = WmConfig.DEF_UNIT;
-        List<WmConfig.Row> rb = WmConfig.defaultRows();
-        rb.get(4).show = false; // 质量问题不显示天气
-        b.rowsJson = WmConfig.jsonOf(rb);
-        b.widthRatio = 0.34f;
-        out.add(b);
+        // 2 质量检查：工程卡，不显示天气
+        Style qa = new Style();
+        qa.name = "质量检查";
+        qa.project = WmConfig.DEF_PROJECT;
+        qa.area = WmConfig.DEF_AREA;
+        qa.content = WmConfig.DEF_CONTENT;
+        qa.unit = WmConfig.DEF_UNIT;
+        List<WmConfig.Row> rq = WmConfig.defaultRows();
+        rq.get(4).show = false;
+        qa.rowsJson = WmConfig.jsonOf(rq);
+        qa.widthRatio = 0.34f;
+        qa.template = WmConfig.TPL_ENGINEERING;
+        out.add(qa);
 
-        Style c = new Style();
-        c.name = "纯留痕";
-        c.project = "";
-        c.area = "";
-        c.content = "";
-        c.unit = WmConfig.DEF_UNIT;
-        c.showProject = false;
+        // 3 时间地点：大时间 + 日期星期 + 天气 + 地点
+        Style clock = new Style();
+        clock.name = "时间地点";
+        clock.project = WmConfig.DEF_PROJECT;
+        clock.area = WmConfig.DEF_AREA;
+        clock.content = WmConfig.DEF_CONTENT;
+        clock.unit = WmConfig.DEF_UNIT;
+        clock.showLogo = false;
+        clock.showProject = false;
+        clock.showUnit = false;
         List<WmConfig.Row> rc = new ArrayList<>();
-        WmConfig.Row t = new WmConfig.Row(WmConfig.ID_TIME, "拍摄时间", true);
-        rc.add(t);
-        c.rowsJson = WmConfig.jsonOf(rc);
-        c.widthRatio = 0.22f;
-        out.add(c);
+        rc.add(new WmConfig.Row(WmConfig.ID_TIME, "拍摄时间", true));
+        rc.add(new WmConfig.Row(WmConfig.ID_WEATHER, "天气", true));
+        rc.add(new WmConfig.Row(WmConfig.ID_LOC, "经纬度", true));
+        clock.rowsJson = WmConfig.jsonOf(rc);
+        clock.widthRatio = 0.46f;
+        clock.template = WmConfig.TPL_CLOCK;
+        out.add(clock);
 
-        // 安全隐患：区域 + 问题 + 时间 + 定位
-        Style d = new Style();
-        d.name = "安全隐患";
-        d.project = WmConfig.DEF_PROJECT;
-        d.area = WmConfig.DEF_AREA;
-        d.content = WmConfig.DEF_CONTENT;
-        d.unit = WmConfig.DEF_UNIT;
-        List<WmConfig.Row> rd = WmConfig.defaultRows();
-        rd.get(1).show = false; // 不显示施工内容
-        d.rowsJson = WmConfig.jsonOf(rd);
-        d.widthRatio = 0.34f;
-        out.add(d);
+        // 4 考勤打卡
+        Style att = new Style();
+        att.name = "考勤打卡";
+        att.project = "";
+        att.area = "";
+        att.content = "";
+        att.unit = "";
+        att.showLogo = false;
+        att.showProject = false;
+        att.showUnit = false;
+        List<WmConfig.Row> ra = new ArrayList<>();
+        ra.add(new WmConfig.Row(WmConfig.ID_TIME, "拍摄时间", true));
+        ra.add(new WmConfig.Row(WmConfig.ID_LOC, "经纬度", true));
+        att.rowsJson = WmConfig.jsonOf(ra);
+        att.widthRatio = 0.44f;
+        att.template = WmConfig.TPL_ATTENDANCE;
+        out.add(att);
 
-        // 材料进场：内容 + 时间 + 天气 + 定位
-        Style e = new Style();
-        e.name = "材料进场";
-        e.project = WmConfig.DEF_PROJECT;
-        e.area = WmConfig.DEF_AREA;
-        e.content = WmConfig.DEF_CONTENT;
-        e.unit = WmConfig.DEF_UNIT;
-        List<WmConfig.Row> re = WmConfig.defaultRows();
-        re.get(2).show = false; // 无检查问题
-        e.rowsJson = WmConfig.jsonOf(re);
-        e.widthRatio = 0.34f;
-        out.add(e);
+        // 5 执勤记录
+        Style duty = new Style();
+        duty.name = "执勤记录";
+        duty.project = "执勤记录";
+        duty.area = WmConfig.DEF_AREA;
+        duty.content = WmConfig.DEF_CONTENT;
+        duty.unit = "";
+        duty.showLogo = false;
+        duty.showUnit = false;
+        List<WmConfig.Row> rd = new ArrayList<>();
+        rd.add(new WmConfig.Row(WmConfig.ID_AREA, "施工区域", true));
+        rd.add(new WmConfig.Row(WmConfig.ID_CONTENT, "施工内容", true));
+        rd.add(new WmConfig.Row(WmConfig.ID_TIME, "拍摄时间", true));
+        rd.add(new WmConfig.Row(WmConfig.ID_LOC, "经纬度", true));
+        duty.rowsJson = WmConfig.jsonOf(rd);
+        duty.widthRatio = 0.38f;
+        duty.template = WmConfig.TPL_DUTY;
+        out.add(duty);
 
-        // 进度记录：区域 + 内容 + 时间 + 天气
-        Style f = new Style();
-        f.name = "进度记录";
-        f.project = WmConfig.DEF_PROJECT;
-        f.area = WmConfig.DEF_AREA;
-        f.content = WmConfig.DEF_CONTENT;
-        f.unit = WmConfig.DEF_UNIT;
-        List<WmConfig.Row> rf = WmConfig.defaultRows();
-        rf.get(2).show = false; // 无检查问题
-        rf.get(4).show = false; // 无定位
-        f.rowsJson = WmConfig.jsonOf(rf);
-        f.widthRatio = 0.32f;
-        out.add(f);
+        // 6 秒表
+        Style sw = new Style();
+        sw.name = "秒表";
+        sw.project = "";
+        sw.area = "";
+        sw.content = "";
+        sw.unit = "";
+        sw.showLogo = false;
+        sw.showProject = false;
+        sw.showUnit = false;
+        List<WmConfig.Row> rs = new ArrayList<>();
+        rs.add(new WmConfig.Row(WmConfig.ID_TIME, "拍摄时间", true));
+        rs.add(new WmConfig.Row(WmConfig.ID_CONTENT, "施工内容", true));
+        rs.add(new WmConfig.Row(WmConfig.ID_LOC, "经纬度", true));
+        sw.rowsJson = WmConfig.jsonOf(rs);
+        sw.widthRatio = 0.44f;
+        sw.template = WmConfig.TPL_STOPWATCH;
+        out.add(sw);
+
+        // 7 自定义
+        Style cu = new Style();
+        cu.name = "自定义";
+        cu.project = "自定义标题";
+        cu.area = WmConfig.DEF_AREA;
+        cu.content = WmConfig.DEF_CONTENT;
+        cu.unit = "";
+        cu.showLogo = false;
+        cu.showUnit = false;
+        List<WmConfig.Row> rcu = WmConfig.defaultRows();
+        rcu.get(0).show = false;
+        rcu.get(1).show = false;
+        rcu.get(2).show = false;
+        rcu.get(4).show = false;
+        cu.rowsJson = WmConfig.jsonOf(rcu);
+        cu.widthRatio = 0.40f;
+        cu.template = WmConfig.TPL_CUSTOM;
+        out.add(cu);
+
+        // 8 纯留痕
+        Style pure = new Style();
+        pure.name = "纯留痕";
+        pure.project = "";
+        pure.area = "";
+        pure.content = "";
+        pure.unit = WmConfig.DEF_UNIT;
+        pure.showProject = false;
+        List<WmConfig.Row> rp = new ArrayList<>();
+        rp.add(new WmConfig.Row(WmConfig.ID_TIME, "拍摄时间", true));
+        pure.rowsJson = WmConfig.jsonOf(rp);
+        pure.widthRatio = 0.22f;
+        pure.template = WmConfig.TPL_ENGINEERING;
+        out.add(pure);
 
         return out;
     }
 
-    /** 一次性把新增的内置模板补进老用户的样式库 */
+    /** 一次性把新增的内置模板补进老用户的样式库，并统一老样式名 */
     private static void migrateBuiltin(Context ctx, List<Style> list) {
         SharedPreferences sp = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE);
-        if (sp.getBoolean("builtinV2", false)) return;
+        if (sp.getBoolean("builtinV3", false)) return;
+        for (Style s : list) {
+            if ("常规巡检".equals(s.name)) s.name = "工程记录";
+            else if ("质量问题".equals(s.name)) s.name = "质量检查";
+            if (s.template == null || s.template.isEmpty()) s.template = WmConfig.TPL_ENGINEERING;
+        }
         for (Style builtin : defaults()) {
             boolean has = false;
             for (Style s : list) {
@@ -185,7 +253,7 @@ public class WmStyleStore {
             }
             if (!has) list.add(builtin);
         }
-        sp.edit().putBoolean("builtinV2", true).apply();
+        sp.edit().putBoolean("builtinV3", true).apply();
         save(ctx, list);
     }
 
@@ -240,6 +308,7 @@ public class WmStyleStore {
         s.widthRatio = cfg.widthRatio;
         s.posX = cfg.posX;
         s.posY = cfg.posY;
+        s.template = cfg.template == null ? WmConfig.TPL_ENGINEERING : cfg.template;
         return s;
     }
 
@@ -256,6 +325,7 @@ public class WmStyleStore {
         cfg.posX = s.posX;
         cfg.posY = s.posY;
         cfg.styleName = s.name;
+        cfg.template = s.template == null ? WmConfig.TPL_ENGINEERING : s.template;
 
         List<WmConfig.Row> target = s.rows();
         List<WmConfig.Row> merged = new ArrayList<>();

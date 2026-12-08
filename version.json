@@ -1,9 +1,9 @@
 {
-  "versionCode": 38,
-  "versionName": "1.0.37",
+  "versionCode": 39,
+  "versionName": "1.0.38",
   "appName": "小羽水印相机",
-  "notes": "1. 输入框失焦自动收回键盘（改栏目名/改内容时不再一直挡着下面的行）\n2. 点编辑页空白处也收键盘\n3. 键盘右下角「完成」直接收起\n4. 其他同 1.0.36（PDF 报告 + 视频加水印）",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.37.apk",
+  "notes": "1. 样式库改成 8 套真模板：工程记录、质量检查、时间地点、考勤打卡、执勤记录、秒表、自定义、纯留痕，每套带版式小样\n2. 编辑页去掉「清空内容」行；「恢复默认」改成小灰字，误触减少\n3. 输入框加历史候选：点输入框下面就出 3 条最相近的，边打字边筛；每条右侧 ✕ 删单条，底部「全部删除」要二次确认",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.38.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1125258
+  "size": 1133710
 }

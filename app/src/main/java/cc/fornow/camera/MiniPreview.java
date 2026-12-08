@@ -1,0 +1,139 @@
+package cc.fornow.camera;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.view.View;
+
+/** 样式列表里的版式小样：只画色块与文字条，用来一眼区分模板 */
+public class MiniPreview extends View {
+
+    private final String template;
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF r = new RectF();
+
+    public MiniPreview(Context c, String template) {
+        super(c);
+        this.template = template == null ? WmConfig.TPL_ENGINEERING : template;
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        float w = getWidth(), h = getHeight();
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFFF2F4F7);
+        c.drawRoundRect(new RectF(0, 0, w, h), h * 0.12f, h * 0.12f, p);
+
+        float m = h * 0.10f;
+        RectF box = new RectF(m, m, w - m, h - m);
+        String t = template;
+
+        if (WmConfig.TPL_CLOCK.equals(t)) {
+            p.setColor(0xFF1B1F26);
+            c.drawRoundRect(box, h * 0.08f, h * 0.08f, p);
+            p.setColor(Color.WHITE);
+            r.set(box.left + h * 0.08f, box.top + h * 0.10f, box.left + box.width() * 0.55f, box.top + h * 0.32f);
+            c.drawRect(r, p);
+            p.setColor(0xFFFFC83D);
+            r.set(box.left + box.width() * 0.60f, box.top + h * 0.12f,
+                    box.left + box.width() * 0.62f, box.bottom - h * 0.12f);
+            c.drawRect(r, p);
+            p.setColor(0xFFB9BFC8);
+            r.set(box.left + h * 0.08f, box.bottom - h * 0.30f, box.right - h * 0.10f, box.bottom - h * 0.24f);
+            c.drawRect(r, p);
+            r.set(box.left + h * 0.08f, box.bottom - h * 0.20f, box.left + box.width() * 0.62f, box.bottom - h * 0.14f);
+            c.drawRect(r, p);
+        } else if (WmConfig.TPL_ATTENDANCE.equals(t)) {
+            p.setColor(0xFF1B1F26);
+            c.drawRoundRect(box, h * 0.08f, h * 0.08f, p);
+            p.setColor(Color.WHITE);
+            r.set(box.left + h * 0.08f, box.top + h * 0.10f, box.left + box.width() * 0.50f, box.top + h * 0.28f);
+            c.drawRect(r, p);
+            p.setColor(0xFFFFC83D);
+            r.set(box.right - box.width() * 0.26f, box.top + h * 0.10f,
+                    box.right - h * 0.06f, box.top + h * 0.22f);
+            c.drawRoundRect(r, h * 0.04f, h * 0.04f, p);
+            p.setColor(0xFF8C929C);
+            r.set(box.left + h * 0.08f, box.top + h * 0.36f, box.right - h * 0.10f, box.top + h * 0.42f);
+            c.drawRect(r, p);
+            r.set(box.left + h * 0.08f, box.top + h * 0.48f, box.left + box.width() * 0.70f, box.top + h * 0.54f);
+            c.drawRect(r, p);
+        } else if (WmConfig.TPL_CUSTOM.equals(t)) {
+            p.setColor(0xFF23272E);
+            c.drawRoundRect(box, h * 0.08f, h * 0.08f, p);
+            p.setColor(0xFFFFC83D);
+            r.set(box.left + h * 0.06f, box.top + h * 0.10f, box.left + h * 0.085f, box.bottom - h * 0.10f);
+            c.drawRect(r, p);
+            p.setColor(Color.WHITE);
+            r.set(box.left + h * 0.16f, box.top + h * 0.14f, box.left + box.width() * 0.80f, box.top + h * 0.34f);
+            c.drawRect(r, p);
+            p.setColor(0xFF9FA6B0);
+            r.set(box.left + h * 0.16f, box.top + h * 0.44f, box.right - h * 0.10f, box.top + h * 0.52f);
+            c.drawRect(r, p);
+            r.set(box.left + h * 0.16f, box.top + h * 0.60f, box.left + box.width() * 0.68f, box.top + h * 0.68f);
+            c.drawRect(r, p);
+        } else if (WmConfig.TPL_DUTY.equals(t)) {
+            p.setColor(0xFF2B47A8);
+            c.drawRoundRect(box, h * 0.08f, h * 0.08f, p);
+            p.setColor(0xFFFFC83D);
+            r.set(box.left, box.top, box.right, box.top + h * 0.26f);
+            c.drawRoundRect(r, h * 0.08f, h * 0.08f, p);
+            p.setColor(Color.WHITE);
+            r.set(box.left + h * 0.08f, box.top + h * 0.38f, box.right - h * 0.10f, box.top + h * 0.46f);
+            c.drawRect(r, p);
+            r.set(box.left + h * 0.08f, box.top + h * 0.54f, box.left + box.width() * 0.72f, box.top + h * 0.62f);
+            c.drawRect(r, p);
+            r.set(box.left + h * 0.08f, box.top + h * 0.70f, box.left + box.width() * 0.60f, box.top + h * 0.78f);
+            c.drawRect(r, p);
+        } else if (WmConfig.TPL_STOPWATCH.equals(t)) {
+            p.setColor(0xFF0E1116);
+            c.drawRoundRect(box, h * 0.08f, h * 0.08f, p);
+            p.setColor(Color.WHITE);
+            r.set(box.left + h * 0.08f, box.top + h * 0.10f, box.left + box.width() * 0.56f, box.top + h * 0.30f);
+            c.drawRect(r, p);
+            p.setColor(0xFFFFC83D);
+            r.set(box.left + box.width() * 0.60f, box.top + h * 0.08f,
+                    box.left + box.width() * 0.62f, box.bottom - h * 0.08f);
+            c.drawRect(r, p);
+            p.setColor(0xFFFFD95C);
+            r.set(box.left + h * 0.08f, box.top + h * 0.42f, box.left + box.width() * 0.66f, box.top + h * 0.50f);
+            c.drawRect(r, p);
+            p.setColor(0xFFC9CED6);
+            r.set(box.left + h * 0.08f, box.top + h * 0.60f, box.left + box.width() * 0.72f, box.top + h * 0.68f);
+            c.drawRect(r, p);
+        } else {
+            p.setColor(0xFFFFFFFF);
+            c.drawRoundRect(box, h * 0.06f, h * 0.06f, p);
+            p.setColor(0xFF3C79D6);
+            r.set(box.left, box.top, box.right, box.top + h * 0.22f);
+            c.drawRoundRect(r, h * 0.06f, h * 0.06f, p);
+            p.setColor(0xFFE9EBEE);
+            r.set(box.left, box.top + h * 0.26f, box.right, box.bottom - h * 0.16f);
+            c.drawRect(r, p);
+            p.setColor(0xFFB7BCC4);
+            for (int i = 0; i < 3; i++) {
+                r.set(box.left + h * 0.08f, box.top + h * 0.30f + i * h * 0.13f,
+                        box.left + box.width() * 0.72f, box.top + h * 0.34f + i * h * 0.13f);
+                c.drawRect(r, p);
+            }
+            p.setColor(0xFF3C79D6);
+            r.set(box.left, box.bottom - h * 0.14f, box.right, box.bottom);
+            c.drawRoundRect(r, h * 0.06f, h * 0.06f, p);
+        }
+    }
+
+    /** 版式的中文名 */
+    public static String label(String template) {
+        if (template == null) return "工程卡";
+        switch (template) {
+            case WmConfig.TPL_CLOCK: return "时间地点";
+            case WmConfig.TPL_ATTENDANCE: return "考勤";
+            case WmConfig.TPL_CUSTOM: return "自定义";
+            case WmConfig.TPL_DUTY: return "执勤";
+            case WmConfig.TPL_STOPWATCH: return "秒表";
+            default: return "工程卡";
+        }
+    }
+}

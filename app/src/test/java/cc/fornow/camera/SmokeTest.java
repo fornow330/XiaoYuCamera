@@ -132,18 +132,18 @@ public class SmokeTest {
         java.util.List<WmStyleStore.Style> reloaded = WmStyleStore.load(ctx);
         assertNotNull("新样式应能读回", WmStyleStore.find(reloaded, "只留时间"));
 
-        // 切换回「常规巡检」：版式与尺寸跟着变，检查问题与天气保留
+        // 切换回「工程记录」：版式与尺寸跟着变，检查问题与天气保留
         cfg.problem = "扫地杆缺失";
         cfg.weather = "小雨 6℃";
-        WmStyleStore.applyTo(WmStyleStore.find(reloaded, "常规巡检"), cfg);
+        WmStyleStore.applyTo(WmStyleStore.find(reloaded, "工程记录"), cfg);
         assertTrue(cfg.showProject);
-        assertTrue("常规巡检应显示天气栏", cfg.findRow(WmConfig.ID_WEATHER).show);
+        assertTrue("工程记录应显示天气栏", cfg.findRow(WmConfig.ID_WEATHER).show);
         assertFalse("另外的样式里关掉的栏目不该被带过来", cfg.findRow(WmConfig.ID_AREA).show == false
                 && cfg.findRow(WmConfig.ID_WEATHER).show == false);
         assertEquals(WmConfig.DEF_RATIO, cfg.widthRatio, 0.001f);
         assertEquals("扫地杆缺失", cfg.problem);
         assertEquals("小雨 6℃", cfg.weather);
-        assertEquals("常规巡检", cfg.styleName);
+        assertEquals("工程记录", cfg.styleName);
 
         // 重名自动加序号
         assertEquals("只留时间 2", WmStyleStore.uniqueName(reloaded, "只留时间"));
@@ -153,23 +153,23 @@ public class SmokeTest {
         assertNull(WmStyleStore.find(WmStyleStore.load(ctx), "只留时间"));
 
         // 拖动后回写当前样式的尺寸
-        cfg.styleName = "常规巡检";
+        cfg.styleName = "工程记录";
         cfg.widthRatio = 0.33f;
         cfg.posX = 0.7f;
         WmStyleStore.updateLayout(ctx, cfg);
-        WmStyleStore.Style again = WmStyleStore.find(WmStyleStore.load(ctx), "常规巡检");
+        WmStyleStore.Style again = WmStyleStore.find(WmStyleStore.load(ctx), "工程记录");
         assertEquals(0.33f, again.widthRatio, 0.001f);
         assertEquals(0.7f, again.posX, 0.001f);
 
         // 栏目：增、排序、删、改名都能存下来并回写到样式
-        cfg.styleName = "常规巡检";
+        cfg.styleName = "工程记录";
         WmConfig.Row extra = cfg.addCustomRow("施工班组");
         cfg.setValue(extra, "木工一班");
         java.util.Collections.swap(cfg.rows, 0, 2);
         WmStyleStore.updateRows(ctx, cfg);
         WmConfig back = WmConfig.load(ctx);
         assertEquals("施工班组", cfg.findRow(extra.id).label);
-        WmStyleStore.applyTo(WmStyleStore.find(WmStyleStore.load(ctx), "常规巡检"), cfg);
+        WmStyleStore.applyTo(WmStyleStore.find(WmStyleStore.load(ctx), "工程记录"), cfg);
         WmConfig.Row custom = cfg.findRow(extra.id);
         assertNotNull("自定义栏目切换样式后应保留", custom);
         assertEquals("木工一班", custom.value);

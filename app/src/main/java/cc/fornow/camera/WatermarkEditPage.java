@@ -132,11 +132,11 @@ public class WatermarkEditPage extends LinearLayout {
         bottom.setBackgroundColor(Color.WHITE);
         bottom.setPadding(d(14), d(10), d(14), d(12));
 
-        TextView reset = UiKit.text(ctx, "恢复默认", 15, 0xFF333840, false);
+        TextView reset = UiKit.text(ctx, "恢复默认", 12, 0xFFAAB1BB, false);
         reset.setGravity(Gravity.CENTER);
-        reset.setBackground(UiKit.round(Color.WHITE, d(8), 0xFFD6DBE2, d(1)));
+        reset.setPadding(d(10), d(6), d(10), d(6));
         reset.setOnClickListener(v -> confirmReset());
-        bottom.addView(reset, new LayoutParams(d(96), d(44)));
+        bottom.addView(reset, new LayoutParams(UiKit.WRAP, UiKit.WRAP));
 
         View gap = new View(ctx);
         bottom.addView(gap, new LayoutParams(0, 1, 1f));
@@ -183,14 +183,13 @@ public class WatermarkEditPage extends LinearLayout {
         addStyleSection();
         addRow(rowProject());
         addRow(rowLogo(logo));
-        addRow(rowClearValues());
         addRow(editRow("工程名称", cfg.project, cfg.showProject, v -> {
             cfg.showProject = v; save(); }, "不填则水印不显示项目名", s -> {
-            cfg.project = s; save(); }, false));
+            cfg.project = s; save(); }, false, "project"));
         addRowsSection();
         addRow(editRow("单位名称", cfg.unit, cfg.showUnit, v -> {
             cfg.showUnit = v; save(); }, "", s -> {
-            cfg.unit = s; save(); }, false));
+            cfg.unit = s; save(); }, false, "unit"));
 
         LinearLayout styleHead = new LinearLayout(ctx);
         styleHead.setOrientation(HORIZONTAL);
@@ -347,9 +346,19 @@ public class WatermarkEditPage extends LinearLayout {
                     active ? 0xFF1677FF : 0xFFC7CDD5, false);
             row.addView(dot, new LayoutParams(d(20), UiKit.WRAP));
 
+            MiniPreview pv = new MiniPreview(ctx, st.template);
+            LayoutParams plp = new LayoutParams(d(52), d(34));
+            plp.rightMargin = d(10);
+            row.addView(pv, plp);
+
+            LinearLayout col = new LinearLayout(ctx);
+            col.setOrientation(VERTICAL);
             TextView nm = UiKit.text(ctx, st.name, 15,
                     active ? 0xFF1677FF : 0xFF333840, active);
-            row.addView(nm, new LayoutParams(0, UiKit.WRAP, 1f));
+            col.addView(nm);
+            TextView tp = UiKit.text(ctx, MiniPreview.label(st.template) + "版式", 11, 0xFF8A919E, false);
+            col.addView(tp);
+            row.addView(col, new LayoutParams(0, UiKit.WRAP, 1f));
 
             if (active) {
                 TextView tag = UiKit.text(ctx, "使用中", 12, 0xFF8A919E, false);
@@ -523,7 +532,7 @@ public class WatermarkEditPage extends LinearLayout {
     private View editRow(String name, String value, boolean checked,
                          final java.util.function.Consumer<Boolean> onToggle,
                          String hint, final java.util.function.Consumer<String> onChange,
-                         boolean withAutoWeather) {
+                         boolean withAutoWeather, String histKey) {
         LinearLayout row = baseRow();
         Switch sw = makeSwitch(checked);
         sw.setOnCheckedChangeListener((b, c) -> onToggle.accept(c));
@@ -545,7 +554,7 @@ public class WatermarkEditPage extends LinearLayout {
         et.setInputType(InputType.TYPE_CLASS_TEXT);
         et.setImeOptions(EditorInfo.IME_ACTION_DONE);
         et.setGravity(Gravity.CENTER_VERTICAL);
-        UiKit.hideImeOnBlur(et);
+        bindValueField(et, histKey, name);
         et.setOnEditorActionListener((v, actionId, ev) -> {
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 et.clearFocus();
@@ -713,6 +722,134 @@ public class WatermarkEditPage extends LinearLayout {
         return box;
     }
 
+    /* ---------------- 输入历史候选 ---------------- */
+
+    private android.widget.PopupWindow histPop;
+
+    /** 绑定一个值输入框：聚焦出历史候选，输入即筛选，失焦落记录 */
+    private void bindValueField(final EditText et, final WmConfig.Row row) {
+        bindValueField(et, row.id, row.label);
+    }
+
+    private void bindValueField(final EditText et, final String key, final String label) {
+        et.setOnFocusChangeListener((v, has) -> {
+            if (has) {
+                showHistory(et, key, label);
+            } else {
+                UiKit.hideIme(et);
+                String t = et.getText() == null ? "" : et.getText().toString().trim();
+                if (!t.isEmpty()) ValueHistoryStore.record(ctx, key, t);
+                hideHistory();
+            }
+        });
+        et.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
+                if (et.hasFocus()) showHistory(et, key, label);
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+    }
+
+    private void hideHistory() {
+        if (histPop != null && histPop.isShowing()) {
+            try {
+                histPop.dismiss();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private void showHistory(final EditText et, final String key, final String label) {
+        String q = et.getText() == null ? "" : et.getText().toString();
+        final java.util.List<String> list = ValueHistoryStore.suggest(ctx, key, q, 3);
+        if (list.isEmpty()) {
+            hideHistory();
+            return;
+        }
+
+        LinearLayout panel = new LinearLayout(ctx);
+        panel.setOrientation(VERTICAL);
+        panel.setBackground(UiKit.round(Color.WHITE, d(10), 0xFFDDE1E7, d(0.8f)));
+        panel.setPadding(d(2), d(4), d(2), d(4));
+
+        for (final String v : list) {
+            LinearLayout r1 = new LinearLayout(ctx);
+            r1.setOrientation(HORIZONTAL);
+            r1.setGravity(Gravity.CENTER_VERTICAL);
+            r1.setPadding(d(12), d(8), d(6), d(8));
+
+            TextView tv = UiKit.text(ctx, v, 14, 0xFF3A3F47, false);
+            tv.setSingleLine(true);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            r1.addView(tv, new LayoutParams(0, UiKit.WRAP, 1f));
+
+            TextView x = UiKit.text(ctx, "✕", 13, 0xFFB0B6BF, false);
+            x.setPadding(d(10), d(2), d(8), d(2));
+            x.setOnClickListener(vv -> {
+                ValueHistoryStore.remove(ctx, key, v);
+                showHistory(et, key, label);
+            });
+            r1.addView(x);
+
+            r1.setOnClickListener(vv -> {
+                et.setText(v);
+                et.setSelection(v.length());
+                ValueHistoryStore.record(ctx, key, v);
+                hideHistory();
+            });
+            panel.addView(r1, new LayoutParams(UiKit.MATCH, UiKit.WRAP));
+        }
+
+        View line = new View(ctx);
+        line.setBackgroundColor(0xFFEDEFF2);
+        panel.addView(line, new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f))));
+
+        final int total = ValueHistoryStore.size(ctx, key);
+        TextView clear = UiKit.text(ctx, "全部删除（" + total + " 条）", 12, 0xFF9AA1AC, false);
+        clear.setGravity(Gravity.CENTER);
+        clear.setPadding(d(8), d(9), d(8), d(9));
+        clear.setOnClickListener(vv -> {
+            new AlertDialog.Builder(ctx)
+                    .setTitle("清空「" + label + "」的历史记录")
+                    .setMessage("共 " + total + " 条，清空后不可恢复。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("全部删除", (dd, w) -> {
+                        ValueHistoryStore.clear(ctx, key);
+                        hideHistory();
+                    })
+                    .show();
+        });
+        panel.addView(clear, new LayoutParams(UiKit.MATCH, UiKit.WRAP));
+
+        int margin = d(12);
+        int screenW = ctx.getResources().getDisplayMetrics().widthPixels;
+        int w = Math.min(screenW - margin * 2, Math.max(et.getWidth(), d(220)));
+
+        if (histPop == null) {
+            histPop = new android.widget.PopupWindow(ctx);
+            histPop.setOutsideTouchable(true);
+            histPop.setFocusable(false);
+            histPop.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NEEDED);
+            try {
+                histPop.setElevation(d(8));
+            } catch (Throwable ignored) {
+            }
+        }
+        histPop.setContentView(panel);
+        histPop.setWidth(w);
+        if (histPop.isShowing()) {
+            try {
+                histPop.dismiss();
+            } catch (Throwable ignored) {
+            }
+        }
+        try {
+            histPop.showAsDropDown(et, 0, d(2));
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void addRowsSection() {
         LinearLayout head = new LinearLayout(ctx);
         head.setOrientation(VERTICAL);
@@ -850,7 +987,7 @@ public class WatermarkEditPage extends LinearLayout {
             et.setInputType(InputType.TYPE_CLASS_TEXT);
             et.setImeOptions(EditorInfo.IME_ACTION_DONE);
             et.setGravity(Gravity.CENTER_VERTICAL);
-            UiKit.hideImeOnBlur(et);
+            bindValueField(et, r);
             et.setOnEditorActionListener((v, actionId, ev) -> {
                 if (actionId == EditorInfo.IME_ACTION_DONE) {
                     et.clearFocus();
