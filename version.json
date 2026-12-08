@@ -1,9 +1,9 @@
 {
-  "versionCode": 33,
-  "versionName": "1.0.32",
+  "versionCode": 34,
+  "versionName": "1.0.33",
   "appName": "小羽水印相机",
-  "notes": "1. 修连拍拼图张数不齐时快门被锁死的问题\n2. 修拍照读图失败时临时文件残留在缓存目录\n3. 修烧水印时多复制一整张位图的内存浪费（大图不再翻倍占内存）\n4. 连拍单张边长收到 1440，三张竖拼的内存峰值下降\n5. 横屏时加水印页的提示文字不再横在画面上",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.32.apk",
+  "notes": "1. 只有拍摄页跟随手机横竖转；加水印页和水印编辑页固定竖屏，不再侧着写字\n2. 其他同 1.0.32",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.33.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1117066
 }

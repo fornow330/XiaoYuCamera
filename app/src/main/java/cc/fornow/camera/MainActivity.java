@@ -526,6 +526,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
             }
         }
         if (idx == PAGE_CAM) ensureCamera();
+        boolean land = wantLandscape();
+        if (land != uiLandscape) {
+            uiLandscape = land;
+            applyUiRotation(land, rotFromDeg());
+        }
     }
 
     private void openEditor(int returnPage) {
@@ -800,11 +805,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         orientListener = new android.view.OrientationEventListener(this) {
             @Override public void onOrientationChanged(int deg) {
                 if (deg == ORIENTATION_UNKNOWN) return;
-                int rot = deg < 45 || deg > 315 ? android.view.Surface.ROTATION_0
-                        : deg < 135 ? android.view.Surface.ROTATION_90
-                        : deg < 225 ? android.view.Surface.ROTATION_180
-                        : android.view.Surface.ROTATION_270;
-                boolean land = (deg > 55 && deg < 125) || (deg > 235 && deg < 305);
+                lastDeg = deg;
+                int rot = rotFromDeg();
+                boolean land = wantLandscape();
                 if (land != uiLandscape) {
                     uiLandscape = land;
                     applyUiRotation(land, rot);
@@ -832,6 +835,20 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private boolean uiLandscape = false;
+    private int lastDeg = -1;
+
+    /** 只有拍摄页才跟着横竖转，加水印/水印编辑页固定竖屏 */
+    private boolean wantLandscape() {
+        if (currentPage != PAGE_CAM || lastDeg < 0) return false;
+        return (lastDeg > 55 && lastDeg < 125) || (lastDeg > 235 && lastDeg < 305);
+    }
+
+    private int rotFromDeg() {
+        if (lastDeg < 45 || lastDeg > 315) return android.view.Surface.ROTATION_0;
+        if (lastDeg < 135) return android.view.Surface.ROTATION_90;
+        if (lastDeg < 225) return android.view.Surface.ROTATION_180;
+        return android.view.Surface.ROTATION_270;
+    }
     private final java.util.Map<TextView, String> rotOrigText = new java.util.HashMap<>();
 
     /** 横握时字缩一号、按钮区加高，旋转后文字才不会被裁 */

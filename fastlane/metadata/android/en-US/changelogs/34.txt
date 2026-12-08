@@ -1,0 +1,1 @@
+1. Landscape only on the camera page; other pages stay portrait
