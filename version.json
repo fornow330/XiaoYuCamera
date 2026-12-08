@@ -1,0 +1,6 @@
+{
+  "versionCode": 3,
+  "versionName": "1.0.2",
+  "notes": "1. 正式更名为「小羽相机」（包名 cc.fornow.camera）\n2. 水印编辑支持行内直接改字，边改边生效，不用弹框\n3. 天气自动获取：定位 + 免费天气接口，也可手填或点⟳重取\n4. 加入自动更新：启动自动检查新版，编辑页底部可手动检查",
+  "downloadUrl": "https://my.feishu.cn/file/QCcPbsKZuoPFExxaCiXcFcFUnJq"
+}
