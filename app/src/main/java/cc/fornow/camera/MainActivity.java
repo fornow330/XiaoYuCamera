@@ -825,27 +825,35 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private boolean uiLandscape = false;
-    private final java.util.Map<TextView, Float> rotOrigSize = new java.util.HashMap<>();
+    private final java.util.Map<TextView, String> rotOrigText = new java.util.HashMap<>();
 
     /** 横握时字缩一号、按钮区加高，旋转后文字才不会被裁 */
+    /** 横握时界面尺寸完全不动，只把长标签拆成两行，旋转 90° 后就不会被裁 */
     private void adjustTextForLandscape(boolean land) {
         for (View v : rotTargets) {
             if (!(v instanceof TextView)) continue;
             TextView tv = (TextView) v;
-            Float orig = rotOrigSize.get(tv);
+            String orig = rotOrigText.get(tv);
             if (orig == null) {
-                orig = tv.getTextSize() / getResources().getDisplayMetrics().scaledDensity;
-                rotOrigSize.put(tv, orig);
+                orig = tv.getText().toString();
+                rotOrigText.put(tv, orig);
             }
-            tv.setTextSize(land ? Math.max(11f, orig - 2.5f) : orig);
-            android.view.ViewGroup.LayoutParams lp = tv.getLayoutParams();
-            if (lp != null) {
-                int base = (tv == tabs[0] || tv == tabs[1] || tv == tabs[2]) ? 76 : 62;
-                lp.height = d(land ? base : (tv == tabs[0] ? 52 : 48));
-                tv.setLayoutParams(lp);
-            }
+            String landText = land ? wrapLabel(orig) : orig;
+            if (!landText.equals(tv.getText().toString())) tv.setText(landText);
+            tv.setSingleLine(!land);
+            tv.setMaxLines(land ? 2 : 1);
             tv.setGravity(Gravity.CENTER);
         }
+        // 横握时顶栏那句提示太长，先让位（控件还在，布局宽度不变）
+        if (camHint != null) camHint.setVisibility(land ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    /** 超过 3 个字就拆两行，例如「水印编辑」→「水印\n编辑」 */
+    private String wrapLabel(String s) {
+        if (s.contains("\n")) return s;          // 本来就是两行的（比如左上角标题）不动
+        if (s.length() <= 2) return s;
+        int cut = (s.length() + 1) / 2;
+        return s.substring(0, cut) + "\n" + s.substring(cut);
     }
 
     private void applyRotation(int rot) {
