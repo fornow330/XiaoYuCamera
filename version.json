@@ -1,6 +1,6 @@
 {
-  "versionCode": 3,
-  "versionName": "1.0.2",
-  "notes": "1. 正式更名为「小羽相机」（包名 cc.fornow.camera）\n2. 水印编辑支持行内直接改字，边改边生效，不用弹框\n3. 天气自动获取：定位 + 免费天气接口，也可手填或点⟳重取\n4. 加入自动更新：启动自动检查新版，编辑页底部可手动检查",
-  "downloadUrl": "https://my.feishu.cn/file/QCcPbsKZuoPFExxaCiXcFcFUnJq"
+  "versionCode": 4,
+  "versionName": "1.0.3",
+  "notes": "1. 水印按图片大小自动缩放，默认宽度为图片的 1/5\n2. 照片上直接拖动水印可改位置，拖动后按新位置烧印\n3. 点一下水印出现边框和四角圆点，拖四角可放大缩小（10%–80%）\n4. 位置和大小自动记住，拍下一张不用重设；双击水印仍可进编辑页",
+  "downloadUrl": "https://my.feishu.cn/file/DqBQbQVS7o601nxa6CucbPpSnPQ"
 }
