@@ -1,8 +1,8 @@
 {
-  "versionCode": 10,
-  "versionName": "1.0.9",
+  "versionCode": 11,
+  "versionName": "1.0.10",
   "appName": "小羽水印相机",
-  "notes": "1. 版本检查改成多源竞速：GitHub 原地址 + 多个 CDN/代理 + apk 目录清单同时请求，谁先拿到更高版本号就立刻返回，不再等 6 秒\n2. 拿到更高版本就短路，其余源不再请求，检查更新通常 1 秒内有结果\n3. 全部源都不高于当前版本时才继续等，用于判断「已是最新」\n4. apk 目录新增一份 version.json：路径不同，避开 CDN 对同名清单的长期缓存",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.9.apk",
+  "notes": "1. 版本检查恢复「等齐再取最大值」：所有源并发请求，按固定上限收集\n2. 但只要已有源报出比当前更高的版本，就不再空等，提前结束并返回已收到的最大值\n3. 全部源都不高于当前版本时，才等满上限，用来判断「已是最新」\n4. 下载包文件名统一为「小羽水印相机_v1.0.10.apk」",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.10.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
