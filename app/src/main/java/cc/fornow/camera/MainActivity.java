@@ -46,7 +46,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private static final int PAGE_CAM = 0, PAGE_ADD = 1, PAGE_EDIT = 2;
     private static final int REQ_CAMERA_PERM = 2001, REQ_PICK = 2002, REQ_LOGO = 2003,
-            REQ_LOC = 2005, REQ_STYLE_IMPORT = 2006, REQ_BATCH = 2007;
+            REQ_LOC = 2005, REQ_STYLE_IMPORT = 2006, REQ_BATCH = 2007, REQ_VIDEO = 2008;
 
     private LifecycleRegistry lifecycleRegistry;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -298,6 +298,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
         head.setPadding(d(18), d(14), d(14), d(14));
         TextView t = UiKit.text(this, "给照片加水印", 17, UiKit.TEXT, true);
         head.addView(t, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
+        TextView videoBtn = UiKit.text(this, "视频", 13, 0xFF1677FF, false);
+        videoBtn.setPadding(d(10), d(4), d(6), d(4));
+        videoBtn.setOnClickListener(v -> pickVideoForWatermark());
+        head.addView(videoBtn);
+
         TextView batch = UiKit.text(this, "批量", 13, 0xFF1677FF, false);
         batch.setPadding(d(10), d(4), d(10), d(4));
         batch.setOnClickListener(v -> pickPhotosForBatch());
@@ -1208,6 +1213,49 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
     }
 
+    /** 选一个视频，套当前水印重新压一版 */
+    private void pickVideoForWatermark() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("video/*");
+        try {
+            startActivityForResult(i, REQ_VIDEO);
+        } catch (Throwable t) {
+            toast("打不开视频选择器：" + t.getMessage());
+        }
+    }
+
+    private void runVideoWatermark(final Uri uri) {
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+                .setTitle("视频加水印")
+                .setMessage("正在处理 0%，视频越长越慢，别退出")
+                .setCancelable(false)
+                .create();
+        dlg.show();
+        final WmConfig snap = cfg.copy();
+        new Thread(() -> VideoWatermark.run(this, uri, snap, new VideoWatermark.Callback() {
+            @Override public void onProgress(int percent, String msg) {
+                main.post(() -> dlg.setMessage(msg + "\n视频越长越慢，别退出"));
+            }
+
+            @Override public void onDone(boolean ok, String msg, Uri out) {
+                main.post(() -> {
+                    dlg.dismiss();
+                    toast(msg);
+                    if (ok && out != null) {
+                        try {
+                            Intent v = new Intent(Intent.ACTION_VIEW);
+                            v.setDataAndType(out, "video/mp4");
+                            v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(v);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+            }
+        }), "video-wm").start();
+    }
+
     private void batchWatermark(Intent data) {
         final java.util.ArrayList<Uri> uris = new java.util.ArrayList<>();
         android.content.ClipData cd = data.getClipData();
@@ -1276,6 +1324,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (resultCode != RESULT_OK || data == null) return;
         if (requestCode == REQ_BATCH) {
             batchWatermark(data);
+            return;
+        }
+        if (requestCode == REQ_VIDEO) {
+            if (data.getData() != null) runVideoWatermark(data.getData());
             return;
         }
         if (data.getData() == null) return;

@@ -1,0 +1,405 @@
+package cc.fornow.camera;
+
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.ImageFormat;
+import android.graphics.Rect;
+import android.media.Image;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMuxer;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/**
+ * 视频加水印：解码 YUV → 叠水印 → 重编码。
+ * 不依赖 GL；输出最长边限制 1280，避免手机端软转太慢。
+ */
+public class VideoWatermark {
+
+    public interface Callback {
+        void onProgress(int percent, String msg);
+
+        void onDone(boolean ok, String msg, Uri out);
+    }
+
+    private static final int MAX_SIDE = 1280;
+    private static final int TIMEOUT = 12000;
+
+    public static void run(Context ctx, Uri src, WmConfig cfg, Callback cb) {
+        try {
+            doRun(ctx, src, cfg, cb);
+        } catch (Throwable t) {
+            cb.onDone(false, "视频加水印失败：" + t.getMessage(), null);
+        }
+    }
+
+    private static void doRun(Context ctx, Uri src, WmConfig cfg, Callback cb) throws Exception {
+        ContentResolver cr = ctx.getContentResolver();
+
+        MediaExtractor vEx = new MediaExtractor();
+        vEx.setDataSource(ctx, src, null);
+        int vTrack = -1;
+        MediaFormat vFmt = null;
+        for (int i = 0; i < vEx.getTrackCount(); i++) {
+            MediaFormat f = vEx.getTrackFormat(i);
+            String mime = f.getString(MediaFormat.KEY_MIME);
+            if (mime != null && mime.startsWith("video/")) {
+                vTrack = i;
+                vFmt = f;
+                break;
+            }
+        }
+        if (vTrack < 0) throw new Exception("这个文件里没有视频轨");
+        vEx.selectTrack(vTrack);
+
+        String mime = vFmt.getString(MediaFormat.KEY_MIME);
+        int srcW = vFmt.getInteger(MediaFormat.KEY_WIDTH);
+        int srcH = vFmt.getInteger(MediaFormat.KEY_HEIGHT);
+        int rot = vFmt.containsKey(MediaFormat.KEY_ROTATION)
+                ? vFmt.getInteger(MediaFormat.KEY_ROTATION) : 0;
+
+        float scale = Math.min(1f, MAX_SIDE / (float) Math.max(srcW, srcH));
+        int outW = even((int) (srcW * scale));
+        int outH = even((int) (srcH * scale));
+        int fps = 30;
+        try {
+            if (vFmt.containsKey(MediaFormat.KEY_FRAME_RATE)) {
+                fps = Math.max(15, Math.min(30, vFmt.getInteger(MediaFormat.KEY_FRAME_RATE)));
+            }
+        } catch (Throwable ignored) {
+        }
+
+        // 音频（可选，直接搬运）
+        MediaExtractor aEx = new MediaExtractor();
+        aEx.setDataSource(ctx, src, null);
+        int aTrack = -1;
+        MediaFormat aFmt = null;
+        for (int i = 0; i < aEx.getTrackCount(); i++) {
+            MediaFormat f = aEx.getTrackFormat(i);
+            String m = f.getString(MediaFormat.KEY_MIME);
+            if (m != null && m.startsWith("audio/")) {
+                aTrack = i;
+                aFmt = f;
+                break;
+            }
+        }
+        if (aTrack >= 0) aEx.selectTrack(aTrack);
+
+        MediaCodec dec = MediaCodec.createDecoderByType(mime);
+        dec.configure(vFmt, null, null, 0);
+        dec.start();
+
+        MediaCodec enc = MediaCodec.createEncoderByType("video/avc");
+        MediaFormat outFmt = MediaFormat.createVideoFormat("video/avc", outW, outH);
+        outFmt.setInteger(MediaFormat.KEY_COLOR_FORMAT,
+                MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
+        outFmt.setInteger(MediaFormat.KEY_BIT_RATE, Math.max(2_000_000, outW * outH * fps / 8));
+        outFmt.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
+        outFmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+        enc.configure(outFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+        enc.start();
+
+        String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".mp4";
+        File cacheFile = new File(ctx.getCacheDir(), "wm_" + System.currentTimeMillis() + ".mp4");
+        MediaMuxer mux = new MediaMuxer(cacheFile.getAbsolutePath(),
+                MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+
+        int aTrackOut = -1;
+        if (aFmt != null) aTrackOut = mux.addTrack(aFmt);
+        int vTrackOut = -1;
+        boolean muxStarted = false;
+
+        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        Bitmap logo = LogoStore.load(ctx);
+        long durationUs = vFmt.containsKey(MediaFormat.KEY_DURATION)
+                ? vFmt.getLong(MediaFormat.KEY_DURATION) : 0;
+
+        boolean decEos = false, encEos = false;
+        int frames = 0;
+
+        while (!encEos) {
+            // ---------- 喂解码器 ----------
+            if (!decEos) {
+                int inIdx = dec.dequeueInputBuffer(TIMEOUT);
+                if (inIdx >= 0) {
+                    ByteBuffer in = dec.getInputBuffer(inIdx);
+                    int size = vEx.readSampleData(in, 0);
+                    long pts = vEx.getSampleTime();
+                    if (size < 0) {
+                        dec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                        decEos = true;
+                    } else {
+                        dec.queueInputBuffer(inIdx, 0, size, pts, 0);
+                        vEx.advance();
+                    }
+                }
+            }
+
+            // ---------- 取解码帧 ----------
+            int dIdx = dec.dequeueOutputBuffer(info, TIMEOUT);
+            if (dIdx >= 0) {
+                Bitmap frame = null;
+                if (info.size > 0) {
+                    Image img = dec.getOutputImage(dIdx);
+                    if (img == null) throw new Exception("解码器没给出图像，这台机器不支持此方案");
+                    frame = yuvToBitmap(img, img.getWidth(), img.getHeight());
+                }
+                dec.releaseOutputBuffer(dIdx, false);
+
+                if (frame != null) {
+                    if (rot != 0) frame = rotate(frame, rot);
+                    Bitmap out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
+                    Canvas cv = new Canvas(out);
+                    cv.drawBitmap(frame, new Rect(0, 0, frame.getWidth(), frame.getHeight()),
+                            new Rect(0, 0, outW, outH), null);
+                    String tText = new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA)
+                            .format(new Date());
+                    Watermark.draw(cv, outW, outH, cfg, logo, tText);
+
+                    feedEncoder(enc, out, info.presentationTimeUs);
+                    out.recycle();
+                    if (frame != null && !frame.isRecycled()) frame.recycle();
+                    frames++;
+
+                    if (durationUs > 0) {
+                        int pct = (int) Math.min(99, info.presentationTimeUs * 100 / durationUs);
+                        cb.onProgress(pct, "已处理 " + pct + "%");
+                    }
+                } else if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                    // 结束：给编码器发 EOS
+                    int inIdx = enc.dequeueInputBuffer(TIMEOUT);
+                    if (inIdx >= 0) {
+                        enc.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                    }
+                }
+            } else if (dIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                // 忽略
+            }
+
+            // ---------- 取编码输出 ----------
+            int eIdx = enc.dequeueOutputBuffer(info, 0);
+            while (eIdx >= 0) {
+                if (info.size > 0 || (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+                    if (vTrackOut < 0) {
+                        MediaFormat ef = enc.getOutputFormat();
+                        vTrackOut = mux.addTrack(ef);
+                        mux.start();
+                        muxStarted = true;
+                    }
+                    if (info.size > 0) {
+                        ByteBuffer bb = enc.getOutputBuffer(eIdx);
+                        if (bb != null) {
+                            bb.position(info.offset);
+                            bb.limit(info.offset + info.size);
+                            mux.writeSampleData(vTrackOut, bb, info);
+                        }
+                    }
+                }
+                enc.releaseOutputBuffer(eIdx, false);
+                if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) encEos = true;
+                eIdx = enc.dequeueOutputBuffer(info, 0);
+            }
+
+            if (decEos && !encEos && eIdx == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                // 继续循环把编码器里的帧抽干
+                continue;
+            }
+        }
+
+        // ---------- 搬运音频 ----------
+        if (aFmt != null && muxStarted) {
+            ByteBuffer aBuf = ByteBuffer.allocate(256 * 1024);
+            while (true) {
+                int size = aEx.readSampleData(aBuf, 0);
+                if (size < 0) break;
+                MediaCodec.BufferInfo ai = new MediaCodec.BufferInfo();
+                ai.offset = 0;
+                ai.size = size;
+                ai.presentationTimeUs = aEx.getSampleTime();
+                ai.flags = aEx.getSampleFlags();
+                mux.writeSampleData(aTrackOut, aBuf, ai);
+                aEx.advance();
+            }
+        }
+
+        try {
+            enc.stop();
+        } catch (Throwable ignored) {
+        }
+        enc.release();
+        try {
+            dec.stop();
+        } catch (Throwable ignored) {
+        }
+        dec.release();
+        if (muxStarted) {
+            try {
+                mux.stop();
+            } catch (Throwable ignored) {
+            }
+        }
+        mux.release();
+        vEx.release();
+        aEx.release();
+
+        // ---------- 落盘到相册/视频 ----------
+        Uri outUri = publish(ctx, cacheFile, name);
+        cacheFile.delete();
+        cb.onDone(true, "视频已保存：" + frames + " 帧，在 相片/小羽水印相机", outUri);
+    }
+
+    private static void feedEncoder(MediaCodec enc, Bitmap bmp, long pts) throws Exception {
+        int idx = enc.dequeueInputBuffer(TIMEOUT);
+        if (idx < 0) throw new Exception("编码器没给输入槽");
+        Image img = enc.getInputImage(idx);
+        if (img == null) throw new Exception("编码器不支持软输入，这台机器暂不支持");
+        bitmapToYuv(bmp, img);
+        enc.queueInputBuffer(idx, 0, 0, pts, 0);
+    }
+
+    private static Uri publish(Context ctx, File f, String name) throws Exception {
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/小羽水印相机");
+            ContentResolver cr = ctx.getContentResolver();
+            Uri out = cr.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
+            if (out == null) throw new Exception("创建视频文件失败");
+            try (java.io.OutputStream os = cr.openOutputStream(out);
+                 java.io.FileInputStream is = new java.io.FileInputStream(f)) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = is.read(buf)) > 0) os.write(buf, 0, n);
+                os.flush();
+            }
+            return out;
+        } else {
+            File dir = new File(Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_PICTURES), "小羽水印相机");
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            File dst = new File(dir, name);
+            java.io.FileInputStream is = new java.io.FileInputStream(f);
+            java.io.FileOutputStream os = new java.io.FileOutputStream(dst);
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) > 0) os.write(buf, 0, n);
+            os.flush();
+            os.close();
+            is.close();
+            return Uri.fromFile(dst);
+        }
+    }
+
+    /* ---------------- YUV 与 Bitmap ---------------- */
+
+    static Bitmap yuvToBitmap(Image img, int w, int h) {
+        int[] argb = new int[w * h];
+        Image.Plane[] planes = img.getPlanes();
+        ByteBuffer yb = planes[0].getBuffer();
+        ByteBuffer ub = planes[1].getBuffer();
+        ByteBuffer vb = planes[2].getBuffer();
+        int yRow = planes[0].getRowStride();
+        int yPix = planes[0].getPixelStride();
+        int uRow = planes[1].getRowStride();
+        int uPix = planes[1].getPixelStride();
+        int vRow = planes[2].getRowStride();
+        int vPix = planes[2].getPixelStride();
+
+        int idx = 0;
+        for (int y = 0; y < h; y++) {
+            int yOff = y * yRow;
+            int uOff = (y / 2) * uRow;
+            int vOff = (y / 2) * vRow;
+            for (int x = 0; x < w; x++) {
+                int Y = (yb.get(yOff + x * yPix) & 0xFF) - 16;
+                int U = (ub.get(uOff + (x / 2) * uPix) & 0xFF) - 128;
+                int V = (vb.get(vOff + (x / 2) * vPix) & 0xFF) - 128;
+                if (Y < 0) Y = 0;
+                int r = (int) ((298 * Y + 409 * V + 128) >> 8);
+                int g = (int) ((298 * Y - 100 * U - 208 * V + 128) >> 8);
+                int b = (int) ((298 * Y + 516 * U + 128) >> 8);
+                argb[idx++] = 0xFF000000 | (clamp(r) << 16) | (clamp(g) << 8) | clamp(b);
+            }
+        }
+        return Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888);
+    }
+
+    private static int clamp(int v) {
+        return v < 0 ? 0 : (v > 255 ? 255 : v);
+    }
+
+    static void bitmapToYuv(Bitmap bmp, Image img) {
+        int w = Math.min(bmp.getWidth(), img.getWidth());
+        int h = Math.min(bmp.getHeight(), img.getHeight());
+        int[] argb = new int[bmp.getWidth() * bmp.getHeight()];
+        bmp.getPixels(argb, 0, bmp.getWidth(), 0, 0, bmp.getWidth(), bmp.getHeight());
+
+        Image.Plane[] planes = img.getPlanes();
+        ByteBuffer yb = planes[0].getBuffer();
+        ByteBuffer ub = planes[1].getBuffer();
+        ByteBuffer vb = planes[2].getBuffer();
+        int yRow = planes[0].getRowStride();
+        int yPix = planes[0].getPixelStride();
+        int uRow = planes[1].getRowStride();
+        int uPix = planes[1].getPixelStride();
+        int vRow = planes[2].getRowStride();
+        int vPix = planes[2].getPixelStride();
+        int bw = bmp.getWidth();
+
+        for (int y = 0; y < h; y++) {
+            int yOff = y * yRow;
+            for (int x = 0; x < w; x++) {
+                int c = argb[y * bw + x];
+                int R = (c >> 16) & 0xFF;
+                int G = (c >> 8) & 0xFF;
+                int B = c & 0xFF;
+                int Y = ((66 * R + 129 * G + 25 * B + 128) >> 8) + 16;
+                yb.put(yOff + x * yPix, (byte) (Y > 255 ? 255 : Y));
+            }
+        }
+        for (int y = 0; y < h / 2; y++) {
+            int uOff = y * uRow;
+            int vOff = y * vRow;
+            int row0 = (y * 2) * bw;
+            int row1 = row0 + bw;
+            for (int x = 0; x < w / 2; x++) {
+                int c0 = argb[row0 + x * 2];
+                int c1 = argb[row1 + x * 2];
+                int R = (((c0 >> 16) & 0xFF) + ((c1 >> 16) & 0xFF)) / 2;
+                int G = (((c0 >> 8) & 0xFF) + ((c1 >> 8) & 0xFF)) / 2;
+                int B = ((c0 & 0xFF) + (c1 & 0xFF)) / 2;
+                int U = ((-38 * R - 74 * G + 112 * B + 128) >> 8) + 128;
+                int V = ((112 * R - 94 * G - 18 * B + 128) >> 8) + 128;
+                ub.put(uOff + x * uPix, (byte) clamp(U));
+                vb.put(vOff + x * vPix, (byte) clamp(V));
+            }
+        }
+    }
+
+    private static Bitmap rotate(Bitmap src, int deg) {
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.postRotate(deg);
+        Bitmap out = Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, true);
+        return out;
+    }
+
+    private static int even(int v) {
+        return v % 2 == 0 ? v : v - 1;
+    }
+}

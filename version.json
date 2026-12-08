@@ -1,9 +1,9 @@
 {
-  "versionCode": 36,
-  "versionName": "1.0.35",
+  "versionCode": 37,
+  "versionName": "1.0.36",
   "appName": "小羽水印相机",
-  "notes": "1. 相册页新增「生成报告」：勾选留痕照片，一键导出 A4 影像记录 PDF（封面列项目/区域/内容，每张一页带拍摄时间，在 下载/小羽水印相机 里找）\n2. 其他同 1.0.34",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.35.apk",
+  "notes": "1. 新增视频加水印（实验）：加水印页右上角「视频」，选一段视频套上当前水印重新压一版，输出在 相片/小羽水印相机\n2. 输出最长边 1280、帧率上限 30，音量与时长保留\n3. 机型不支持时会提示，不会卡住主流程\n4. 上一版：相册「生成报告」导出 A4 影像记录 PDF",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.36.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1121162
+  "size": 1125258
 }
