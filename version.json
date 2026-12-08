@@ -1,8 +1,8 @@
 {
-  "versionCode": 22,
-  "versionName": "1.0.21",
+  "versionCode": 23,
+  "versionName": "1.0.22",
   "appName": "小羽水印相机",
-  "notes": "1. 修横屏水印拖不动：触摸坐标换算方向反了，命中区域算错，现在横屏能正常拖动和拖四角缩放\n2. 拖动时只重绘水印区域（横屏坐标已换算），不再整屏重画\n3. 水印编辑页底部「小羽水印相机 · fornow」下面加了「交流群：728403008」，长按可直接复制群号",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.21.apk",
+  "notes": "1. 启动后不再弹「闪光灯关」这类提示，只有你主动点闪光灯按钮时才提示状态\n2. 每次启动都后台查一次更新（不再受 1 小时节流限制），平时不打扰，只有真发现新版本才弹窗\n3. 其余沿用 1.0.21（横屏拖动已修、交流群入口）",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.22.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
