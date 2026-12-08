@@ -1,8 +1,8 @@
 {
-  "versionCode": 15,
-  "versionName": "1.0.14",
+  "versionCode": 16,
+  "versionName": "1.0.15",
   "appName": "小羽水印相机",
-  "notes": "1. 横屏改成「只有取景框横过来」：界面永远竖屏不动，手机横拿时取景框自动变成 4:3 横向，预览画面转正，拍出来也是横的正片\n2. 取景框按传感器比例显示，不再被裁切，预览所见=成片\n3. 拍摄页加了四个小工具：闪光灯、前后摄切换、九宫格参考线、3 秒定时\n4. 新增「经纬度」栏目（默认隐藏，编辑页点 ⟳ 自动取经纬度+海拔，拍照前也会自动刷新）\n5. 照片按「项目简称/年月」分目录存\n6. 水印样式可以导出成 json 备份、也能导入\n7. 崩溃自动记日志到私有目录 crash/ 下\n8. 性能：时间只有秒数变化才重绘；编辑时不再每敲一个字重新解码 logo",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.14.apk",
+  "notes": "1. 取景框恢复铺满屏幕，不再缩成 4:3 小块留黑边\n2. 照片只按项目简称分目录，例如 Pictures/小羽水印相机/示例项目/，不再按月分文件夹\n3. 其余功能沿用 1.0.14（经纬度栏目、闪光灯/前后摄/九宫格/3 秒定时、样式导入导出、崩溃日志、水印透明度）",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.15.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
