@@ -1,0 +1,5 @@
+1. Fixed shutter lock in burst collage
+2. Fix leftover temp files
+3. Avoid duplicating the bitmap when burning watermark
+4. Lower burst memory peak
+5. Landscape hint overlap fixed

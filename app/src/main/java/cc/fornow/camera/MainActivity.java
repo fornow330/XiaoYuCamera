@@ -480,7 +480,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 photoView.time = dt;
                 if (old != null && old != bmp) old.recycle();
                 photoView.setVisibility(View.VISIBLE);
-                viewHint.setVisibility(View.VISIBLE);
+                viewHint.setVisibility(uiLandscape ? View.GONE : View.VISIBLE);
                 addEmpty.setVisibility(View.GONE);
                 addBottom.setVisibility(View.VISIBLE);
             });
@@ -687,7 +687,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void handleComboShot(File srcFile) {
         io.execute(() -> {
-            Bitmap bmp = decodeFile(srcFile.getAbsolutePath(), 1600);
+            Bitmap bmp = decodeFile(srcFile.getAbsolutePath(), 1440);
             if (bmp == null) { main.post(() -> shutter.setBtnEnabled(true)); return; }
             int rot = readOrientation(srcFile.getAbsolutePath());
             Bitmap rotated = bmp;
@@ -721,7 +721,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private void composeCombo() {
         Bitmap[] src = new Bitmap[COMBO_COUNT];
         synchronized (comboBuf) {
-            if (comboBuf.size() < COMBO_COUNT) return;
+            if (comboBuf.size() < COMBO_COUNT) {
+                main.post(() -> {
+                    shutter.setBtnEnabled(true);
+                    toast("拼图素材不齐，重新按 3 次快门");
+                });
+                return;
+            }
             for (int i = 0; i < COMBO_COUNT; i++) src[i] = comboBuf.get(i);
             comboBuf.clear();
         }
@@ -1213,6 +1219,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
         io.execute(() -> {
             Bitmap bmp = decodeFile(srcFile.getAbsolutePath(), 2560);
             if (bmp == null) {
+                //noinspection ResultOfMethodCallIgnored
+                srcFile.delete();
                 main.post(() -> {
                     shutter.setBtnEnabled(true);
                     toast("照片读取失败");
@@ -1234,7 +1242,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (shotDate == null) shotDate = new Date();
 
             final WmConfig snap = cfg.copy();
-            Bitmap mutable = rotated.copy(Bitmap.Config.ARGB_8888, true);
+            Bitmap mutable = rotated.isMutable() ? rotated
+                    : rotated.copy(Bitmap.Config.ARGB_8888, true);
             boolean ok = false;
             if (mutable != null) {
                 Canvas cv = new Canvas(mutable);
@@ -1248,7 +1257,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 }
                 mutable.recycle();
             }
-            if (rotated != null) rotated.recycle();
+            if (rotated != null && !rotated.isRecycled()) rotated.recycle();
             //noinspection ResultOfMethodCallIgnored
             srcFile.delete();
 
