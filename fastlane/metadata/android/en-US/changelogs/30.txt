@@ -1,0 +1,1 @@
+1. Single tap on the watermark opens the editor

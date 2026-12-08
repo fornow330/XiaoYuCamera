@@ -1,8 +1,8 @@
 {
-  "versionCode": 29,
-  "versionName": "1.0.28",
+  "versionCode": 30,
+  "versionName": "1.0.29",
   "appName": "小羽水印相机",
-  "notes": "1. 横屏左上角标题缩到 8.5sp 三行（小羽/水印/相机），不再被顶栏裁掉\n2. 底栏三个标签横屏回到单行，长标签自动上移半个字宽，起点和「拍照」齐平\n3. 其他同 1.0.27",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.28.apk",
+  "notes": "1. 水印改单击编辑：轻点一下卡片直接进水印编辑页，拖动/拉角缩放照旧\n2. 其他同 1.0.28",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.29.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }

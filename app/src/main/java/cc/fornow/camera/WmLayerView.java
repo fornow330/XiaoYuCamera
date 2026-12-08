@@ -8,7 +8,6 @@ import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
-import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -42,8 +41,6 @@ public class WmLayerView extends View {
     private float ratioAspect;
     private float anchorX, anchorY;
     private float dirX = 1f, dirY = 1f;
-    private long lastTapAt = 0;
-    private float lastTapX, lastTapY;
 
     private final int touchSlop;
     private final float handleR;
@@ -286,18 +283,8 @@ public class WmLayerView extends View {
                     cfg.save(getContext());
                     if (action != null) action.onLayoutChanged();
                 } else if (mode == MOVE) {
-                    long now = SystemClock.uptimeMillis();
-                    float tapGap = UiKit.dp(getContext(), 40);
-                    boolean near = Math.abs(downX - lastTapX) < tapGap
-                            && Math.abs(downY - lastTapY) < tapGap;
-                    if (now - lastTapAt < 320 && near) {
-                        lastTapAt = 0;
-                        if (action != null) action.onEditRequested();
-                    } else {
-                        lastTapAt = now;
-                        lastTapX = downX;
-                        lastTapY = downY;
-                    }
+                    // 单击水印（没拖动）直接进水印编辑页
+                    if (action != null) action.onEditRequested();
                     invalidate();
                 }
                 mode = NONE;
