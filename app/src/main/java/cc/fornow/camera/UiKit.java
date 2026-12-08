@@ -68,36 +68,10 @@ public class UiKit {
         v.setPadding(l, t, r, b);
     }
 
-    public static void padDp(Context c, View v, float l, float t, float r, float b) {
-        v.setPadding(dpi(c, l), dpi(c, t), dpi(c, r), dpi(c, b));
-    }
-
-    public static void margin(ViewGroup.LayoutParams lp, Context c, float l, float t, float r, float b) {
-        if (lp instanceof ViewGroup.MarginLayoutParams) {
-            ((ViewGroup.MarginLayoutParams) lp).setMargins(dpi(c, l), dpi(c, t), dpi(c, r), dpi(c, b));
-        }
-    }
-
-    public static View divider(Context c, int color) {
-        View v = new View(c);
-        v.setBackgroundColor(color);
-        v.setLayoutParams(new LinearLayout.LayoutParams(MATCH, Math.max(1, dpi(c, 0.6f))));
-        return v;
-    }
-
-    public static View spacer(Context c, float h) {
-        View v = new View(c);
-        v.setLayoutParams(new LinearLayout.LayoutParams(MATCH, dpi(c, h)));
-        return v;
-    }
-
     public static TextView chevron(Context c) {
         TextView t = text(c, "›", 18, 0xFFC7CDD5, false);
         t.setGravity(Gravity.CENTER);
         return t;
     }
 
-    public static int blend(int base, int alpha) {
-        return Color.argb(Math.round(255 * alpha), Color.red(base), Color.green(base), Color.blue(base));
-    }
 }

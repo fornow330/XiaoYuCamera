@@ -100,8 +100,6 @@ public class WmLayerView extends View {
         invalidate();
     }
 
-    public boolean isLandscape() { return landscape; }
-
     /** 逻辑宽度（横握时等于 View 的实际高度） */
     protected int lw() { return landscape ? getHeight() : getWidth(); }
 

@@ -113,7 +113,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void refreshCamHint() {
         if (camHint == null) return;
-        camHint.setText(cfg.styleName + " · 拖动改位置");
+        camHint.setText(cfg.styleName);
     }
 
     @Override
@@ -225,7 +225,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         t1.setIncludeFontPadding(false);
         t1.setLineSpacing(0f, 0.95f);
         topBar.addView(t1, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
-        camHint = UiKit.text(this, cfg.styleName + " · 拖动改位置", 12, 0xCCFFFFFF, false);
+        camHint = UiKit.text(this, cfg.styleName, 12, 0xCCFFFFFF, false);
         camHint.setPadding(d(6), d(4), d(6), d(4));
         camHint.setOnClickListener(v -> showStylePicker());
         topBar.addView(camHint);
@@ -268,7 +268,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
         shutter = new ShutterButton(this);
         shutter.setLayoutParams(new LinearLayout.LayoutParams(d(74), d(74)));
-        shutter.setOnClickListener(v -> takePhoto());
+        shutter.setOnClickListener(v -> shoot());
         ctl.addView(shutter);
 
         TextView flip = UiKit.text(this, "前后摄", 15, 0xFFFFFFFF, false);
@@ -597,7 +597,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private static final int[] INK_COLORS = {0xFFFF3B30, 0xFFFFD400, 0xFFFFFFFF};
     private GridOverlay camGrid;
     private boolean camFront = false;
-    private boolean timerOn = false;
     private int flashMode = android.hardware.camera2.CaptureRequest.CONTROL_AE_MODE_ON;
 
     /** 当前取景框是不是横的（横拿手机时为 true，界面本身不转） */
@@ -1047,29 +1046,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
         return shortName;
     }
 
-    private void takePhoto() {
-        if (timerOn && !countingDown) {
-            countingDown = true;
-            final int[] left = {3};
-            toast("3 秒后拍");
-            final Runnable[] tick = new Runnable[1];
-            tick[0] = () -> {
-                if (left[0] > 0) {
-                    toast(left[0] + " 秒");
-                    left[0]--;
-                    main.postDelayed(tick[0], 1000);
-                } else {
-                    countingDown = false;
-                    shoot();
-                }
-            };
-            main.postDelayed(tick[0], 1000);
-            return;
-        }
-        shoot();
-    }
-
-    private boolean countingDown = false;
 
     private void shoot() {
         if (imageCapture == null) {

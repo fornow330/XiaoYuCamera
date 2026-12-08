@@ -221,12 +221,6 @@ public class WmConfig {
         posY = -1f;
     }
 
-    /** 首次启动时套用内置样式 */
-    public void applyDefaultStyle() {
-        List<WmStyleStore.Style> list = WmStyleStore.defaults();
-        WmStyleStore.applyTo(list.get(0), this);
-    }
-
     /* ---------------- 读写 ---------------- */
 
     /** 默认栏目名（内置栏目才有） */

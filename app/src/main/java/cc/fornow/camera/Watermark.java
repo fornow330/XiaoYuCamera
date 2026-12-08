@@ -126,10 +126,6 @@ public class Watermark {
         return m;
     }
 
-    public static int rowCount(WmConfig cfg) {
-        return cfg.visibleRows().size();
-    }
-
     /** 水印卡片矩形（左上角为画面原点）；有自定义位置时按归一化中心摆放，并保证不出画 */
     public static RectF cardRect(float W, float H, WmConfig cfg) {
         Metrics m = measure(W, H, cfg);

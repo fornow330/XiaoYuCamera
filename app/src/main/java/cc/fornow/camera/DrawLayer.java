@@ -46,8 +46,6 @@ public class DrawLayer extends View {
         this.widthPx = widthPx;
     }
 
-    public boolean hasInk() { return !strokes.isEmpty(); }
-
     public void undo() {
         if (!strokes.isEmpty()) {
             strokes.remove(strokes.size() - 1);

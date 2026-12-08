@@ -27,10 +27,6 @@ public class FlashIcon extends View {
         invalidate();
     }
 
-    public int getState() {
-        return state;
-    }
-
     @Override
     protected void onDraw(Canvas cv) {
         super.onDraw(cv);
