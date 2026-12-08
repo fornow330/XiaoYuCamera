@@ -1,8 +1,0 @@
-{
-  "versionCode": 16,
-  "versionName": "1.0.15",
-  "appName": "小羽水印相机",
-  "notes": "1. 取景框恢复铺满屏幕，不再缩成 4:3 小块留黑边\n2. 照片只按项目简称分目录，例如 Pictures/小羽水印相机/示例项目/，不再按月分文件夹\n3. 其余功能沿用 1.0.14（经纬度栏目、闪光灯/前后摄/九宫格/3 秒定时、样式导入导出、崩溃日志、水印透明度）",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.15.apk",
-  "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
-}
