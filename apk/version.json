@@ -1,8 +1,8 @@
 {
-  "versionCode": 13,
-  "versionName": "1.0.12",
+  "versionCode": 14,
+  "versionName": "1.0.13",
   "appName": "小羽水印相机",
-  "notes": "1. 修复拖动排序时把行文本拖进输入框的问题：以前长按一行拖到另一行上，\"problem\"/\"content\" 这类文本会被插进对方的栏目名或内容里（所以出现\"天气prob\"、检查问题变成 content）\n2. 栏目名限制 6 字改用输入过滤器，不再在输入过程中改写文字，中文输入法不再串字、丢字\n3. 历史已串的数据启动时自动清掉：栏目名里的英文字母、内容里恰好是 content/problem 这类字段名的，会恢复成默认\n4. 拖动排序仍为长按一行拖动，松手即换位置",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.12b.apk",
+  "notes": "1. 水印样式设置里新增「水印透明度」滑块（30%～100%），整张水印卡片一起变透明，底色和文字不会各透各的\n2. 拍摄页支持横屏：把手机横过来界面跟着转，拍出来的照片方向也是正的，转回竖屏照旧\n3. 更新弹窗里去掉了\"新版只在云盘发布…\"那段说明",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.13.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
