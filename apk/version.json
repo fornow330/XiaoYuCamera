@@ -1,8 +1,8 @@
 {
-  "versionCode": 12,
-  "versionName": "1.0.11",
+  "versionCode": 13,
+  "versionName": "1.0.12",
   "appName": "小羽水印相机",
-  "notes": "1. 修复水印拖不动/一按就变成缩放：四角手柄的命中范围原来几乎盖满整张小卡片，现在缩到角上，卡片中间一律是拖动\n2. 拖动起点改用屏幕上的实际位置，拖到边角后松手再拖不会突然跳一段\n3. 拖动/缩放结束按实际位置回写，多次拖动不会越拖越偏\n4. 双击进编辑需要两次点在相近位置，点一下再拖不会被误判成双击\n5. 水印可点区域外扩 12dp，小水印也好按住",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.11.apk",
+  "notes": "1. 修复拖动排序时把行文本拖进输入框的问题：以前长按一行拖到另一行上，\"problem\"/\"content\" 这类文本会被插进对方的栏目名或内容里（所以出现\"天气prob\"、检查问题变成 content）\n2. 栏目名限制 6 字改用输入过滤器，不再在输入过程中改写文字，中文输入法不再串字、丢字\n3. 历史已串的数据启动时自动清掉：栏目名里的英文字母、内容里恰好是 content/problem 这类字段名的，会恢复成默认\n4. 拖动排序仍为长按一行拖动，松手即换位置",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.12.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
