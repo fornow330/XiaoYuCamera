@@ -832,36 +832,48 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 横握时界面尺寸完全不动，只把长标签拆成两行，旋转 90° 后就不会被裁 */
     private void adjustTextForLandscape(boolean land) {
         // 左上角标题横屏拆三行（小羽/水印/相机），转 90° 后 3 列才塞得进顶栏
+        // 左上角标题：横屏拆三行并把字号收小，三列才塞得进顶栏
         if (titleView != null) {
             String t = land ? "小羽\n水印\n相机" : "小羽水印\n相机";
             if (!t.equals(titleView.getText().toString())) titleView.setText(t);
             titleView.setSingleLine(false);
             titleView.setMaxLines(land ? 3 : 2);
-            titleView.setGravity(Gravity.CENTER_VERTICAL);
+            titleView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, land ? 8.5f : 12f);
+            titleView.setLineSpacing(0f, land ? 0.80f : 0.95f);
+            titleView.setGravity(Gravity.CENTER);
         }
-        // 底栏三个标签统一按两行高度排版，旋转后文字起点才对得齐
+        // 底栏三个标签横屏保持单行，字数不一样就把长的往上顶，起点才对得齐
         for (TextView tb : tabs) {
             if (tb == null) continue;
-            tb.setMinLines(land ? 2 : 1);
-            tb.setGravity(Gravity.CENTER);
-        }
-        for (View v : rotTargets) {
-            if (v instanceof TextView && v == titleView) continue;
-            if (!(v instanceof TextView)) continue;
-            TextView tv = (TextView) v;
-            String orig = rotOrigText.get(tv);
+            String orig = rotOrigText.get(tb);
             if (orig == null) {
-                orig = tv.getText().toString();
-                rotOrigText.put(tv, orig);
+                orig = tb.getText().toString();
+                rotOrigText.put(tb, orig);
             }
-            String landText = land ? wrapLabel(orig) : orig;
-            if (!landText.equals(tv.getText().toString())) tv.setText(landText);
-            tv.setSingleLine(!land);
-            tv.setMaxLines(land ? 2 : 1);
-            tv.setGravity(Gravity.CENTER);
+            if (!orig.equals(tb.getText().toString())) tb.setText(orig);
+            tb.setMinLines(1);
+            tb.setSingleLine(true);
+            tb.setMaxLines(1);
+            tb.setGravity(Gravity.CENTER);
+            // 中心对齐时长出来的部分一半在上、一半在下，往上顶半个字宽就齐了
+            int n = orig.replace("\n", "").length();
+            int shift = land ? -((n - 2) * d(15) / 2) : 0;
+            if (tb.getTag() instanceof android.animation.ObjectAnimator) {
+                ((android.animation.ObjectAnimator) tb.getTag()).cancel();
+            }
+            android.animation.ObjectAnimator oa = android.animation.ObjectAnimator
+                    .ofFloat(tb, "translationX", tb.getTranslationX(), (float) shift)
+                    .setDuration(160);
+            tb.setTag(oa);
+            oa.start();
         }
         // 横握时顶栏那句提示太长，先让位（控件还在，布局宽度不变）
         if (camHint != null) camHint.setVisibility(land ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private boolean isTabView(TextView tv) {
+        for (TextView t : tabs) if (t == tv) return true;
+        return false;
     }
 
     /** 超过 3 个字就拆两行，例如「水印编辑」→「水印\n编辑」 */

@@ -1,0 +1,2 @@
+1. Landscape title fits in three short lines
+2. Bottom tabs back to one line, top edges aligned
