@@ -1,8 +1,9 @@
 {
-  "versionCode": 31,
-  "versionName": "1.0.30",
+  "versionCode": 32,
+  "versionName": "1.0.31",
   "appName": "小羽水印相机",
-  "notes": "1. 提示文案改成「单击编辑」，选中水印时的小气泡也同步改了\n2. 其他同 1.0.29",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.30.apk",
-  "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
+  "notes": "1. APK 从 2.9MB 降到 1.1MB：开启 R8 混淆与资源裁剪、只保留中英资源与两种真机 ABI\n2. 功能不变，CameraX 相关类已整包保留避免反射被删",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.31.apk",
+  "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
+  "size": 1117066
 }

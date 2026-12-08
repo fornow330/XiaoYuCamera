@@ -1,0 +1,1 @@
+1. APK shrunk from 2.9MB to 1.1MB via R8 and resource shrinking
