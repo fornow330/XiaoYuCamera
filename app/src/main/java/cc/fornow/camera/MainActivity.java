@@ -345,6 +345,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
         drawLayer.setVisibility(View.GONE);
         content.addView(drawLayer, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
 
+        zoomChip = UiKit.text(this, "1.0×", 13, Color.WHITE, true);
+        zoomChip.setGravity(Gravity.CENTER);
+        zoomChip.setBackground(UiKit.round(0x99000000, d(12)));
+        zoomChip.setPadding(d(10), d(5), d(10), d(5));
+        zoomChip.setVisibility(View.GONE);
+        FrameLayout.LayoutParams zlp = new FrameLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        zlp.topMargin = d(12);
+        content.addView(zoomChip, zlp);
+
         viewHint = UiKit.text(this, "拖动改位置 · 拖四角改大小 · 单击进编辑", 11, Color.WHITE, false);
         viewHint.setGravity(Gravity.CENTER);
         viewHint.setBackground(UiKit.round(0xD9101820, d(6)));
@@ -625,6 +635,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private int deviceRotation = 0;
     private androidx.camera.core.Camera camera;
+    private TextView zoomChip;
+    private Runnable zoomHideRun;
 
     private void setInkMode(boolean on) {
         if (drawLayer == null) return;
@@ -697,8 +709,21 @@ public class MainActivity extends Activity implements LifecycleOwner {
             float target = Math.max(zs.getMinZoomRatio(),
                     Math.min(zs.getMaxZoomRatio(), cur * factor));
             camera.getCameraControl().setZoomRatio(target);
+            showZoomChip(target);
         } catch (Throwable ignore) {
         }
+    }
+
+    /** 双指缩放时浮出当前倍率，1.6 秒后自动消失 */
+    private void showZoomChip(float z) {
+        if (zoomChip == null) return;
+        zoomChip.setText(String.format(java.util.Locale.US, "%.1f×", z));
+        zoomChip.setVisibility(View.VISIBLE);
+        if (zoomHideRun != null) main.removeCallbacks(zoomHideRun);
+        zoomHideRun = () -> {
+            if (zoomChip != null) zoomChip.setVisibility(View.GONE);
+        };
+        main.postDelayed(zoomHideRun, 1600);
     }
 
     private void toggleGrid() {
@@ -1226,14 +1251,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void runVideoWatermark(final Uri uri) {
+        final java.util.concurrent.atomic.AtomicBoolean cancel =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
         final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
                 .setTitle("视频加水印")
                 .setMessage("正在处理 0%，视频越长越慢，别退出")
+                .setNegativeButton("取消", (d, w) -> cancel.set(true))
                 .setCancelable(false)
                 .create();
         dlg.show();
         final WmConfig snap = cfg.copy();
-        new Thread(() -> VideoWatermark.run(this, uri, snap, new VideoWatermark.Callback() {
+        new Thread(() -> VideoWatermark.run(this, uri, snap, cancel, new VideoWatermark.Callback() {
             @Override public void onProgress(int percent, String msg) {
                 main.post(() -> dlg.setMessage(msg + "\n视频越长越慢，别退出"));
             }
@@ -1268,10 +1296,18 @@ public class MainActivity extends Activity implements LifecycleOwner {
             toast("没选到照片");
             return;
         }
-        toast("批量处理 " + uris.size() + " 张，放后台跑，可以去拍别的");
+        final boolean[] stop = {false};
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+                .setTitle("批量加水印")
+                .setMessage("准备中…（共 " + uris.size() + " 张）")
+                .setNegativeButton("取消", (d, w) -> stop[0] = true)
+                .setCancelable(false)
+                .create();
+        dlg.show();
         io.execute(() -> {
             int ok = 0, fail = 0;
             for (int i = 0; i < uris.size(); i++) {
+                if (stop[0]) break;
                 Uri u = uris.get(i);
                 Bitmap b = decodeUri(u, 2560);
                 if (b == null) {
@@ -1304,10 +1340,19 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 b.recycle();
                 final int done = i + 1;
                 final int total = uris.size();
-                main.post(() -> toast("批量 " + done + "/" + total));
+                final int okNow = ok;
+                main.post(() -> {
+                    if (!dlg.isShowing()) return;
+                    dlg.setMessage(done + "/" + total + "  成功 " + okNow + " 张");
+                });
             }
             final int o = ok, f = fail;
-            main.post(() -> toast("批量完成：成功 " + o + " 张，失败 " + f + " 张"));
+            final boolean stopped = stop[0];
+            main.post(() -> {
+                if (dlg.isShowing()) dlg.dismiss();
+                toast(stopped ? "已取消，已完成 " + o + " 张"
+                        : "批量完成：成功 " + o + " 张，失败 " + f + " 张");
+            });
         });
     }
 

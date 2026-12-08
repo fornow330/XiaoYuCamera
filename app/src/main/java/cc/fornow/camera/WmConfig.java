@@ -38,6 +38,59 @@ public class WmConfig {
             TPL_BANNER = "banner", TPL_MINIMAL = "minimal",
             TPL_BADGE = "badge", TPL_DUO = "duo";
 
+    /** 某个版式真正会用到的栏目（编辑页只显示这些，避免改了不生效） */
+    public static java.util.Set<String> usedRows(String template) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        if (template == null || TPL_ENGINEERING.equals(template)) {
+            for (Row r : defaultRows()) out.add(r.id);
+            return out;
+        }
+        out.add(ID_TIME);
+        switch (template) {
+            case TPL_CLOCK:
+                out.add(ID_WEATHER);
+                out.add(ID_LOC);
+                break;
+            case TPL_ATTENDANCE:
+            case TPL_MINIMAL:
+            case TPL_BADGE:
+                out.add(ID_LOC);
+                break;
+            case TPL_CUSTOM:
+                out.add(ID_LOC);
+                break;
+            case TPL_DUTY:
+                out.add(ID_CONTENT);
+                out.add(ID_LOC);
+                break;
+            case TPL_STOPWATCH:
+                out.add(ID_CONTENT);
+                out.add(ID_LOC);
+                break;
+            case TPL_BANNER:
+                out.add(ID_AREA);
+                out.add(ID_LOC);
+                break;
+            case TPL_DUO:
+                out.add(ID_LOC);
+                break;
+            default:
+                out.add(ID_LOC);
+                break;
+        }
+        return out;
+    }
+
+    /** 该版式是否用项目名当标题 */
+    public static boolean templateUsesTitle(String template) {
+        return TPL_CUSTOM.equals(template) || TPL_DUTY.equals(template) || TPL_DUO.equals(template);
+    }
+
+    /** 该版式是否画单位页脚 */
+    public static boolean templateUsesUnit(String template) {
+        return template == null || TPL_ENGINEERING.equals(template);
+    }
+
     /** 当前使用的样式方案名 */
     public String styleName = "常规巡检";
 

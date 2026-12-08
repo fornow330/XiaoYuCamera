@@ -180,16 +180,25 @@ public class WatermarkEditPage extends LinearLayout {
         list.removeAllViews();
         Bitmap logo = LogoStore.load(ctx);
 
+        boolean isEng = WmConfig.TPL_ENGINEERING.equals(cfg.template);
         addStyleSection();
         addRow(rowProject());
-        addRow(rowLogo(logo));
-        addRow(editRow("工程名称", cfg.project, cfg.showProject, v -> {
-            cfg.showProject = v; save(); }, "不填则水印不显示项目名", s -> {
-            cfg.project = s; save(); }, false, "project"));
-        addRowsSection();
-        addRow(editRow("单位名称", cfg.unit, cfg.showUnit, v -> {
-            cfg.showUnit = v; save(); }, "", s -> {
-            cfg.unit = s; save(); }, false, "unit"));
+        if (isEng) {
+            addRow(rowLogo(logo));
+            addRow(editRow("工程名称", cfg.project, cfg.showProject, v -> {
+                cfg.showProject = v; save(); }, "不填则水印不显示项目名", s -> {
+                cfg.project = s; save(); }, false, "project"));
+            addRowsSection();
+            addRow(editRow("单位名称", cfg.unit, cfg.showUnit, v -> {
+                cfg.showUnit = v; save(); }, "", s -> {
+                cfg.unit = s; save(); }, false, "unit"));
+        } else {
+            if (WmConfig.templateUsesTitle(cfg.template)) {
+                addRow(editRow("标题", cfg.project, true, v -> { }, "不填用默认标题", s -> {
+                    cfg.project = s; save(); }, false, "project"));
+            }
+            addRowsSection();
+        }
 
         LinearLayout styleHead = new LinearLayout(ctx);
         styleHead.setOrientation(HORIZONTAL);
@@ -856,7 +865,11 @@ public class WatermarkEditPage extends LinearLayout {
         head.setPadding(d(18), d(16), d(16), d(8));
         TextView t = UiKit.text(ctx, "水印栏目", 16, 0xFF17181A, true);
         head.addView(t);
-        TextView sub = UiKit.text(ctx, "名称和内容都在行内直接改 · 长按一行拖动可调顺序 · 开关控制是否显示", 12, 0xFF8A919E, false);
+        boolean isEng = WmConfig.TPL_ENGINEERING.equals(cfg.template);
+        String subText = isEng
+                ? "名称和内容都在行内直接改 · 长按一行拖动可调顺序 · 开关控制是否显示"
+                : "当前版式（" + MiniPreview.label(cfg.template) + "）只用到下面这几栏，改了立刻生效";
+        TextView sub = UiKit.text(ctx, subText, 12, 0xFF8A919E, false);
         sub.setPadding(0, d(4), 0, 0);
         head.addView(sub);
         list.addView(head);
@@ -866,9 +879,12 @@ public class WatermarkEditPage extends LinearLayout {
         wrap.setPadding(d(10), 0, d(8), 0);
 
         final java.util.List<WmConfig.Row> rows = cfg.rows;
+        java.util.Set<String> used = WmConfig.usedRows(cfg.template);
+        boolean isEngTpl = WmConfig.TPL_ENGINEERING.equals(cfg.template);
         for (int i = 0; i < rows.size(); i++) {
             final int idx = i;
             final WmConfig.Row r = rows.get(i);
+            if (!isEngTpl && !used.contains(r.id)) continue;
             final View item = rowItem(r, idx);
             item.setOnDragListener((v, event) -> {
                 switch (event.getAction()) {

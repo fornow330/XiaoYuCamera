@@ -323,4 +323,22 @@ public class SmokeTest {
         DrawLayer.burn(c, strokes, new RectF(0f, 0f, 200f, 200f), 400, 400, 200, 200);
         assertTrue(b.getWidth() == 400);
     }
+
+    @Test
+    public void everyTemplateMeasuresAndFiltersRows() {
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
+        java.util.List<WmStyleStore.Style> list = WmStyleStore.defaults();
+        assertEquals("默认应有 10 套模板", 10, list.size());
+        for (WmStyleStore.Style s : list) {
+            WmConfig cfg = WmConfig.load(ctx);
+            WmStyleStore.applyTo(s, cfg);
+            Watermark.Metrics m = Watermark.measure(1080, 1920, cfg);
+            assertTrue(s.name + " 尺寸异常", m.totalW > 20 && m.totalH > 20);
+            assertTrue(s.name + " 宽高超出", m.totalW < 1080 && m.totalH < 1920);
+            assertTrue(s.name + " 版式未带", cfg.template != null && !cfg.template.isEmpty());
+        }
+        assertTrue(WmConfig.usedRows(WmConfig.TPL_CLOCK).contains(WmConfig.ID_WEATHER));
+        assertTrue(!WmConfig.usedRows(WmConfig.TPL_ATTENDANCE).contains(WmConfig.ID_AREA));
+        assertTrue(WmConfig.usedRows(WmConfig.TPL_ENGINEERING).contains(WmConfig.ID_AREA));
+    }
 }

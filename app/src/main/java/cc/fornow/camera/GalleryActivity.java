@@ -158,7 +158,12 @@ public class GalleryActivity extends Activity {
 
     private void makeReport(final List<Uri> picked) {
         final WmConfig cfg = WmConfig.load(this);
-        toast("正在生成 " + picked.size() + " 张的 PDF，稍等");
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("生成报告")
+                .setMessage("正在排版 " + picked.size() + " 张照片的 PDF…")
+                .setCancelable(false)
+                .create();
+        dlg.show();
         pool.execute(() -> {
             String msg;
             Uri out = null;
@@ -172,6 +177,7 @@ public class GalleryActivity extends Activity {
             final String m = msg;
             final Uri u = out;
             runOnUiThread(() -> {
+                if (dlg.isShowing()) dlg.dismiss();
                 toast(m);
                 if (u != null) openReport(u);
             });

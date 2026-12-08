@@ -40,14 +40,38 @@ public class VideoWatermark {
     private static final int TIMEOUT = 12000;
 
     public static void run(Context ctx, Uri src, WmConfig cfg, Callback cb) {
+        run(ctx, src, cfg, null, cb);
+    }
+
+    public static void run(Context ctx, Uri src, WmConfig cfg,
+                          java.util.concurrent.atomic.AtomicBoolean cancel, Callback cb) {
         try {
-            doRun(ctx, src, cfg, cb);
+            doRun(ctx, src, cfg, cancel, cb);
         } catch (Throwable t) {
             cb.onDone(false, "视频加水印失败：" + t.getMessage(), null);
         }
     }
 
-    private static void doRun(Context ctx, Uri src, WmConfig cfg, Callback cb) throws Exception {
+    /** 清掉上次失败留下的临时视频（超过 6 小时的） */
+    public static void cleanCache(Context c) {
+        try {
+            File dir = c.getCacheDir();
+            File[] fs = dir.listFiles();
+            if (fs == null) return;
+            long now = System.currentTimeMillis();
+            for (File f : fs) {
+                if (f.getName().startsWith("wm_") && now - f.lastModified() > 6L * 3600 * 1000) {
+                    //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void doRun(Context ctx, Uri src, WmConfig cfg,
+                              java.util.concurrent.atomic.AtomicBoolean cancel, Callback cb) throws Exception {
+        cleanCache(ctx);
         ContentResolver cr = ctx.getContentResolver();
 
         MediaExtractor vEx = new MediaExtractor();
@@ -132,6 +156,7 @@ public class VideoWatermark {
         int frames = 0;
 
         while (!encEos) {
+            if (cancel != null && cancel.get()) throw new Exception("已取消");
             // ---------- 喂解码器 ----------
             if (!decEos) {
                 int inIdx = dec.dequeueInputBuffer(TIMEOUT);
