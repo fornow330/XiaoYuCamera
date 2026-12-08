@@ -257,10 +257,25 @@ public class WatermarkEditPage extends LinearLayout {
         });
         styleBox.addView(opSb, new LayoutParams(UiKit.MATCH, d(40)));
 
-        TextView tipDrag = UiKit.text(ctx, "照片上可直接拖动水印改位置，拖四角改大小；设置页只改默认值。",
+        TextView tipDrag = UiKit.text(ctx, "照片上可拖动水印改位置、拖四角改大小，长按水印可快速摆到四角或居中。",
                 13, 0xFF8A919E, false);
         tipDrag.setPadding(0, d(2), 0, d(10));
         styleBox.addView(tipDrag);
+
+        // 二维码贴章开关（只对工程记录版式有效）
+        if (WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
+            LinearLayout qrRow = baseRow();
+            Switch qsw = makeSwitch(cfg.qrOn);
+            qsw.setOnCheckedChangeListener((b, c) -> {
+                cfg.qrOn = c;
+                save();
+                host.onCfgChanged();
+            });
+            qrRow.addView(qsw, new LayoutParams(d(52), UiKit.WRAP));
+            TextView qt = UiKit.text(ctx, "右下角二维码（扫码核对时间与校验码）", 15, 0xFF17181A, false);
+            qrRow.addView(qt, new LayoutParams(0, UiKit.WRAP, 1f));
+            styleBox.addView(qrRow);
+        }
 
         TextView posReset = UiKit.text(ctx, "位置复位到左下角", 14, 0xFF1677FF, false);
         posReset.setGravity(Gravity.CENTER);

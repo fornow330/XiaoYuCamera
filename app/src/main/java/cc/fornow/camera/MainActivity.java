@@ -17,6 +17,7 @@ import android.os.Looper;
 import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -207,6 +208,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         wrap.addView(camGrid, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
         camOverlay.setOnWmAction(new WmLayerView.OnWmAction() {
             @Override public void onZoom(float factor) { zoomBy(factor); }
+            @Override public void onPositionRequested() { showPositionMenu(true); }
 
             @Override public void onEditRequested() { openEditor(PAGE_CAM); }
             @Override public void onLayoutChanged() {
@@ -336,12 +338,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
         photoView.setVisibility(View.GONE);
         photoView.setOnWmAction(new WmLayerView.OnWmAction() {
             @Override public void onZoom(float factor) { }
+            @Override public void onPositionRequested() { showPositionMenu(false); }
 
             @Override public void onEditRequested() { openEditor(PAGE_ADD); }
             @Override public void onLayoutChanged() { toast("位置/大小已保存，保存照片时按此位置烧印"); }
         });
         content.addView(photoView, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
         drawLayer = new DrawLayer(this);
+        drawLayer.setOnTextPoint(this::askTextAt);
         drawLayer.setVisibility(View.GONE);
         content.addView(drawLayer, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
 
@@ -401,9 +405,18 @@ public class MainActivity extends Activity implements LifecycleOwner {
         TextView penBtn = UiKit.text(this, "✎", 20, 0xFF8A919E, true);
         penBtn.setGravity(Gravity.CENTER);
         penBtn.setLayoutParams(new LinearLayout.LayoutParams(d(44), d(48)));
-        penBtn.setOnClickListener(v -> setInkMode(!drawLayer.active));
+        penBtn.setOnClickListener(v -> {
+            if (drawLayer != null) drawLayer.textMode = false;
+            setInkMode(!drawLayer.active);
+        });
         inkBtn = penBtn;
         addBottom.addView(penBtn);
+
+        TextView textBtn = UiKit.text(this, "A", 18, 0xFF8A919E, true);
+        textBtn.setGravity(Gravity.CENTER);
+        textBtn.setLayoutParams(new LinearLayout.LayoutParams(d(40), d(48)));
+        textBtn.setOnClickListener(v -> setTextMode());
+        addBottom.addView(textBtn);
 
         TextView colorBtn = UiKit.text(this, "●", 20, 0xFFFF3B30, true);
         colorBtn.setGravity(Gravity.CENTER);
@@ -641,12 +654,72 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private void setInkMode(boolean on) {
         if (drawLayer == null) return;
         drawLayer.active = on;
+        if (!on) drawLayer.textMode = false;
         drawLayer.setVisibility(on ? View.VISIBLE : View.GONE);
         if (inkBtn != null) inkBtn.setTextColor(on ? UiKit.BLUE : 0xFF8A919E);
         if (on) {
             drawLayer.setInk(INK_COLORS[inkIdx], d(3));
-            toast("手指直接画，写完点 ✎ 关闭再保存");
+            toast(drawLayer.textMode ? "点画面位置，输入要写的字" : "手指直接画，写完点 ✎ 关闭再保存");
         }
+    }
+
+    /** 文字标注：点位置 → 输入文字 → 以锚点写进标注层 */
+    private void setTextMode() {
+        if (drawLayer == null) return;
+        if (!drawLayer.active) {
+            drawLayer.textMode = true;
+            setInkMode(true);
+            return;
+        }
+        drawLayer.textMode = true;
+        toast("点画面位置，输入要写的字");
+    }
+
+    private void askTextAt(float x, float y) {
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this);
+        EditText et = new EditText(this);
+        et.setHint("如：扫地杆缺失，立即补齐");
+        et.setTextSize(15);
+        et.setSingleLine(false);
+        et.setPadding(d(16), d(12), d(16), d(12));
+        b.setTitle("标注文字").setView(et)
+                .setPositiveButton("写上", (dd, w) -> {
+                    String t = et.getText().toString().trim();
+                    if (t.isEmpty()) return;
+                    DrawLayer.Stroke st = new DrawLayer.Stroke();
+                    st.color = INK_COLORS[inkIdx];
+                    st.text = t.length() > 40 ? t.substring(0, 40) : t;
+                    st.textSize = d(15);
+                    st.pts.add(new float[]{x, y});
+                    // 从锚点往上挪一点，避免字压手指位置
+                    st.pts.get(0)[1] = Math.max(d(18), y);
+                    drawLayer.strokes().add(st);
+                    drawLayer.invalidate();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 水印位置快捷菜单：四角 + 居中 + 复位 */
+    private void showPositionMenu(boolean onCam) {
+        String[] items = {"左下角", "右下角", "左上角", "右上角", "居中", "恢复默认位置"};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("水印摆在哪")
+                .setItems(items, (dd, i) -> {
+                    switch (i) {
+                        case 0: cfg.posX = 0.06f; cfg.posY = 0.94f; break;
+                        case 1: cfg.posX = 0.94f; cfg.posY = 0.94f; break;
+                        case 2: cfg.posX = 0.06f; cfg.posY = 0.06f; break;
+                        case 3: cfg.posX = 0.94f; cfg.posY = 0.06f; break;
+                        case 4: cfg.posX = 0.5f; cfg.posY = 0.5f; break;
+                        default: cfg.posX = -1f; cfg.posY = -1f; break;
+                    }
+                    cfg.save(this);
+                    if (camOverlay != null) { camOverlay.cfg = cfg; camOverlay.invalidate(); }
+                    if (photoView != null) { photoView.cfg = cfg; photoView.invalidate(); }
+                    toast("已摆到" + items[i]);
+                })
+                .show();
     }
 
     private TextView camToolButton(String txt, View.OnClickListener c) {

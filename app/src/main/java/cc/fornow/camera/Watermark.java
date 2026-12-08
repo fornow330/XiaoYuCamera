@@ -27,7 +27,12 @@ public class Watermark {
     public static final int C_LINE = 0xFFC9CDD4;
 
     public static class Metrics {
+        /** 整块占位宽度（含右侧二维码贴章） */
         public float totalW, totalH, headerH, bodyH, footH;
+        /** 卡片本体宽度（不含二维码） */
+        public float cardW;
+        /** 二维码边长，0 表示不画 */
+        public float qrSize;
     }
 
     /* ---------------- 可复用画笔（按卡片宽度 cs 重建） ---------------- */
@@ -46,7 +51,7 @@ public class Watermark {
         void ensure(float csPx) {
             if (Math.abs(csPx - cs) < 0.5f) return;
             cs = csPx;
-            float rowPx = csPx * 0.058f;
+            float rowPx = csPx * 0.055f;
             label.setColor(C_LABEL);
             label.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             label.setTextSize(rowPx);
@@ -99,7 +104,21 @@ public class Watermark {
         // 横拍时以画面短边为基准，避免水印被拉得过大
         float base = (W > H * 1.25f) ? H * 1.15f : W;
         float cs = Math.max(30f, base * cfg.widthRatio);
-        m.totalW = cs;
+        m.cardW = cs;
+        float qrAdd = 0f;
+        if (cfg.qrOn) {
+            // 贴章不能把整张卡挤出画面：宽度不够时按可用空间收，实在放不下就不画
+            float gap = cs * 0.022f;
+            float avail = W * 0.92f - cs - gap;
+            float size = Math.min(Math.max(24f, cs * 0.255f), avail);
+            if (size >= 16f) {
+                m.qrSize = size;
+                qrAdd = size + gap;
+            } else {
+                m.qrSize = 0f;
+            }
+        }
+        m.totalW = cs + qrAdd;
 
         int projLines;
         synchronized (PEN) {
@@ -120,7 +139,7 @@ public class Watermark {
                 : 0;
 
         int rows = cfg.visibleRows().size();
-        float rowH = cs * 0.072f;
+        float rowH = cs * 0.078f;
         float bodyVPad = cs * 0.014f;
         m.bodyH = rows > 0 ? rows * rowH + bodyVPad * 2 : 0;
 
@@ -173,7 +192,7 @@ public class Watermark {
 
     private static void drawLocked(Canvas canvas, float W, float H, WmConfig cfg,
                                    Metrics m, Bitmap logo, String timeStr) {
-        float cs = m.totalW;
+        float cs = m.cardW;
         RectF all = cardRect(W, H, cfg);
         float left = all.left;
         float top = all.top;
@@ -196,7 +215,7 @@ public class Watermark {
         float projPx = cs * 0.072f;
         float projLineH = projPx * 1.18f;
         float headerVPad = cs * 0.026f;
-        float rowH = cs * 0.072f;
+        float rowH = cs * 0.078f;
         float bodyVPad = cs * 0.014f;
         float footPx = cs * 0.055f;
         float radius = cs * 0.020f;
@@ -332,6 +351,13 @@ public class Watermark {
             }
         }
 
+        // 右侧二维码贴章：扫码即可拿到拍摄时间与校验码，防止只改图不改码
+        if (m.qrSize > 0) {
+            float qx = left + cs + cs * 0.022f;
+            float qy = top + m.totalH - m.qrSize;   // 底边与卡片齐平，读起来像右下角的贴章
+            drawQr(canvas, cfg, timeStr, qx, qy, m.qrSize);
+        }
+
         // 外描边
         p.setColor(0x33FFFFFF);
         p.setStyle(Paint.Style.STROKE);
@@ -339,6 +365,61 @@ public class Watermark {
         canvas.drawRoundRect(all, radius, radius, p);
         PEN.resetBody();
         if (layer >= 0) canvas.restoreToCount(layer);
+    }
+
+    /* ---------------- 二维码贴章 ---------------- */
+
+    private static Bitmap sQrBmp;
+    private static String sQrKey = "";
+    private static final Paint QR_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** 扫码内容：拍摄时间 + 防篡改校验码（纯 ASCII，保证码点少、扫得快） */
+    public static String qrText(WmConfig cfg, String timeStr) {
+        String t = timeStr == null ? "" : timeStr;
+        // 统一成 2026-12-09 08:31 这类 16 位，太长的原样截断
+        if (t.length() > 16) t = t.substring(0, 16);
+        String code = cfg == null || cfg.verifyCode == null ? "" : cfg.verifyCode.trim();
+        if (code.isEmpty()) return t;
+        if (!code.startsWith("#")) code = "#" + code;
+        return t + " " + code;
+    }
+
+    private static void drawQr(Canvas canvas, WmConfig cfg, String timeStr, float x, float y, float size) {
+        String text = qrText(cfg, timeStr);
+        if (text.isEmpty()) return;
+        Bitmap bmp = qrBitmap(text, Math.round(size));
+        if (bmp == null) return;
+        PEN.tmp.set(x, y, x + size, y + size);
+        QR_PAINT.setFilterBitmap(false);
+        canvas.drawBitmap(bmp, null, PEN.tmp, QR_PAINT);
+    }
+
+    /** 生成带静区的二维码位图（按内容+像素尺寸缓存，预览时不重复算） */
+    private static synchronized Bitmap qrBitmap(String text, int sizePx) {
+        String key = text + "|" + sizePx;
+        if (sQrBmp != null && key.equals(sQrKey)) return sQrBmp;
+        int[][] mat = QrEncoder.encode(text);
+        if (mat == null) return null;
+        int n = mat.length;
+        int total = n + 4;                       // 左右各 2 模块静区
+        int px = Math.max(1, sizePx / total);
+        int bmpSize = total * px;
+        Bitmap b = Bitmap.createBitmap(bmpSize, bmpSize, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        c.drawColor(Color.WHITE);
+        Paint p = new Paint();
+        p.setColor(Color.BLACK);
+        p.setStyle(Paint.Style.FILL);
+        for (int yy = 0; yy < n; yy++) {
+            for (int xx = 0; xx < n; xx++) {
+                if (mat[yy][xx] != 1) continue;
+                float l = (xx + 2) * px, t = (yy + 2) * px;
+                c.drawRect(l, t, l + px, t + px, p);
+            }
+        }
+        sQrBmp = b;
+        sQrKey = key;
+        return b;
     }
 
     private static void drawLineCentered(Canvas c, Paint p, String text, float x, float centerY) {

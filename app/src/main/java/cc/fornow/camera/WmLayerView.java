@@ -28,6 +28,9 @@ public class WmLayerView extends View {
 
         /** 双指捏合，factor>1 放大画面，<1 缩小 */
         void onZoom(float factor);
+
+        /** 长按水印：弹出位置快捷菜单（左上/右上/左下/右下/居中） */
+        void onPositionRequested();
     }
 
     public WmConfig cfg;
@@ -40,6 +43,7 @@ public class WmLayerView extends View {
     private boolean dragged = false;
 
     private float downX, downY;
+    private long downAt;
     private float startCenterX, startCenterY;
     private float ratioAspect;
     private float anchorX, anchorY;
@@ -65,7 +69,7 @@ public class WmLayerView extends View {
     private final Paint tipBg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tipText = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private final String TIP = "拖动移动 · 拖四角缩放 · 单击编辑";
+    private final String TIP = "拖动移动 · 拖四角缩放 · 单击编辑 · 长按摆位";
     private float tipW = -1f;
 
     public WmLayerView(Context c) {
@@ -224,6 +228,7 @@ public class WmLayerView extends View {
             case MotionEvent.ACTION_DOWN: {
                 downX = lx(e);
                 downY = ly(e);
+                downAt = e.getEventTime();
                 dragged = false;
                 RectF ir = imageRect();
                 img.set(ir);
@@ -306,8 +311,11 @@ public class WmLayerView extends View {
                     cfg.save(getContext());
                     if (action != null) action.onLayoutChanged();
                 } else if (mode == MOVE) {
-                    // 单击水印（没拖动）直接进水印编辑页
-                    if (action != null) action.onEditRequested();
+                    // 长按 = 位置快捷菜单；轻点 = 进水印编辑页
+                    if (action != null) {
+                        if (e.getEventTime() - downAt > 460) action.onPositionRequested();
+                        else action.onEditRequested();
+                    }
                     invalidate();
                 }
                 mode = NONE;

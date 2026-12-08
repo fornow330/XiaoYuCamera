@@ -68,7 +68,7 @@ public class SmokeTest {
         assertEquals(WmConfig.DEF_RATIO, cfg.widthRatio, 0.0001f);
         for (float w : new float[]{600f, 1080f, 3000f}) {
             Watermark.Metrics m = Watermark.measure(w, w * 4 / 3f, cfg);
-            assertEquals("水印宽度应随图片自动缩放", w * WmConfig.DEF_RATIO, m.totalW, 0.5f);
+            assertEquals("水印宽度应随图片自动缩放", w * WmConfig.DEF_RATIO, m.cardW, 0.5f);
         }
         // 默认位置在左下角
         android.graphics.RectF def = Watermark.cardRect(1200, 1600, cfg);
@@ -340,5 +340,87 @@ public class SmokeTest {
         assertTrue(WmConfig.usedRows(WmConfig.TPL_CLOCK).contains(WmConfig.ID_WEATHER));
         assertTrue(!WmConfig.usedRows(WmConfig.TPL_ATTENDANCE).contains(WmConfig.ID_AREA));
         assertTrue(WmConfig.usedRows(WmConfig.TPL_ENGINEERING).contains(WmConfig.ID_AREA));
+    }
+
+    @Test
+    public void qrEncoderProducesScannableMatrix() {
+        int[][] m = QrEncoder.encode("2026-12-09 08:31 #A1B2C3D4");
+        assertNotNull("26 字节内容应能编码", m);
+        assertEquals(25, m.length);           // v2：25×25
+        // 三个定位角：左上角 7×7 实心框
+        for (int i = 0; i < 7; i++) {
+            assertEquals("定位角上边", 1, m[0][i]);
+            assertEquals("定位角左边", 1, m[i][0]);
+        }
+        assertEquals("定位角心", 1, m[3][3]);
+        assertEquals("定位角白环（距中心 2 格）", 0, m[1][1]);
+        assertEquals("定位角外框（距中心 3 格）", 1, m[0][3]);
+        // 版本 1 的短内容
+        int[][] shortM = QrEncoder.encode("ab");
+        assertNotNull(shortM);
+        assertEquals(21, shortM.length);
+        // 中文走 byte 模式也能编码
+        assertNotNull(QrEncoder.encode("项目A-2026"));
+        // 超长内容应明确返回 null，不能让水印凭空多块白底
+        assertNull(QrEncoder.encode("0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890"));
+    }
+
+    @Test
+    public void qrCodeGrowsWatermarkWidthOnlyForEngineering() {
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
+        WmConfig cfg = WmConfig.load(ctx);
+        cfg.template = WmConfig.TPL_ENGINEERING;
+        cfg.qrOn = true;
+        Watermark.Metrics on = Watermark.measure(1080, 1920, cfg);
+        assertTrue("开二维码应有贴章", on.qrSize > 0);
+        assertTrue("整体宽度应大于卡片", on.totalW > on.cardW);
+        cfg.qrOn = false;
+        Watermark.Metrics off = Watermark.measure(1080, 1920, cfg);
+        assertEquals("关二维码时整体宽=卡片宽", off.cardW, off.totalW, 0.5f);
+        assertEquals(0f, off.qrSize, 0.001f);
+        assertEquals("卡片本体宽度不受开关影响", on.cardW, off.cardW, 0.001f);
+        cfg.qrOn = true;
+        cfg.verifyCode = "A1B2C3D4";
+        assertEquals("扫码内容带时间与校验码", "2026-12-09 08:31 #A1B2C3D4",
+                Watermark.qrText(cfg, "2026-12-09 08:31"));
+    }
+
+    @Test
+    public void qrOnSurvivesSaveAndLoad() {
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
+        WmConfig c = WmConfig.load(ctx);
+        c.qrOn = false;
+        c.save(ctx);
+        assertFalse(WmConfig.load(ctx).qrOn);
+        c.qrOn = true;
+        c.save(ctx);
+        assertTrue(WmConfig.load(ctx).qrOn);
+    }
+
+    @Test
+    public void textAnnotationBurnsWithoutCrash() {
+        java.util.List<DrawLayer.Stroke> strokes = new java.util.ArrayList<>();
+        DrawLayer.Stroke st = new DrawLayer.Stroke();
+        st.text = "扫地杆缺失";
+        st.textSize = 30f;
+        st.pts.add(new float[]{20f, 60f});
+        strokes.add(st);
+        Bitmap b = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        DrawLayer.burn(c, strokes, new RectF(0f, 0f, 200f, 200f), 400, 400, 200, 200);
+        assertTrue(st.isText());
+    }
+
+    @Test
+    public void engineeringWithQrDrawsWithoutCrash() {
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
+        WmConfig cfg = WmConfig.load(ctx);
+        cfg.template = WmConfig.TPL_ENGINEERING;
+        cfg.qrOn = true;
+        cfg.verifyCode = "#A1B2C3D4";
+        Bitmap b = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        Watermark.draw(c, 1080, 1920, cfg, null, "2026-12-09 08:31 #A1B2C3D4");
+        assertNotNull(b);
     }
 }

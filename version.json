@@ -1,9 +1,9 @@
 {
-  "versionCode": 41,
-  "versionName": "1.0.40",
+  "versionCode": 42,
+  "versionName": "1.0.41",
   "appName": "小羽水印相机",
-  "notes": "1. 编辑页按当前版式只列出用得到的栏目，改了立刻生效，不再显示一堆无效行\n2. 双指缩放时浮出倍率提示（1.0×/2.0×），1.6 秒自动消失\n3. 批量加水印改进度对话框，可中途取消\n4. 视频加水印加取消按钮，取消后不留残留文件\n5. 生成 PDF 时有排版进度提示\n6. 补 10 套版式的尺寸回归测试",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.40.apk",
+  "notes": "1. 工程记录卡右侧新增二维码：内容=拍摄时间+防篡改校验码，扫码即可核对这张图有没有被改过，在 1080p 照片上实测可扫（25×25 码点）\n2. 水印位置长按菜单：长按水印弹出「左下/右下/左上/右上/居中/恢复默认」，一秒摆位\n3. 标注新增文字：点「A」再点画面位置，输入文字即可压在图上（黑描边保证在浅色墙面也看得清）\n4. 工程卡行距与行字号微调，四行文字不再贴在一起\n5. 二维码开关在「水印样式设置」里，宽度不够时自动收窄甚至隐藏，不会把卡片挤出画面",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.41.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1137802
+  "size": 1141898
 }

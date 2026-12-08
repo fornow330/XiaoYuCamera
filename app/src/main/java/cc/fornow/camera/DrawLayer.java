@@ -22,6 +22,12 @@ public class DrawLayer extends View {
         public final List<float[]> pts = new ArrayList<>();   // [x,y] 交替
         public int color = 0xFFFF3B30;
         public float width = 6f;
+        /** 非空表示这是一条文字标注，pts 里只放一个锚点（左下角） */
+        public String text;
+        /** 文字字号（View 坐标），烧印时按比例放大 */
+        public float textSize = 0f;
+
+        public boolean isText() { return text != null && !text.isEmpty(); }
     }
 
     private final List<Stroke> strokes = new ArrayList<>();
@@ -31,6 +37,17 @@ public class DrawLayer extends View {
 
     /** 只有打开标注模式时才吃触摸，平时让水印能正常拖动 */
     public boolean active = false;
+
+    /** 文字标注模式：点一下画面就回调坐标，由外部弹输入框 */
+    public boolean textMode = false;
+
+    public interface OnTextPoint {
+        void onTextPoint(float x, float y);
+    }
+
+    private OnTextPoint textCb;
+
+    public void setOnTextPoint(OnTextPoint cb) { this.textCb = cb; }
     private int color = 0xFFFF3B30;
     private float widthPx = 6f;
 
@@ -65,6 +82,10 @@ public class DrawLayer extends View {
         if (!active) return false;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                if (textMode) {
+                    if (textCb != null) textCb.onTextPoint(e.getX(), e.getY());
+                    return true;
+                }
                 current = new Stroke();
                 current.color = color;
                 current.width = widthPx;
@@ -93,7 +114,30 @@ public class DrawLayer extends View {
         for (Stroke s : strokes) drawStroke(c, s, 1f, 0f, 0f, null);
     }
 
+    /** 文字标注：黑描边 + 本色填充，压在照片上才看得清 */
+    private static void drawText(Canvas c, Stroke s, float k, float ox, float oy) {
+        if (s.pts.isEmpty()) return;
+        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tp.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,
+                android.graphics.Typeface.BOLD));
+        float size = Math.max(8f, (s.textSize > 0 ? s.textSize : 40f) * k);
+        tp.setTextSize(size);
+        float x = s.pts.get(0)[0] * k + ox;
+        float y = s.pts.get(0)[1] * k + oy;
+        tp.setStyle(Paint.Style.STROKE);
+        tp.setStrokeWidth(Math.max(1.5f, size * 0.09f));
+        tp.setColor(0xFF101318);
+        c.drawText(s.text, x, y, tp);
+        tp.setStyle(Paint.Style.FILL);
+        tp.setColor(s.color);
+        c.drawText(s.text, x, y, tp);
+    }
+
     private void drawStroke(Canvas c, Stroke s, float k, float ox, float oy, RectF mapFrom) {
+        if (s.isText()) {
+            drawText(c, s, k, ox, oy);
+            return;
+        }
         if (s.pts.size() < 2) {
             if (s.pts.size() == 1) {
                 float x = s.pts.get(0)[0], y = s.pts.get(0)[1];
@@ -128,6 +172,10 @@ public class DrawLayer extends View {
         Path path = new Path();
         for (Stroke s : strokes) {
             if (s.pts.isEmpty()) continue;
+            if (s.isText()) {
+                drawText(photoCanvas, s, k, dx, dy);
+                continue;
+            }
             p.setColor(s.color);
             p.setStrokeWidth(Math.max(1f, s.width * k));
             if (s.pts.size() == 1) {
