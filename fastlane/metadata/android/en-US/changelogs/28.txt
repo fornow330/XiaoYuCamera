@@ -1,0 +1,2 @@
+1. Landscape: three-line title, aligned bottom tabs
+2. UI and code cleanup

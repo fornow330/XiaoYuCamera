@@ -1,0 +1,16 @@
+XiaoYu Watermark Camera stamps field photos as you shoot them: every picture comes out with the project name, work area, inspection item, issue found, shooting time, weather and coordinates burned in — built for construction supervision, site patrols and acceptance records where a photo has to prove when and where it was taken.
+
+Features
+· What you see is what you get: the watermark card in the viewfinder is exactly what lands in the JPEG
+· Drag and resize the card; position and size are remembered
+· Editable rows: area, content, issue, time, weather, coordinates — edit inline, long-press to reorder, add your own rows
+· Multiple styles: routine patrol, minimal, defect close-up
+· Automatic weather from your location
+· Burst-to-collage: three shots stitched vertically, then watermarked as one
+· Hand-drawn annotation with color picker and undo
+· Built-in gallery grouped by project folder
+· No ads, no account, no cloud upload of your photos
+
+Privacy: photos stay on your device. Network access is used only for weather lookup and update checks. See PRIVACY.md.
+
+License: GPL-3.0. Source: https://github.com/fornow330/XiaoYuCamera
