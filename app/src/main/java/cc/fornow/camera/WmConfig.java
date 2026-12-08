@@ -34,7 +34,9 @@ public class WmConfig {
 
     public static final String TPL_ENGINEERING = "engineering", TPL_CLOCK = "clock",
             TPL_ATTENDANCE = "attendance", TPL_CUSTOM = "custom",
-            TPL_DUTY = "duty", TPL_STOPWATCH = "stopwatch";
+            TPL_DUTY = "duty", TPL_STOPWATCH = "stopwatch",
+            TPL_BANNER = "banner", TPL_MINIMAL = "minimal",
+            TPL_BADGE = "badge", TPL_DUO = "duo";
 
     /** 当前使用的样式方案名 */
     public String styleName = "常规巡检";

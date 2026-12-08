@@ -59,6 +59,129 @@ public class WatermarkTemplates {
         }
     }
 
+
+    /** 横版条：左色块写「施工记录」，右侧白底两行时间地点 */
+    private static void banner(Canvas c, RectF r, float cs, WmConfig cfg) {
+        float leftW = r.width() * 0.30f;
+        P.setStyle(Paint.Style.FILL);
+        P.setColor(Color.WHITE);
+        c.drawRoundRect(r, cs * 0.012f, cs * 0.012f, P);
+        P.setColor(0xFF1F4E8C);
+        RectF lf = new RectF(r.left, r.top, r.left + leftW, r.bottom);
+        c.drawRoundRect(lf, cs * 0.012f, cs * 0.012f, P);
+        P.setColor(0xFF1F4E8C);
+        c.drawRect(r.left + leftW - cs * 0.02f, r.top, r.left + leftW, r.bottom, P);
+
+        P.setColor(Color.WHITE);
+        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTextSize(cs * 0.055f);
+        c.drawText("施工记录", r.left + cs * 0.028f, r.centerY() + cs * 0.020f, P);
+
+        float x = r.left + leftW + cs * 0.025f;
+        P.setTextSize(cs * 0.052f);
+        P.setColor(0xFF17181A);
+        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        c.drawText((tDate + " " + tTime).trim(), x, r.top + cs * 0.072f, P);
+
+        P.setTypeface(Typeface.DEFAULT);
+        P.setTextSize(cs * 0.045f);
+        P.setColor(0xFF5C636D);
+        String l2 = nz(cfg.loc);
+        if (nz(cfg.area).trim().length() > 0) l2 = cfg.area + "  " + l2;
+        c.drawText(ell(P, l2, r.right - x - cs * 0.02f), x, r.top + cs * 0.135f, P);
+    }
+
+    /** 极简：无底框，白字加淡描边，只有时间和地点 */
+    private static void minimal(Canvas c, RectF r, float cs, WmConfig cfg) {
+        float x = r.left + cs * 0.02f;
+        float y = r.top + cs * 0.02f;
+        P.setStyle(Paint.Style.FILL);
+        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTextSize(cs * 0.13f);
+        P.setColor(Color.WHITE);
+        P.setShadowLayer(cs * 0.012f, 0, cs * 0.008f, 0xCC000000);
+        y += P.getFontMetrics().descent - P.getFontMetrics().ascent;
+        c.drawText(tTime, x, y, P);
+
+        P.clearShadowLayer();
+        P.setTypeface(Typeface.DEFAULT);
+        P.setTextSize(cs * 0.045f);
+        P.setColor(0xFFE8EAEE);
+        P.setShadowLayer(cs * 0.008f, 0, cs * 0.005f, 0xCC000000);
+        y += cs * 0.048f * 1.0f;
+        String l = (tDate + "  " + nz(cfg.loc)).trim();
+        c.drawText(ell(P, l, r.width() - cs * 0.04f), x, y + P.getFontMetrics().descent * 1.2f, P);
+        P.clearShadowLayer();
+    }
+
+    /** 徽章：左侧黄色圆章 + 右侧时间/地点白字 */
+    private static void badge(Canvas c, RectF r, float cs, WmConfig cfg) {
+        P.setStyle(Paint.Style.FILL);
+        P.setColor(0xCC101419);
+        c.drawRoundRect(r, cs * 0.014f, cs * 0.014f, P);
+
+        float d = cs * 0.075f;
+        RectF cir = new RectF(r.left + cs * 0.016f, r.centerY() - d / 2f,
+                r.left + cs * 0.016f + d, r.centerY() + d / 2f);
+        P.setColor(YELLOW);
+        c.drawCircle(cir.centerX(), cir.centerY(), d / 2f, P);
+        P.setColor(0xFF17181A);
+        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTextSize(cs * 0.032f);
+        P.setTextAlign(Paint.Align.CENTER);
+        c.drawText("留痕", cir.centerX(), cir.centerY() + cs * 0.011f, P);
+        P.setTextAlign(Paint.Align.LEFT);
+
+        float x = cir.right + cs * 0.022f;
+        P.setColor(Color.WHITE);
+        P.setTextSize(cs * 0.058f);
+        c.drawText(tTimeSec, x, r.centerY() - cs * 0.006f, P);
+        P.setTypeface(Typeface.DEFAULT);
+        P.setTextSize(cs * 0.038f);
+        P.setColor(0xFFB7BDC7);
+        String l = (tDate + "  " + nz(cfg.loc)).trim();
+        c.drawText(ell(P, l, r.right - x - cs * 0.02f), x, r.centerY() + cs * 0.045f, P);
+    }
+
+    /** 双色块：上半黑底写项目，下半黄底写时间地点 */
+    private static void duo(Canvas c, RectF r, float cs, WmConfig cfg) {
+        float topH = r.height() * 0.48f;
+        P.setStyle(Paint.Style.FILL);
+        P.setColor(0xFF17191D);
+        RectF top = new RectF(r.left, r.top, r.right, r.top + topH);
+        c.drawRoundRect(top, cs * 0.012f, cs * 0.012f, P);
+        P.setColor(0xFF17191D);
+        c.drawRect(r.left, r.top + topH - cs * 0.02f, r.right, r.top + topH, P);
+
+        P.setColor(YELLOW);
+        RectF bot = new RectF(r.left, r.top + topH, r.right, r.bottom);
+        c.drawRoundRect(bot, cs * 0.012f, cs * 0.012f, P);
+        P.setColor(YELLOW);
+        c.drawRect(r.left, r.top + topH, r.right, r.top + topH + cs * 0.02f, P);
+
+        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTextSize(cs * 0.052f);
+        P.setColor(Color.WHITE);
+        String head = nz(cfg.project).trim();
+        if (head.isEmpty()) head = nz(cfg.content).trim().isEmpty() ? "工程记录" : cfg.content;
+        c.drawText(ell(P, head, r.width() - cs * 0.05f), r.left + cs * 0.026f,
+                r.top + topH * 0.62f, P);
+
+        P.setTextSize(cs * 0.042f);
+        P.setColor(0xFF17181A);
+        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        c.drawText((tDate + " " + tTimeSec).trim(), r.left + cs * 0.026f,
+                r.bottom - cs * 0.03f, P);
+        P.setTextSize(cs * 0.032f);
+        P.setColor(0xFF4A4636);
+        P.setTypeface(Typeface.DEFAULT);
+        String l = nz(cfg.loc);
+        if (!l.isEmpty()) {
+            c.drawText(ell(P, l, r.width() - cs * 0.05f), r.left + cs * 0.026f,
+                    r.bottom - cs * 0.055f + cs * 0.03f, P);
+        }
+    }
+
     private static String nz(String s) {
         return s == null ? "" : s;
     }
@@ -100,6 +223,22 @@ public class WatermarkTemplates {
                 break;
             case WmConfig.TPL_STOPWATCH:
                 m.totalH = cs * 0.11f * 1.25f + cs * 0.05f * 1.8f * 2 + cs * 0.03f;
+                break;
+            case WmConfig.TPL_BANNER:
+                m.totalW = cs * 1.10f;
+                m.totalH = cs * 0.17f;
+                break;
+            case WmConfig.TPL_MINIMAL:
+                m.totalW = cs * 0.78f;
+                m.totalH = cs * 0.15f * 1.25f + cs * 0.048f * 1.7f + cs * 0.02f;
+                break;
+            case WmConfig.TPL_BADGE:
+                m.totalW = cs * 0.86f;
+                m.totalH = cs * 0.115f;
+                break;
+            case WmConfig.TPL_DUO:
+                m.totalW = cs * 0.92f;
+                m.totalH = cs * 0.20f;
                 break;
             default:
                 m.totalH = cs * 0.30f;
@@ -159,6 +298,18 @@ public class WatermarkTemplates {
                 break;
             case WmConfig.TPL_STOPWATCH:
                 stopwatch(canvas, all, cs, cfg);
+                break;
+            case WmConfig.TPL_BANNER:
+                banner(canvas, all, cs, cfg);
+                break;
+            case WmConfig.TPL_MINIMAL:
+                minimal(canvas, all, cs, cfg);
+                break;
+            case WmConfig.TPL_BADGE:
+                badge(canvas, all, cs, cfg);
+                break;
+            case WmConfig.TPL_DUO:
+                duo(canvas, all, cs, cfg);
                 break;
             default:
                 break;

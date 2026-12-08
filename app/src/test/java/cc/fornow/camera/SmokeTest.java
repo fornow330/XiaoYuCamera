@@ -137,10 +137,10 @@ public class SmokeTest {
         cfg.weather = "小雨 6℃";
         WmStyleStore.applyTo(WmStyleStore.find(reloaded, "工程记录"), cfg);
         assertTrue(cfg.showProject);
-        assertTrue("工程记录应显示天气栏", cfg.findRow(WmConfig.ID_WEATHER).show);
-        assertFalse("另外的样式里关掉的栏目不该被带过来", cfg.findRow(WmConfig.ID_AREA).show == false
-                && cfg.findRow(WmConfig.ID_WEATHER).show == false);
-        assertEquals(WmConfig.DEF_RATIO, cfg.widthRatio, 0.001f);
+        assertFalse("工程记录按质量检查配置，不带天气栏", cfg.findRow(WmConfig.ID_WEATHER).show);
+        assertTrue("工程记录应显示施工区域", cfg.findRow(WmConfig.ID_AREA).show);
+        assertEquals(WmConfig.TPL_ENGINEERING, cfg.template);
+        assertEquals(0.34f, cfg.widthRatio, 0.001f);
         assertEquals("扫地杆缺失", cfg.problem);
         assertEquals("小雨 6℃", cfg.weather);
         assertEquals("工程记录", cfg.styleName);

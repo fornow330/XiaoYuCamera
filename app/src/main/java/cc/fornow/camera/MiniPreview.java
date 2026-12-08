@@ -103,6 +103,50 @@ public class MiniPreview extends View {
             p.setColor(0xFFC9CED6);
             r.set(box.left + h * 0.08f, box.top + h * 0.60f, box.left + box.width() * 0.72f, box.top + h * 0.68f);
             c.drawRect(r, p);
+        } else if (WmConfig.TPL_BANNER.equals(t)) {
+            p.setColor(Color.WHITE);
+            c.drawRoundRect(box, h * 0.06f, h * 0.06f, p);
+            p.setColor(0xFF1F4E8C);
+            r.set(box.left, box.top, box.left + box.width() * 0.32f, box.bottom);
+            c.drawRoundRect(r, h * 0.06f, h * 0.06f, p);
+            p.setColor(0xFFC9CED6);
+            r.set(box.left + box.width() * 0.38f, box.top + h * 0.26f, box.right - h * 0.08f, box.top + h * 0.42f);
+            c.drawRect(r, p);
+            r.set(box.left + box.width() * 0.38f, box.top + h * 0.54f, box.left + box.width() * 0.80f, box.top + h * 0.68f);
+            c.drawRect(r, p);
+        } else if (WmConfig.TPL_MINIMAL.equals(t)) {
+            p.setColor(0xFF3A3F47);
+            c.drawRoundRect(box, h * 0.06f, h * 0.06f, p);
+            p.setColor(Color.WHITE);
+            r.set(box.left + h * 0.08f, box.top + h * 0.22f, box.left + box.width() * 0.62f, box.top + h * 0.48f);
+            c.drawRect(r, p);
+            p.setColor(0xFFCFD3DA);
+            r.set(box.left + h * 0.08f, box.top + h * 0.58f, box.right - h * 0.10f, box.top + h * 0.72f);
+            c.drawRect(r, p);
+        } else if (WmConfig.TPL_BADGE.equals(t)) {
+            p.setColor(0xFF101419);
+            c.drawRoundRect(box, h * 0.08f, h * 0.08f, p);
+            p.setColor(0xFFFFC83D);
+            c.drawCircle(box.left + h * 0.22f, box.centerY(), h * 0.16f, p);
+            p.setColor(Color.WHITE);
+            r.set(box.left + h * 0.44f, box.top + h * 0.28f, box.right - h * 0.10f, box.top + h * 0.46f);
+            c.drawRect(r, p);
+            p.setColor(0xFFB7BDC7);
+            r.set(box.left + h * 0.44f, box.top + h * 0.56f, box.left + box.width() * 0.78f, box.top + h * 0.70f);
+            c.drawRect(r, p);
+        } else if (WmConfig.TPL_DUO.equals(t)) {
+            p.setColor(0xFF17191D);
+            r.set(box.left, box.top, box.right, box.top + box.height() * 0.48f);
+            c.drawRoundRect(r, h * 0.06f, h * 0.06f, p);
+            p.setColor(0xFFFFC83D);
+            r.set(box.left, box.top + box.height() * 0.48f, box.right, box.bottom);
+            c.drawRoundRect(r, h * 0.06f, h * 0.06f, p);
+            p.setColor(Color.WHITE);
+            r.set(box.left + h * 0.08f, box.top + h * 0.14f, box.right - h * 0.10f, box.top + h * 0.26f);
+            c.drawRect(r, p);
+            p.setColor(0xFF4A4636);
+            r.set(box.left + h * 0.08f, box.top + box.height() * 0.62f, box.right - h * 0.14f, box.top + box.height() * 0.72f);
+            c.drawRect(r, p);
         } else {
             p.setColor(0xFFFFFFFF);
             c.drawRoundRect(box, h * 0.06f, h * 0.06f, p);
@@ -133,6 +177,10 @@ public class MiniPreview extends View {
             case WmConfig.TPL_CUSTOM: return "自定义";
             case WmConfig.TPL_DUTY: return "执勤";
             case WmConfig.TPL_STOPWATCH: return "秒表";
+            case WmConfig.TPL_BANNER: return "横版条";
+            case WmConfig.TPL_MINIMAL: return "极简";
+            case WmConfig.TPL_BADGE: return "徽章";
+            case WmConfig.TPL_DUO: return "双色块";
             default: return "工程卡";
         }
     }

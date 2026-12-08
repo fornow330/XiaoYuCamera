@@ -1,9 +1,9 @@
 {
-  "versionCode": 39,
-  "versionName": "1.0.38",
+  "versionCode": 40,
+  "versionName": "1.0.39",
   "appName": "小羽水印相机",
-  "notes": "1. 样式库改成 8 套真模板：工程记录、质量检查、时间地点、考勤打卡、执勤记录、秒表、自定义、纯留痕，每套带版式小样\n2. 编辑页去掉「清空内容」行；「恢复默认」改成小灰字，误触减少\n3. 输入框加历史候选：点输入框下面就出 3 条最相近的，边打字边筛；每条右侧 ✕ 删单条，底部「全部删除」要二次确认",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.38.apk",
+  "notes": "1. 工程卡合并成一套「工程记录」（原质量检查的配置），去掉纯留痕/安全隐患/材料进场/进度记录这些视觉重复的\n2. 新增 4 套差异明显的版式：横版条（左蓝块+右侧白底两行）、极简（无底框白字描边）、徽章（黄圆章+时间地点）、双色块（上半黑底标题+下半黄底时间地点）\n3. 现在共 9 套：工程记录、时间地点、考勤打卡、执勤记录、秒表、自定义、横版条、极简、徽章、双色块",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.39.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1133710
+  "size": 1133706
 }
