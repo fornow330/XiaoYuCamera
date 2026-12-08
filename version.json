@@ -1,8 +1,8 @@
 {
-  "versionCode": 9,
-  "versionName": "1.0.8",
+  "versionCode": 10,
+  "versionName": "1.0.9",
   "appName": "小羽水印相机",
-  "notes": "1. 水印栏目名称不再截断：名称框改成行内可编辑，最多 6 字，字多自动缩小字号\n2. 添加栏目不再弹输入框，点「＋ 添加栏目」直接多出一行，光标停在名称上，行内写名字和内容\n3. 调顺序改成「长按一行拖动」：拖到目标栏目上松手即换位置，原来的 ▲▼ 按钮去掉\n4. 水印样式方案默认折叠，需要时点一下展开",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.8.apk",
+  "notes": "1. 版本检查改成多源竞速：GitHub 原地址 + 多个 CDN/代理 + apk 目录清单同时请求，谁先拿到更高版本号就立刻返回，不再等 6 秒\n2. 拿到更高版本就短路，其余源不再请求，检查更新通常 1 秒内有结果\n3. 全部源都不高于当前版本时才继续等，用于判断「已是最新」\n4. apk 目录新增一份 version.json：路径不同，避开 CDN 对同名清单的长期缓存",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.9.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
