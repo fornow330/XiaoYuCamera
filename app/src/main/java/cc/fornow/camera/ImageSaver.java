@@ -22,7 +22,7 @@ public class ImageSaver {
         return saveJpeg(ctx, bmp, fileName, quality, null);
     }
 
-    /** subDir：相对「小羽水印相机」的子目录，例如「杨家湾调度楼/2026-12」 */
+    /** subDir：相对「小羽水印相机」的子目录，一般就是项目简称 */
     public static boolean saveJpeg(Context ctx, Bitmap bmp, String fileName, int quality, String subDir)
             throws Exception {
         if (bmp == null || bmp.isRecycled()) return false;

@@ -336,6 +336,23 @@ public class WmConfig {
             if (sp.contains("showArea") && !sp.getBoolean("showArea", true)) ct.show = false;
         }
         c.rows = rows;
+
+        // 通用化迁移：把旧版内置的项目/单位/施工区域清成 fornow 默认值（用户自己填的不动）
+        if (sp.getInt("gen2", 0) < 1) {
+            if ("示例项目".equals(c.project)) {
+                c.project = DEF_PROJECT;
+            }
+            if ("示例单位".equals(c.unit)) c.unit = DEF_UNIT;
+            if ("创新中心".equals(c.area)) c.area = "";
+            for (Row r : c.rows) {
+                if (ID_AREA.equals(r.id) && "创新中心".equals(r.value)) r.value = "";
+                if (ID_AREA.equals(r.id) && r.value != null
+                        && r.value.startsWith("创新中心")) r.value = r.value.substring(4).trim();
+            }
+            sp.edit().putInt("gen2", 1).putString("project", c.project)
+                    .putString("unit", c.unit).putString("area", c.area).apply();
+        }
+
         c.repairDirty(sp);
 
         // 旧版本存的是 0.55 宽度、无位置信息：升级后统一换成「左下角」

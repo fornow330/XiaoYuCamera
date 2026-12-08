@@ -1,8 +1,8 @@
 {
-  "versionCode": 24,
-  "versionName": "1.0.23",
+  "versionCode": 25,
+  "versionName": "1.0.24",
   "appName": "小羽水印相机",
-  "notes": "1. 默认内容换成通用版：项目名「fornow」、单位「fornow」、施工区域留空，新装不再带原来的项目信息\n2. 水印默认 Logo 改成 App 自己的图标（之前是内置示例图），想去掉可在编辑页关掉 Logo 开关\n3. 项目改为 MIT 协议开源，源码已公开在 GitHub\n4. 其余沿用 1.0.22",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.23.apk",
+  "notes": "1. 彻底清掉「创新中心」：旧版留下的项目名/单位/施工区域如果是内置默认值，升级后自动换成 fornow 或清空（你自己填的不动）\n2. 编辑页施工区域的填写提示改成通用例子\n3. 源码注释里的旧项目名一并清理\n4. 其余沿用 1.0.23（GPL-3.0 开源）",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.24.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }

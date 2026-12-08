@@ -1028,7 +1028,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         });
     }
 
-    /** 相册子目录：只用项目简称，例如「示例项目」 */
+    /** 相册子目录：只用项目简称，例如「3号楼2层」 */
     private String albumSubDir() {
         String p = cfg.project == null ? "" : cfg.project;
         int cut = p.indexOf('（');

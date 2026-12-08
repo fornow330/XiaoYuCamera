@@ -824,7 +824,7 @@ public class WatermarkEditPage extends LinearLayout {
     }
 
     private String hintOf(WmConfig.Row r) {
-        if (WmConfig.ID_AREA.equals(r.id)) return "如 创新中心2层18轴G轴";
+        if (WmConfig.ID_AREA.equals(r.id)) return "如 3号楼2层 18轴 G轴";
         if (WmConfig.ID_CONTENT.equals(r.id)) return "如 屋面防水卷材铺贴";
         if (WmConfig.ID_PROBLEM.equals(r.id)) return "如 扫地杆缺失";
         if (WmConfig.ID_WEATHER.equals(r.id)) return "如 小雨 6℃";
