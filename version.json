@@ -1,6 +1,8 @@
 {
-  "versionCode": 4,
-  "versionName": "1.0.3",
-  "notes": "1. 水印按图片大小自动缩放，默认宽度为图片的 1/5\n2. 照片上直接拖动水印可改位置，拖动后按新位置烧印\n3. 点一下水印出现边框和四角圆点，拖四角可放大缩小（10%–80%）\n4. 位置和大小自动记住，拍下一张不用重设；双击水印仍可进编辑页",
-  "downloadUrl": "https://my.feishu.cn/file/DqBQbQVS7o601nxa6CucbPpSnPQ"
+  "versionCode": 5,
+  "versionName": "1.0.4",
+  "appName": "小羽水印相机",
+  "notes": "1. 更名为「小羽水印相机」\n2. 水印按图片大小自动缩放，默认宽度为图片的 1/5\n3. 照片上可直接拖动水印改位置，拖四角缩放，位置大小自动记住\n4. 项目名自动换行完整显示（最多 5 行），不再被省略号截断\n5. 修复：相角缩放手柄点不中、连续输入反复写盘、切页仍在刷时间、保存失败留下空图等问题\n6. 优化：绘制复用画笔与换行结果，照片预览预缩放，内存占用下降，拖动更跟手",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.4.apk",
+  "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
