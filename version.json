@@ -1,8 +1,8 @@
 {
-  "versionCode": 20,
-  "versionName": "1.0.19",
+  "versionCode": 21,
+  "versionName": "1.0.20",
   "appName": "小羽水印相机",
-  "notes": "1. 闪光灯图标改成自绘：关闭时是灰色，拍照闪一次是浅蓝，常亮是黄色，不再受 emoji 颜色限制\n2. 横拍改成「界面文字转 90 度」：取景框画面和水印横过来，顶部栏、底部按钮、底部标签的文字一起侧转，界面排版保持竖屏位置不变\n3. 横拍成片方向记录正确\n4. 其余沿用 1.0.18",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.19.apk",
+  "notes": "1. 删掉麦克风按钮和语音填内容\n2. 横拍时水印按横屏画面重新排布：默认回到左下角，可以拖到画面任意位置、拖到两边不再被限制\n3. 横拍时文字缩一号、按钮区加高，旋转后不再缺字\n4. 其余沿用 1.0.19（闪光灯灰色图标、横拍文字侧转）",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.20.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
