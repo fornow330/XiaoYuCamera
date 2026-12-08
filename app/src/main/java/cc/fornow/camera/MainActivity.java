@@ -59,6 +59,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private FrameLayout pageHost;
     private final View[] pages = new View[3];
     private final TextView[] tabs = new TextView[3];
+    private TextView titleView;
     private final java.util.List<View> rotTargets = new java.util.ArrayList<>();
     private int currentPage = PAGE_CAM;
     private int editReturn = PAGE_CAM;
@@ -221,7 +222,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setBackgroundColor(0xCC0B0E12);
         topBar.setPadding(d(16), d(8), d(16), d(8));
-        TextView t1 = UiKit.text(this, "小羽水印\n相机", 12, 0xFFFFFFFF, true);
+        titleView = UiKit.text(this, "小羽水印\n相机", 12, 0xFFFFFFFF, true);
+        TextView t1 = titleView;
         t1.setIncludeFontPadding(false);
         t1.setLineSpacing(0f, 0.95f);
         topBar.addView(t1, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
@@ -829,7 +831,22 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 横握时字缩一号、按钮区加高，旋转后文字才不会被裁 */
     /** 横握时界面尺寸完全不动，只把长标签拆成两行，旋转 90° 后就不会被裁 */
     private void adjustTextForLandscape(boolean land) {
+        // 左上角标题横屏拆三行（小羽/水印/相机），转 90° 后 3 列才塞得进顶栏
+        if (titleView != null) {
+            String t = land ? "小羽\n水印\n相机" : "小羽水印\n相机";
+            if (!t.equals(titleView.getText().toString())) titleView.setText(t);
+            titleView.setSingleLine(false);
+            titleView.setMaxLines(land ? 3 : 2);
+            titleView.setGravity(Gravity.CENTER_VERTICAL);
+        }
+        // 底栏三个标签统一按两行高度排版，旋转后文字起点才对得齐
+        for (TextView tb : tabs) {
+            if (tb == null) continue;
+            tb.setMinLines(land ? 2 : 1);
+            tb.setGravity(Gravity.CENTER);
+        }
         for (View v : rotTargets) {
+            if (v instanceof TextView && v == titleView) continue;
             if (!(v instanceof TextView)) continue;
             TextView tv = (TextView) v;
             String orig = rotOrigText.get(tv);
