@@ -1,0 +1,1 @@
+1. Hint text now says single tap to edit

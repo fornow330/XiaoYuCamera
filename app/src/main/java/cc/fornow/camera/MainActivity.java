@@ -330,7 +330,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         drawLayer.setVisibility(View.GONE);
         content.addView(drawLayer, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
 
-        viewHint = UiKit.text(this, "拖动水印改位置 · 拖四角改大小 · 双击进编辑", 11, Color.WHITE, false);
+        viewHint = UiKit.text(this, "拖动改位置 · 拖四角改大小 · 单击进编辑", 11, Color.WHITE, false);
         viewHint.setGravity(Gravity.CENTER);
         viewHint.setBackground(UiKit.round(0xD9101820, d(6)));
         viewHint.setPadding(d(10), d(5), d(10), d(5));

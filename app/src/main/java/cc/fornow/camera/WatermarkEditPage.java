@@ -762,7 +762,7 @@ public class WatermarkEditPage extends LinearLayout {
         bindDrag(row, r);
         row.setTag(r);
         if (row.getChildCount() > 0) {
-            // 编辑框里长按也能拖动整行（文字复制用双击进编辑）
+            // 编辑框里长按也能拖动整行（输入框内选词仍是双击，不影响水印）
             for (int i = 0; i < row.getChildCount(); i++) {
                 View ch = row.getChildAt(i);
                 if (ch instanceof EditText) bindDrag(ch, r);

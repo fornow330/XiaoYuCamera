@@ -13,7 +13,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 
 /**
- * 水印图层基类：负责「拖动改位置 / 拖四角改大小 / 点选显示边框 / 双击进编辑」。
+ * 水印图层基类：负责「拖动改位置 / 拖四角改大小 / 点选显示边框 / 单击进编辑」。
  * 子类只需实现图片区域与时间文本，具体水印绘制仍由 Watermark 负责。
  *
  * 性能：矩形、画笔、坐标数组全部复用，拖动时只重绘水印所在的那块区域。
@@ -21,7 +21,7 @@ import android.view.ViewConfiguration;
 public class WmLayerView extends View {
 
     public interface OnWmAction {
-        /** 双击水印：进编辑页 */
+        /** 单击水印：进编辑页 */
         void onEditRequested();
         /** 位置/大小变化（用于外部保存与提示） */
         void onLayoutChanged();
@@ -62,7 +62,7 @@ public class WmLayerView extends View {
     private final Paint tipBg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tipText = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private final String TIP = "拖动移动 · 拖四角缩放 · 双击编辑";
+    private final String TIP = "拖动移动 · 拖四角缩放 · 单击编辑";
     private float tipW = -1f;
 
     public WmLayerView(Context c) {
