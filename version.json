@@ -1,9 +1,9 @@
 {
-  "versionCode": 37,
-  "versionName": "1.0.36",
+  "versionCode": 38,
+  "versionName": "1.0.37",
   "appName": "小羽水印相机",
-  "notes": "1. 新增视频加水印（实验）：加水印页右上角「视频」，选一段视频套上当前水印重新压一版，输出在 相片/小羽水印相机\n2. 输出最长边 1280、帧率上限 30，音量与时长保留\n3. 机型不支持时会提示，不会卡住主流程\n4. 上一版：相册「生成报告」导出 A4 影像记录 PDF",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.36.apk",
+  "notes": "1. 输入框失焦自动收回键盘（改栏目名/改内容时不再一直挡着下面的行）\n2. 点编辑页空白处也收键盘\n3. 键盘右下角「完成」直接收起\n4. 其他同 1.0.36（PDF 报告 + 视频加水印）",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.37.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1125258
 }

@@ -59,6 +59,26 @@ public class WatermarkEditPage extends LinearLayout {
         setOrientation(VERTICAL);
         setBackgroundColor(Color.WHITE);
         build();
+        // 点空白处：焦点离开输入框就顺手收键盘
+        setOnTouchListener((v, e) -> {
+            if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                View f = findFocus();
+                if (f instanceof EditText) {
+                    if (!inside((EditText) f, e.getRawX(), e.getRawY())) {
+                        f.clearFocus();
+                        UiKit.hideIme(f);
+                    }
+                }
+            }
+            return false;
+        });
+    }
+
+    private boolean inside(View v, float rawX, float rawY) {
+        int[] loc = new int[2];
+        v.getLocationOnScreen(loc);
+        return rawX >= loc[0] && rawX <= loc[0] + v.getWidth()
+                && rawY >= loc[1] && rawY <= loc[1] + v.getHeight();
     }
 
     private int d(float v) { return UiKit.dpi(ctx, v); }
@@ -87,6 +107,16 @@ public class WatermarkEditPage extends LinearLayout {
         sv.setBackgroundColor(Color.WHITE);
         list = new LinearLayout(ctx);
         list.setOrientation(VERTICAL);
+        list.setOnTouchListener((v, e) -> {
+            if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                View f = findFocus();
+                if (f instanceof EditText && !inside((EditText) f, e.getRawX(), e.getRawY())) {
+                    f.clearFocus();
+                    UiKit.hideIme(f);
+                }
+            }
+            return false;
+        });
         sv.addView(list, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
         addView(sv, new LayoutParams(UiKit.MATCH, 0, 1f));
 
@@ -515,6 +545,15 @@ public class WatermarkEditPage extends LinearLayout {
         et.setInputType(InputType.TYPE_CLASS_TEXT);
         et.setImeOptions(EditorInfo.IME_ACTION_DONE);
         et.setGravity(Gravity.CENTER_VERTICAL);
+        UiKit.hideImeOnBlur(et);
+        et.setOnEditorActionListener((v, actionId, ev) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                et.clearFocus();
+                UiKit.hideIme(et);
+                return true;
+            }
+            return false;
+        });
         et.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -766,6 +805,7 @@ public class WatermarkEditPage extends LinearLayout {
         nameEt.setFilters(new android.text.InputFilter[]{
                 new android.text.InputFilter.LengthFilter(6)});
         nameEt.setGravity(Gravity.CENTER_VERTICAL);
+        UiKit.hideImeOnBlur(nameEt);
         nameEt.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -810,6 +850,15 @@ public class WatermarkEditPage extends LinearLayout {
             et.setInputType(InputType.TYPE_CLASS_TEXT);
             et.setImeOptions(EditorInfo.IME_ACTION_DONE);
             et.setGravity(Gravity.CENTER_VERTICAL);
+            UiKit.hideImeOnBlur(et);
+            et.setOnEditorActionListener((v, actionId, ev) -> {
+                if (actionId == EditorInfo.IME_ACTION_DONE) {
+                    et.clearFocus();
+                    UiKit.hideIme(et);
+                    return true;
+                }
+                return false;
+            });
             et.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
                 @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}

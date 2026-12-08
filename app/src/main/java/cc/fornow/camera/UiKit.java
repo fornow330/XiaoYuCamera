@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -66,6 +67,23 @@ public class UiKit {
 
     public static void pad(View v, int l, int t, int r, int b) {
         v.setPadding(l, t, r, b);
+    }
+
+    /** 输入框失去焦点就收键盘，避免挡住下面的行 */
+    public static void hideImeOnBlur(final View v) {
+        if (v == null) return;
+        v.setOnFocusChangeListener((view, hasFocus) -> {
+            if (!hasFocus) hideIme(view);
+        });
+    }
+
+    public static void hideIme(View v) {
+        try {
+            InputMethodManager imm = (InputMethodManager)
+                    v.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
+        } catch (Throwable ignored) {
+        }
     }
 
     public static TextView chevron(Context c) {
