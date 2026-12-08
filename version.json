@@ -1,8 +1,8 @@
 {
-  "versionCode": 8,
-  "versionName": "1.0.7",
+  "versionCode": 9,
+  "versionName": "1.0.8",
   "appName": "小羽水印相机",
-  "notes": "1. 默认水印宽度改为 32%（原来 20% 偏小），拖动四角还能再放大\n2. 施工区域下面新增「施工内容」栏，默认样式五行：施工区域 / 施工内容 / 检查问题 / 拍摄时间 / 天气\n3. 新增自定义栏目：编辑页「水印栏目」区可加任意栏目（最多 6 字），自己起名\n4. 栏目可调顺序（↑↓），可开关显示，自定义栏目可删除，改完立即生效\n5. 保存相册目录改成「小羽水印相机」，文件名前缀改为「小羽水印_」\n6. 更新不再在应用内下载，发现新版本直接打开云盘文件夹，自己下载安装\n7. 栏目表会跟水印样式一起保存，样式切换时顺序和栏目跟着样式走，填写内容保留",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.7.apk",
+  "notes": "1. 水印栏目名称不再截断：名称框改成行内可编辑，最多 6 字，字多自动缩小字号\n2. 添加栏目不再弹输入框，点「＋ 添加栏目」直接多出一行，光标停在名称上，行内写名字和内容\n3. 调顺序改成「长按一行拖动」：拖到目标栏目上松手即换位置，原来的 ▲▼ 按钮去掉\n4. 水印样式方案默认折叠，需要时点一下展开",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.8.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
