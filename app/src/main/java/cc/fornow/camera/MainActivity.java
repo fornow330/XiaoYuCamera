@@ -45,7 +45,8 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity implements LifecycleOwner {
 
     private static final int PAGE_CAM = 0, PAGE_ADD = 1, PAGE_EDIT = 2;
-    private static final int REQ_CAMERA_PERM = 2001, REQ_PICK = 2002, REQ_LOGO = 2003, REQ_LOC = 2005, REQ_STYLE_IMPORT = 2006;
+    private static final int REQ_CAMERA_PERM = 2001, REQ_PICK = 2002, REQ_LOGO = 2003,
+            REQ_LOC = 2005, REQ_STYLE_IMPORT = 2006, REQ_BATCH = 2007;
 
     private LifecycleRegistry lifecycleRegistry;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -205,6 +206,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
         camGrid.setVisibility(cfg.gridOn ? View.VISIBLE : View.GONE);
         wrap.addView(camGrid, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
         camOverlay.setOnWmAction(new WmLayerView.OnWmAction() {
+            @Override public void onZoom(float factor) { zoomBy(factor); }
+
             @Override public void onEditRequested() { openEditor(PAGE_CAM); }
             @Override public void onLayoutChanged() {
                 // 记到当前样式里，下次切回来还是这个位置和大小
@@ -295,6 +298,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
         head.setPadding(d(18), d(14), d(14), d(14));
         TextView t = UiKit.text(this, "给照片加水印", 17, UiKit.TEXT, true);
         head.addView(t, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
+        TextView batch = UiKit.text(this, "批量", 13, 0xFF1677FF, false);
+        batch.setPadding(d(10), d(4), d(10), d(4));
+        batch.setOnClickListener(v -> pickPhotosForBatch());
+        head.addView(batch);
+
         TextView photos = UiKit.text(this, "我的照片", 13, UiKit.SUB, false);
         photos.setPadding(d(8), d(4), d(8), d(4));
         photos.setOnClickListener(v -> {
@@ -322,6 +330,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
         photoView.logo = logo;
         photoView.setVisibility(View.GONE);
         photoView.setOnWmAction(new WmLayerView.OnWmAction() {
+            @Override public void onZoom(float factor) { }
+
             @Override public void onEditRequested() { openEditor(PAGE_ADD); }
             @Override public void onLayoutChanged() { toast("位置/大小已保存，保存照片时按此位置烧印"); }
         });
@@ -669,6 +679,21 @@ public class MainActivity extends Activity implements LifecycleOwner {
             startCamera();
         }
         toast(camFront ? "前置摄像头" : "后置摄像头");
+    }
+
+    /** 双指缩放画面（0.5x ~ 相机上限） */
+    private void zoomBy(float factor) {
+        if (camera == null) return;
+        try {
+            androidx.camera.core.ZoomState zs =
+                    camera.getCameraInfo().getZoomState().getValue();
+            if (zs == null) return;
+            float cur = zs.getZoomRatio();
+            float target = Math.max(zs.getMinZoomRatio(),
+                    Math.min(zs.getMaxZoomRatio(), cur * factor));
+            camera.getCameraControl().setZoomRatio(target);
+        } catch (Throwable ignore) {
+        }
     }
 
     private void toggleGrid() {
@@ -1088,6 +1113,21 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     /** 相册子目录：只用项目简称，例如「3号楼2层」 */
+    /** 画面尺寸 + 水印文字内容做 SHA-256，取前 8 位当校验码 */
+    private static String verifyOf(int w, int h, String timeText, WmConfig c) {
+        try {
+            String raw = w + "x" + h + "|" + timeText + "|" + c.project + "|" + c.area + "|"
+                    + c.content + "|" + c.problem + "|" + c.unit;
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(raw.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder("#");
+            for (int i = 0; i < 4; i++) sb.append(String.format("%02X", d[i]));
+            return sb.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     private String albumSubDir() {
         String p = cfg.project == null ? "" : cfg.project;
         int cut = p.indexOf('（');
@@ -1155,6 +1195,74 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
     }
 
+    /** 相册多选，一次套同一个水印批量出图 */
+    private void pickPhotosForBatch() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("image/*");
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try {
+            startActivityForResult(i, REQ_BATCH);
+        } catch (Throwable t) {
+            toast("打不开相册选择器：" + t.getMessage());
+        }
+    }
+
+    private void batchWatermark(Intent data) {
+        final java.util.ArrayList<Uri> uris = new java.util.ArrayList<>();
+        android.content.ClipData cd = data.getClipData();
+        if (cd != null) {
+            for (int i = 0; i < cd.getItemCount(); i++) uris.add(cd.getItemAt(i).getUri());
+        } else if (data.getData() != null) {
+            uris.add(data.getData());
+        }
+        if (uris.isEmpty()) {
+            toast("没选到照片");
+            return;
+        }
+        toast("批量处理 " + uris.size() + " 张，放后台跑，可以去拍别的");
+        io.execute(() -> {
+            int ok = 0, fail = 0;
+            for (int i = 0; i < uris.size(); i++) {
+                Uri u = uris.get(i);
+                Bitmap b = decodeUri(u, 2560);
+                if (b == null) {
+                    fail++;
+                    continue;
+                }
+                Date d = readDateFromUri(u);
+                if (d == null) d = new Date();
+                String tText = fmt.format(d);
+                WmConfig snap = cfg.copy();
+                snap.verifyCode = verifyOf(b.getWidth(), b.getHeight(), tText, snap);
+                Bitmap m = b.isMutable() ? b : b.copy(Bitmap.Config.ARGB_8888, true);
+                if (m == null) {
+                    b.recycle();
+                    fail++;
+                    continue;
+                }
+                Canvas cv = new Canvas(m);
+                Watermark.draw(cv, m.getWidth(), m.getHeight(), snap, LogoStore.load(this), tText);
+                String name = "小羽水印_"
+                        + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(d)
+                        + "_b" + (i + 1) + ".jpg";
+                try {
+                    if (ImageSaver.saveJpeg(this, m, name, 94, albumSubDir())) ok++;
+                    else fail++;
+                } catch (Throwable t) {
+                    fail++;
+                }
+                if (m != b) m.recycle();
+                b.recycle();
+                final int done = i + 1;
+                final int total = uris.size();
+                main.post(() -> toast("批量 " + done + "/" + total));
+            }
+            final int o = ok, f = fail;
+            main.post(() -> toast("批量完成：成功 " + o + " 张，失败 " + f + " 张"));
+        });
+    }
+
     private void pickLogo() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
         i.setType("image/*");
@@ -1165,7 +1273,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if (resultCode != RESULT_OK || data == null) return;
+        if (requestCode == REQ_BATCH) {
+            batchWatermark(data);
+            return;
+        }
+        if (data.getData() == null) return;
         final Uri uri = data.getData();
         if (requestCode == REQ_PICK) {
             lastPhotoUri = uri;
@@ -1259,13 +1372,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (shotDate == null) shotDate = new Date();
 
             final WmConfig snap = cfg.copy();
+            String tText = fmt.format(shotDate);
+            snap.verifyCode = verifyOf(rotated.getWidth(), rotated.getHeight(), tText, snap);
             Bitmap mutable = rotated.isMutable() ? rotated
                     : rotated.copy(Bitmap.Config.ARGB_8888, true);
             boolean ok = false;
             if (mutable != null) {
                 Canvas cv = new Canvas(mutable);
                 Watermark.draw(cv, mutable.getWidth(), mutable.getHeight(), snap,
-                        LogoStore.load(this), fmt.format(shotDate));
+                        LogoStore.load(this), tText);
                 try {
                     ok = ImageSaver.saveJpeg(this, mutable, outName, 94, albumSubDir());
                 } catch (Throwable t) {

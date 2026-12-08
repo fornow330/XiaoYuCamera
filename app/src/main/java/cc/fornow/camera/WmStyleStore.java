@@ -131,7 +131,62 @@ public class WmStyleStore {
         c.widthRatio = 0.22f;
         out.add(c);
 
+        // 安全隐患：区域 + 问题 + 时间 + 定位
+        Style d = new Style();
+        d.name = "安全隐患";
+        d.project = WmConfig.DEF_PROJECT;
+        d.area = WmConfig.DEF_AREA;
+        d.content = WmConfig.DEF_CONTENT;
+        d.unit = WmConfig.DEF_UNIT;
+        List<WmConfig.Row> rd = WmConfig.defaultRows();
+        rd.get(1).show = false; // 不显示施工内容
+        d.rowsJson = WmConfig.jsonOf(rd);
+        d.widthRatio = 0.34f;
+        out.add(d);
+
+        // 材料进场：内容 + 时间 + 天气 + 定位
+        Style e = new Style();
+        e.name = "材料进场";
+        e.project = WmConfig.DEF_PROJECT;
+        e.area = WmConfig.DEF_AREA;
+        e.content = WmConfig.DEF_CONTENT;
+        e.unit = WmConfig.DEF_UNIT;
+        List<WmConfig.Row> re = WmConfig.defaultRows();
+        re.get(2).show = false; // 无检查问题
+        e.rowsJson = WmConfig.jsonOf(re);
+        e.widthRatio = 0.34f;
+        out.add(e);
+
+        // 进度记录：区域 + 内容 + 时间 + 天气
+        Style f = new Style();
+        f.name = "进度记录";
+        f.project = WmConfig.DEF_PROJECT;
+        f.area = WmConfig.DEF_AREA;
+        f.content = WmConfig.DEF_CONTENT;
+        f.unit = WmConfig.DEF_UNIT;
+        List<WmConfig.Row> rf = WmConfig.defaultRows();
+        rf.get(2).show = false; // 无检查问题
+        rf.get(4).show = false; // 无定位
+        f.rowsJson = WmConfig.jsonOf(rf);
+        f.widthRatio = 0.32f;
+        out.add(f);
+
         return out;
+    }
+
+    /** 一次性把新增的内置模板补进老用户的样式库 */
+    private static void migrateBuiltin(Context ctx, List<Style> list) {
+        SharedPreferences sp = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+        if (sp.getBoolean("builtinV2", false)) return;
+        for (Style builtin : defaults()) {
+            boolean has = false;
+            for (Style s : list) {
+                if (s.name != null && s.name.equals(builtin.name)) { has = true; break; }
+            }
+            if (!has) list.add(builtin);
+        }
+        sp.edit().putBoolean("builtinV2", true).apply();
+        save(ctx, list);
     }
 
     public static List<Style> load(Context ctx) {
@@ -151,6 +206,8 @@ public class WmStyleStore {
         if (out.isEmpty()) {
             out = defaults();
             save(ctx, out);
+        } else {
+            migrateBuiltin(ctx, out);
         }
         return out;
     }

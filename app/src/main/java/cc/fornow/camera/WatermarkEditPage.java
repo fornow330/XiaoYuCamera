@@ -151,7 +151,9 @@ public class WatermarkEditPage extends LinearLayout {
         Bitmap logo = LogoStore.load(ctx);
 
         addStyleSection();
+        addRow(rowProject());
         addRow(rowLogo(logo));
+        addRow(rowClearValues());
         addRow(editRow("工程名称", cfg.project, cfg.showProject, v -> {
             cfg.showProject = v; save(); }, "不填则水印不显示项目名", s -> {
             cfg.project = s; save(); }, false));
@@ -557,6 +559,120 @@ public class WatermarkEditPage extends LinearLayout {
     }
 
     /* ---------------- 水印栏目（可增删 / 可排序 / 可改名） ---------------- */
+
+    /** 项目切换：多项目各存一套项目名/区域/单位/内容 */
+    private View rowProject() {
+        LinearLayout box = new LinearLayout(ctx);
+        box.setOrientation(HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(d(18), d(12), d(16), d(12));
+
+        LinearLayout col = new LinearLayout(ctx);
+        col.setOrientation(VERTICAL);
+        TextView t1 = UiKit.text(ctx, "项目", 13, 0xFF8A919E, false);
+        String cur = ProjectStore.currentName(ctx, cfg);
+        TextView t2 = UiKit.text(ctx, cur.isEmpty() ? (cfg.project.isEmpty() ? "未命名项目" : cfg.project) : cur,
+                15, 0xFF17181A, true);
+        col.addView(t1);
+        col.addView(t2);
+        box.addView(col, new LayoutParams(0, UiKit.WRAP, 1f));
+
+        TextView sw = UiKit.text(ctx, "切换 ▾", 14, 0xFF1677FF, false);
+        sw.setPadding(d(8), d(6), d(4), d(6));
+        sw.setOnClickListener(v -> showProjectPicker());
+        box.addView(sw);
+        return box;
+    }
+
+    private void showProjectPicker() {
+        final java.util.List<ProjectStore.P> list = ProjectStore.load(ctx);
+        String[] names = new String[list.size() + 1];
+        for (int i = 0; i < list.size(); i++) {
+            names[i] = list.get(i).name + "（" + list.get(i).area + "）";
+        }
+        names[list.size()] = "＋ 新建项目…";
+        new android.app.AlertDialog.Builder(ctx)
+                .setTitle("切换项目")
+                .setItems(names, (dg, which) -> {
+                    if (which == list.size()) {
+                        askNewProject();
+                    } else {
+                        ProjectStore.apply(cfg, list.get(which));
+                        cfg.save(ctx);
+                        rebuildList();
+                        host.onCfgChanged();
+                    }
+                })
+                .setNeutralButton("删除项目", (dg, w) -> askDeleteProject(list))
+                .show();
+    }
+
+    private void askNewProject() {
+        final android.widget.EditText et = new android.widget.EditText(ctx);
+        et.setHint("项目名称，例如 3号楼改造");
+        int pad = d(16);
+        et.setPadding(pad, pad, pad, pad);
+        new android.app.AlertDialog.Builder(ctx)
+                .setTitle("新建项目")
+                .setView(et)
+                .setPositiveButton("保存当前配置", (dg, w) -> {
+                    String name = et.getText().toString().trim();
+                    if (name.isEmpty()) { host.onCfgChanged(); return; }
+                    java.util.List<ProjectStore.P> list = ProjectStore.load(ctx);
+                    list.add(ProjectStore.fromConfig(cfg, name));
+                    ProjectStore.save(ctx, list);
+                    rebuildList();
+                    host.onCfgChanged();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void askDeleteProject(java.util.List<ProjectStore.P> list) {
+        if (list.isEmpty()) return;
+        String[] names = new String[list.size()];
+        String cur = ProjectStore.currentName(ctx, cfg);
+        int checked = 0;
+        for (int i = 0; i < list.size(); i++) {
+            names[i] = list.get(i).name;
+            if (names[i].equals(cur)) checked = i;
+        }
+        new android.app.AlertDialog.Builder(ctx)
+                .setTitle("删除哪个项目")
+                .setSingleChoiceItems(names, checked, (dg, which) -> {
+                    java.util.List<ProjectStore.P> l = ProjectStore.load(ctx);
+                    if (which >= 0 && which < l.size()) l.remove(which);
+                    ProjectStore.save(ctx, l);
+                    dg.dismiss();
+                    rebuildList();
+                })
+                .show();
+    }
+
+    /** 一键清空「施工内容 / 检查问题」，项目/区域/单位保留 */
+    private View rowClearValues() {
+        LinearLayout box = new LinearLayout(ctx);
+        box.setOrientation(HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(d(18), d(12), d(16), d(12));
+        TextView t1 = UiKit.text(ctx, "清空内容", 15, 0xFF17181A, true);
+        box.addView(t1, new LayoutParams(0, UiKit.WRAP, 1f));
+        TextView t2 = UiKit.text(ctx, "清掉内容与问题", 12, 0xFF8A919E, false);
+        box.addView(t2);
+        box.setOnClickListener(v -> {
+            cfg.content = "";
+            cfg.problem = "";
+            for (WmConfig.Row r : cfg.rows) {
+                if (r == null) continue;
+                if (WmConfig.ID_CONTENT.equals(r.id) || WmConfig.ID_PROBLEM.equals(r.id)) r.value = "";
+            }
+            cfg.save(ctx);
+            rebuildList();
+            host.onCfgChanged();
+            Toast.makeText(ctx, "内容已清空", Toast.LENGTH_SHORT).show();
+        });
+        return box;
+    }
 
     private void addRowsSection() {
         LinearLayout head = new LinearLayout(ctx);

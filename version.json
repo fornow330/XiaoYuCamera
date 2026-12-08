@@ -1,9 +1,9 @@
 {
-  "versionCode": 34,
-  "versionName": "1.0.33",
+  "versionCode": 35,
+  "versionName": "1.0.34",
   "appName": "小羽水印相机",
-  "notes": "1. 只有拍摄页跟随手机横竖转；加水印页和水印编辑页固定竖屏，不再侧着写字\n2. 其他同 1.0.32",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.33.apk",
+  "notes": "1. 新增批量加水印：相册多选，一次套同一套水印出图\n2. 新增多项目管理：每个项目各存项目名/区域/单位/内容，一键切换\n3. 新增「清空内容」：换位置拍下一组时一键清掉内容与问题\n4. 新增双指变焦，远处标牌也能拍清\n5. 新增 3 套模板：安全隐患、材料进场、进度记录\n6. 水印页脚加防篡改校验码（SHA-256 前 8 位，按画面和文字内容生成）",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.34.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1117066
 }

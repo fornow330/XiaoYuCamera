@@ -25,6 +25,9 @@ public class WmLayerView extends View {
         void onEditRequested();
         /** 位置/大小变化（用于外部保存与提示） */
         void onLayoutChanged();
+
+        /** 双指捏合，factor>1 放大画面，<1 缩小 */
+        void onZoom(float factor);
     }
 
     public WmConfig cfg;
@@ -191,9 +194,29 @@ public class WmLayerView extends View {
 
     /* ================= 触摸 ================= */
 
+    /** 双指缩放：上一次两指间距 */
+    private float pinchLast = -1f;
+
+    private boolean handlePinch(MotionEvent e) {
+        if (e.getPointerCount() < 2) {
+            pinchLast = -1f;
+            return false;
+        }
+        float dx = e.getX(0) - e.getX(1);
+        float dy = e.getY(0) - e.getY(1);
+        float d = (float) Math.sqrt(dx * dx + dy * dy);
+        if (pinchLast > 0 && d > 10 && Math.abs(d - pinchLast) > 6) {
+            float f = d / pinchLast;
+            if (action != null) action.onZoom(f);
+        }
+        pinchLast = d;
+        return true;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (cfg == null) return false;
+        if (e.getPointerCount() >= 2) return handlePinch(e);
         RectF r = wmRect();
         if (r.width() <= 0 || r.height() <= 0) return false;
 

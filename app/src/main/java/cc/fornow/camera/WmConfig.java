@@ -26,6 +26,9 @@ public class WmConfig {
     public String loc = "";
     public String unit = DEF_UNIT;
 
+    /** 出图时算的防篡改校验码（只在内存里，不落盘） */
+    public String verifyCode = "";
+
     /** 当前使用的样式方案名 */
     public String styleName = "常规巡检";
 

@@ -304,6 +304,20 @@ public class Watermark {
             float fmH = up.descent() - up.ascent();
             float base = y + (m.footH - fmH) / 2f - up.ascent();
             canvas.drawText(u, left + padX, base, up);
+
+            // 右下角校验码：把这个画面和文字内容做一次指纹，改动任何一个字都会变
+            if (cfg.verifyCode != null && !cfg.verifyCode.isEmpty()) {
+                Paint vp2 = PEN.unit;
+                float oldSize = vp2.getTextSize();
+                vp2.setTextSize(Math.max(footPx * 0.72f, cs * 0.030f));
+                vp2.setTextAlign(Paint.Align.RIGHT);
+                vp2.setAlpha(0xCC);
+                float vb = y + (m.footH - (vp2.descent() - vp2.ascent())) / 2f - vp2.ascent();
+                canvas.drawText(cfg.verifyCode, left + cs - padX, vb, vp2);
+                vp2.setTextSize(oldSize);
+                vp2.setTextAlign(Paint.Align.LEFT);
+                vp2.setAlpha(255);
+            }
         }
 
         // 外描边
