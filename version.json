@@ -1,8 +1,8 @@
 {
-  "versionCode": 23,
-  "versionName": "1.0.22",
+  "versionCode": 24,
+  "versionName": "1.0.23",
   "appName": "小羽水印相机",
-  "notes": "1. 启动后不再弹「闪光灯关」这类提示，只有你主动点闪光灯按钮时才提示状态\n2. 每次启动都后台查一次更新（不再受 1 小时节流限制），平时不打扰，只有真发现新版本才弹窗\n3. 其余沿用 1.0.21（横屏拖动已修、交流群入口）",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.22.apk",
+  "notes": "1. 默认内容换成通用版：项目名「fornow」、单位「fornow」、施工区域留空，新装不再带原来的项目信息\n2. 水印默认 Logo 改成 App 自己的图标（之前是内置示例图），想去掉可在编辑页关掉 Logo 开关\n3. 项目改为 MIT 协议开源，源码已公开在 GitHub\n4. 其余沿用 1.0.22",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.23.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }

@@ -1,0 +1,361 @@
+package cc.fornow.camera;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.DashPathEffect;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+
+/**
+ * 水印图层基类：负责「拖动改位置 / 拖四角改大小 / 点选显示边框 / 双击进编辑」。
+ * 子类只需实现图片区域与时间文本，具体水印绘制仍由 Watermark 负责。
+ *
+ * 性能：矩形、画笔、坐标数组全部复用，拖动时只重绘水印所在的那块区域。
+ */
+public class WmLayerView extends View {
+
+    public interface OnWmAction {
+        /** 双击水印：进编辑页 */
+        void onEditRequested();
+        /** 位置/大小变化（用于外部保存与提示） */
+        void onLayoutChanged();
+    }
+
+    public WmConfig cfg;
+    public Bitmap logo;
+    private OnWmAction action;
+
+    private static final int NONE = 0, MOVE = 1, SCALE = 2;
+    private int mode = NONE;
+    private boolean selected = false;
+    private boolean dragged = false;
+
+    private float downX, downY;
+    private float startCenterX, startCenterY;
+    private float ratioAspect;
+    private float anchorX, anchorY;
+    private float dirX = 1f, dirY = 1f;
+    private long lastTapAt = 0;
+    private float lastTapX, lastTapY;
+
+    private final int touchSlop;
+    private final float handleR;
+    private final float tipH;
+
+    private final RectF img = new RectF();
+    protected final RectF imgBuf = new RectF();
+    private final RectF rectBuf = new RectF();
+    private final RectF tipBuf = new RectF();
+    private final RectF hitBuf = new RectF();
+    private final RectF hitCore = new RectF();
+    private final RectF frameBuf = new RectF();
+    private final RectF dirty = new RectF();
+    private final float[] cornerBuf = new float[8];
+
+    private final Paint framePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint handlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tipBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tipText = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private final String TIP = "拖动移动 · 拖四角缩放 · 双击编辑";
+    private float tipW = -1f;
+
+    public WmLayerView(Context c) {
+        super(c);
+        touchSlop = ViewConfiguration.get(c).getScaledTouchSlop();
+        handleR = UiKit.dp(c, 11);
+        tipH = UiKit.dp(c, 17);
+        float stroke = Math.max(1f, UiKit.dp(c, 1.5f));
+        framePaint.setColor(0xFF1677FF);
+        framePaint.setStyle(Paint.Style.STROKE);
+        framePaint.setStrokeWidth(stroke);
+        framePaint.setPathEffect(new DashPathEffect(new float[]{UiKit.dp(c, 6), UiKit.dp(c, 4)}, 0));
+        handlePaint.setColor(0xFF1677FF);
+        handlePaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(Color.WHITE);
+        fillPaint.setStyle(Paint.Style.FILL);
+        tipBg.setColor(0xE0182030);
+        tipBg.setStyle(Paint.Style.FILL);
+        tipText.setColor(Color.WHITE);
+        tipText.setTextSize(UiKit.dp(c, 10));
+        tipText.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+    }
+
+    /** 横握取景：水印按横屏坐标系绘制（宽高互换），触摸坐标同步换算 */
+    private boolean landscape = false;
+
+    public void setLandscape(boolean l) {
+        if (landscape == l) return;
+        landscape = l;
+        selected = false;
+        mode = NONE;
+        invalidate();
+    }
+
+    public boolean isLandscape() { return landscape; }
+
+    /** 逻辑宽度（横握时等于 View 的实际高度） */
+    protected int lw() { return landscape ? getHeight() : getWidth(); }
+
+    /** 逻辑高度（横握时等于 View 的实际宽度） */
+    protected int lh() { return landscape ? getWidth() : getHeight(); }
+
+    // 绘制：screen = (vw - Y, X)，所以反算 X = screenY、Y = vw - screenX
+    private float lx(MotionEvent e) { return landscape ? e.getY() : e.getX(); }
+
+    private float ly(MotionEvent e) { return landscape ? getWidth() - e.getX() : e.getY(); }
+
+    public void setOnWmAction(OnWmAction a) {
+        action = a;
+    }
+
+    /** 子类返回图片（或取景画面）在当前 View 坐标里的矩形 */
+    protected RectF imageRect() {
+        imgBuf.set(0, 0, lw(), lh());
+        return imgBuf;
+    }
+
+    /** 子类提供的图片内时间文本 */
+    protected String timeText() {
+        return new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US)
+                .format(new java.util.Date());
+    }
+
+    /** 实际绘制内容，子类覆盖 */
+    protected void drawContent(Canvas canvas) {
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        if (landscape) {
+            canvas.save();
+            canvas.translate(getWidth(), 0);
+            canvas.rotate(90);
+        }
+        drawContent(canvas);
+        if (selected && cfg != null) drawFrame(canvas);
+        if (landscape) canvas.restore();
+    }
+
+    /** 外部配置变化后清理选中态 */
+    public void clearSelection() {
+        if (selected) {
+            selected = false;
+            invalidate();
+        }
+    }
+
+    /* ================= 几何 ================= */
+
+    /** 返回内部复用的矩形，勿保存引用 */
+    private RectF wmRect() {
+        RectF ir = imageRect();
+        img.set(ir);
+        if (img.width() <= 1 || img.height() <= 1) {
+            rectBuf.setEmpty();
+            return rectBuf;
+        }
+        rectBuf.set(Watermark.cardRect(img.width(), img.height(), cfg));
+        rectBuf.offset(img.left, img.top);
+        return rectBuf;
+    }
+
+    private float[] corners(RectF r) {
+        cornerBuf[0] = r.left;
+        cornerBuf[1] = r.top;
+        cornerBuf[2] = r.right;
+        cornerBuf[3] = r.top;
+        cornerBuf[4] = r.left;
+        cornerBuf[5] = r.bottom;
+        cornerBuf[6] = r.right;
+        cornerBuf[7] = r.bottom;
+        return cornerBuf;
+    }
+
+    private int hitCorner(float x, float y) {
+        RectF r = wmRect();
+        if (r.width() <= 0 || r.height() <= 0) return -1;
+        float[] cs = corners(r);
+        // 半径按卡片大小收：小卡片时四角别把整张卡都占了，否则拖不动位置
+        float limit = Math.min(handleR + UiKit.dp(getContext(), 5),
+                Math.min(r.width(), r.height()) * 0.22f);
+        for (int i = 0; i < 4; i++) {
+            float dx = x - cs[i * 2], dy = y - cs[i * 2 + 1];
+            if (dx * dx + dy * dy <= limit * limit) return i;
+        }
+        return -1;
+    }
+
+    /* ================= 触摸 ================= */
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        if (cfg == null) return false;
+        RectF r = wmRect();
+        if (r.width() <= 0 || r.height() <= 0) return false;
+
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                downX = lx(e);
+                downY = ly(e);
+                dragged = false;
+                RectF ir = imageRect();
+                img.set(ir);
+                // 命中热区：卡片外扩 12dp 都算点到水印（小卡片也按得准）
+                hitBuf.set(r);
+                float pad = UiKit.dp(getContext(), 12);
+                hitBuf.inset(-pad, -pad);
+                if (!hitBuf.contains(downX, downY)) {
+                    if (selected) {
+                        selected = false;
+                        mode = NONE;
+                        invalidate();
+                    }
+                    return false;   // 空白处不消费，交给上层
+                }
+                // 卡片核心区一律当拖动；只有边缘一圈靠近四角才是缩放
+                int corner = -1;
+                if (selected && r.width() > 1 && r.height() > 1) {
+                    hitCore.set(r);
+                    hitCore.inset(r.width() * 0.22f, r.height() * 0.22f);
+                    if (!hitCore.contains(downX, downY)) corner = hitCorner(downX, downY);
+                }
+                if (corner >= 0) {
+                    mode = SCALE;
+                    ratioAspect = r.height() / r.width();
+                    anchorX = ((corner % 2 == 0 ? r.right : r.left) - img.left) / img.width();
+                    anchorY = ((corner < 2 ? r.bottom : r.top) - img.top) / img.height();
+                    dirX = (corner % 2 == 0) ? -1f : 1f;
+                    dirY = (corner < 2) ? -1f : 1f;
+                    if (!selected) {
+                        selected = true;
+                        invalidate();
+                    }
+                    break;
+                }
+                mode = MOVE;
+                if (!selected) {
+                    selected = true;
+                    invalidate();
+                }
+                // 起点取"实际显示的中心"，不要用存着的 pos（可能被边界夹过，会跳）
+                startCenterX = img.width() > 0 ? (r.centerX() - img.left) / img.width() : 0.5f;
+                startCenterY = img.height() > 0 ? (r.centerY() - img.top) / img.height() : 0.5f;
+                break;
+            }
+            case MotionEvent.ACTION_MOVE: {
+                float dx = lx(e) - downX, dy = ly(e) - downY;
+                if (!dragged && Math.abs(dx) + Math.abs(dy) > touchSlop) dragged = true;
+                if (!dragged) break;
+                dirty.set(wmRect());
+                if (mode == MOVE) {
+                    float wN = r.width() / img.width(), hN = r.height() / img.height();
+                    cfg.posX = clampCenter(startCenterX + dx / img.width(), wN);
+                    cfg.posY = clampCenter(startCenterY + dy / img.height(), hN);
+                } else if (mode == SCALE) {
+                    float tx = (lx(e) - img.left) / img.width();
+                    float ty = (ly(e) - img.top) / img.height();
+                    float rh = Math.abs(tx - anchorX);
+                    float rv = Math.abs(ty - anchorY) * img.height() / Math.max(1f, img.width());
+                    float ratio = Math.max(rh, rv);
+                    cfg.widthRatio = Math.max(WmConfig.MIN_RATIO, Math.min(WmConfig.MAX_RATIO, ratio));
+                    float wN = cfg.widthRatio;
+                    float hN = wN * ratioAspect * img.width() / img.height();
+                    cfg.posX = clampCenter(anchorX + dirX * wN / 2f, wN);
+                    cfg.posY = clampCenter(anchorY + dirY * hN / 2f, hN);
+                }
+                invalidateWm(dirty);
+                break;
+            }
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL: {
+                if ((mode == MOVE || mode == SCALE) && dragged) {
+                    // 拖动/缩放后按实际显示位置回写，下次再拖不会跳
+                    RectF now = wmRect();
+                    RectF ir = imageRect();
+                    if (ir.width() > 1 && ir.height() > 1) {
+                        cfg.posX = (now.centerX() - ir.left) / ir.width();
+                        cfg.posY = (now.centerY() - ir.top) / ir.height();
+                    }
+                    cfg.save(getContext());
+                    if (action != null) action.onLayoutChanged();
+                } else if (mode == MOVE) {
+                    long now = SystemClock.uptimeMillis();
+                    float tapGap = UiKit.dp(getContext(), 40);
+                    boolean near = Math.abs(downX - lastTapX) < tapGap
+                            && Math.abs(downY - lastTapY) < tapGap;
+                    if (now - lastTapAt < 320 && near) {
+                        lastTapAt = 0;
+                        if (action != null) action.onEditRequested();
+                    } else {
+                        lastTapAt = now;
+                        lastTapX = downX;
+                        lastTapY = downY;
+                    }
+                    invalidate();
+                }
+                mode = NONE;
+                dragged = false;
+                break;
+            }
+        }
+        return true;
+    }
+
+    private static float clampCenter(float c, float sizeN) {
+        if (sizeN >= 1f) return 0.5f;
+        return Math.max(sizeN / 2f, Math.min(1f - sizeN / 2f, c));
+    }
+
+    /** 只重绘水印所在的区域（含旧位置），拖动时省掉整屏重绘 */
+    private void invalidateWm(RectF oldRect) {
+        RectF now = wmRect();
+        dirty.set(oldRect);
+        dirty.union(now);
+        float pad = handleR * 2f + tipH + UiKit.dp(getContext(), 12);
+        if (landscape) {
+            // 逻辑坐标 → 屏幕坐标（旋转 90° 的反变换），否则重绘区域错位，拖动看起来没反应
+            float vw = getWidth();
+            invalidate((int) (vw - dirty.bottom - pad), (int) (dirty.left - pad),
+                    (int) (vw - dirty.top + pad), (int) (dirty.right + pad));
+        } else {
+            invalidate((int) (dirty.left - pad), (int) (dirty.top - pad),
+                    (int) (dirty.right + pad), (int) (dirty.bottom + pad));
+        }
+    }
+
+    /** 选中态：虚线边框 + 四角手柄 + 操作提示 */
+    private void drawFrame(Canvas canvas) {
+        RectF r = wmRect();
+        if (r.width() <= 0) return;
+        frameBuf.set(r.left - handleR * 0.35f, r.top - handleR * 0.35f,
+                r.right + handleR * 0.35f, r.bottom + handleR * 0.35f);
+        canvas.drawRect(frameBuf, framePaint);
+
+        float[] cs = corners(frameBuf);
+        for (int i = 0; i < 4; i++) {
+            canvas.drawCircle(cs[i * 2], cs[i * 2 + 1], handleR, handlePaint);
+            canvas.drawCircle(cs[i * 2], cs[i * 2 + 1], handleR * 0.72f, fillPaint);
+        }
+
+        if (tipW < 0) tipW = tipText.measureText(TIP);
+        float tw = tipW;
+        float pad = UiKit.dp(getContext(), 5);
+        float left = Math.max(2, Math.min(lw() - tw - pad * 2 - 2, frameBuf.centerX() - tw / 2 - pad));
+        float top = frameBuf.top - tipH - UiKit.dp(getContext(), 6);
+        if (top < 2) top = frameBuf.bottom + UiKit.dp(getContext(), 6);
+        tipBuf.set(left, top, left + tw + pad * 2, top + tipH);
+        float rad = UiKit.dp(getContext(), 4);
+        canvas.drawRoundRect(tipBuf, rad, rad, tipBg);
+        canvas.drawText(TIP, tipBuf.left + pad, tipBuf.top + tipH / 2f
+                + (tipText.descent() - tipText.ascent()) / 2f - tipText.descent(), tipText);
+    }
+}

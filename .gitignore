@@ -1,0 +1,14 @@
+# 构建产物
+build/
+.gradle/
+local.properties
+
+# 签名与密钥，绝不能提交
+keystore/
+*.jks
+*.keystore
+signing.properties
+
+# IDE
+.idea/
+*.iml

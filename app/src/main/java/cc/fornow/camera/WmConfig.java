@@ -1,0 +1,382 @@
+package cc.fornow.camera;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** 水印配置（本地持久化）。中间栏目是一张可增删、可排序的行表。 */
+public class WmConfig {
+
+    public static final String DEF_PROJECT = "fornow";
+    public static final String DEF_AREA = "";
+    public static final String DEF_CONTENT = "";
+    public static final String DEF_UNIT = "fornow";
+
+    public String project = DEF_PROJECT;
+    public String area = DEF_AREA;
+    public String content = DEF_CONTENT;
+    public String problem = "";
+    public String weather = "";
+    /** 经纬度 + 海拔，取最近一次定位 */
+    public String loc = "";
+    public String unit = DEF_UNIT;
+
+    /** 当前使用的样式方案名 */
+    public String styleName = "常规巡检";
+
+    public boolean showLogo = true;
+    public boolean showProject = true;
+    public boolean showUnit = true;
+    /** 取景时是否显示九宫格参考线 */
+    public boolean gridOn = false;
+
+    /** 中间栏目（施工区域 / 施工内容 / 检查问题 / 拍摄时间 / 天气 / 自定义…），顺序即显示顺序 */
+    public List<Row> rows = defaultRows();
+
+    /** 水印卡片宽度占画面宽度的比例 */
+    public float widthRatio = DEF_RATIO;
+
+    public float posX = -1f;
+    public float posY = -1f;
+
+    public static final float DEF_RATIO = 0.32f;
+    public float opacity = DEF_OPACITY;
+    public static final float DEF_OPACITY = 1.00f;
+    public static final float MIN_OPACITY = 0.30f;
+    public static final float MAX_OPACITY = 1.00f;
+
+    public static final float MIN_RATIO = 0.10f;
+    public static final float MAX_RATIO = 0.90f;
+    /** 旧版本默认宽度（用于升级时判断是否为默认值） */
+    public static final float OLD_DEF_RATIO = 0.20f;
+
+    public static final String ID_AREA = "area";
+    public static final String ID_CONTENT = "content";
+    public static final String ID_PROBLEM = "problem";
+    public static final String ID_TIME = "time";
+    public static final String ID_WEATHER = "weather";
+    public static final String ID_LOC = "loc";
+
+    /* ---------------- 栏目行 ---------------- */
+
+    public static class Row {
+        public String id = "";
+        /** 显示名，不含「：」 */
+        public String label = "";
+        /** 自定义栏目才用；内置栏目内容存在 cfg 字段里 */
+        public String value = "";
+        public boolean show = true;
+
+        public Row() {}
+
+        public Row(String id, String label, boolean show) {
+            this.id = id;
+            this.label = label;
+            this.show = show;
+        }
+
+        public boolean isCustom() { return id.startsWith("c") && !ID_CONTENT.equals(id); }
+        public boolean isTime() { return ID_TIME.equals(id); }
+        public boolean isWeather() { return ID_WEATHER.equals(id); }
+        public boolean isLoc() { return ID_LOC.equals(id); }
+        public boolean readOnly() { return isTime(); }
+    }
+
+    public static List<Row> defaultRows() {
+        List<Row> rows = new ArrayList<>();
+        rows.add(new Row(ID_AREA, "施工区域", true));
+        rows.add(new Row(ID_CONTENT, "施工内容", true));
+        rows.add(new Row(ID_PROBLEM, "检查问题", true));
+        rows.add(new Row(ID_TIME, "拍摄时间", true));
+        rows.add(new Row(ID_WEATHER, "天气", true));
+        rows.add(new Row(ID_LOC, "经纬度", false));
+        return rows;
+    }
+
+    public boolean hasRow(String id) {
+        for (Row r : rows) if (r != null && id.equals(r.id)) return true;
+        return false;
+    }
+
+    public List<Row> visibleRows() {
+        List<Row> out = new ArrayList<>();
+        for (Row r : rows) if (r.show) out.add(r);
+        return out;
+    }
+
+    /** 取某一行要显示的内容 */
+    public String valueOf(Row r, String timeStr) {
+        if (r == null) return "";
+        if (ID_AREA.equals(r.id)) return nz(area);
+        if (ID_CONTENT.equals(r.id)) return nz(content);
+        if (ID_PROBLEM.equals(r.id)) return nz(problem);
+        if (ID_TIME.equals(r.id)) return nz(timeStr);
+        if (ID_WEATHER.equals(r.id)) return nz(weather);
+        if (ID_LOC.equals(r.id)) return nz(loc);
+        return nz(r.value);
+    }
+
+    public void setValue(Row r, String v) {
+        if (r == null) return;
+        if (v == null) v = "";
+        if (ID_AREA.equals(r.id)) area = v;
+        else if (ID_CONTENT.equals(r.id)) content = v;
+        else if (ID_PROBLEM.equals(r.id)) problem = v;
+        else if (ID_WEATHER.equals(r.id)) weather = v;
+        else if (ID_LOC.equals(r.id)) loc = v;
+        else if (ID_TIME.equals(r.id)) { /* 只读 */ }
+        else r.value = v;
+    }
+
+    public Row findRow(String id) {
+        for (Row r : rows) if (r.id.equals(id)) return r;
+        return null;
+    }
+
+    /** 新增自定义栏目 */
+    public Row addCustomRow(String label) {
+        Row r = new Row("c" + System.currentTimeMillis(), label, true);
+        rows.add(r);
+        return r;
+    }
+
+    private static String nz(String s) { return s == null ? "" : s; }
+
+    /* ---------------- 序列化 ---------------- */
+
+    public String rowsJson() {
+        return jsonOf(rows);
+    }
+
+    public static String jsonOf(List<Row> rows) {
+        JSONArray arr = new JSONArray();
+        if (rows != null) {
+            for (Row r : rows) {
+                JSONObject o = new JSONObject();
+                try {
+                    o.put("id", r.id).put("label", r.label).put("value", r.value).put("show", r.show);
+                } catch (Throwable ignored) {
+                }
+                arr.put(o);
+            }
+        }
+        return arr.toString();
+    }
+
+    public static List<Row> parseRows(String json) {
+        List<Row> out = new ArrayList<>();
+        if (json == null || json.trim().isEmpty()) return out;
+        try {
+            JSONArray arr = new JSONArray(json);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                Row r = new Row();
+                r.id = o.optString("id", "");
+                r.label = o.optString("label", "");
+                r.value = o.optString("value", "");
+                r.show = o.optBoolean("show", true);
+                if (r.id.isEmpty()) continue;
+                if (r.label.isEmpty()) r.label = "栏目";
+                out.add(r);
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    /* ---------------- 复制 / 位置 ---------------- */
+
+    /** 快照一份，避免后台烧印时配置被界面改掉 */
+    public WmConfig copy() {
+        WmConfig c = new WmConfig();
+        c.project = project; c.area = area; c.content = content; c.problem = problem;
+        c.weather = weather; c.unit = unit;
+        c.showLogo = showLogo; c.showProject = showProject; c.showUnit = showUnit;
+        c.rows = new ArrayList<>();
+        for (Row r : rows) {
+            Row n = new Row(r.id, r.label, r.show);
+            n.value = r.value;
+            c.rows.add(n);
+        }
+        c.widthRatio = widthRatio; c.posX = posX; c.posY = posY; c.opacity = opacity;
+        c.loc = loc; c.gridOn = gridOn;
+        c.styleName = styleName;
+        return c;
+    }
+
+    public boolean hasPos() {
+        return posX >= 0f && posX <= 1f && posY >= 0f && posY <= 1f;
+    }
+
+    public void resetLayout() {
+        widthRatio = DEF_RATIO;
+        opacity = DEF_OPACITY;
+        posX = -1f;
+        posY = -1f;
+    }
+
+    /** 首次启动时套用内置样式 */
+    public void applyDefaultStyle() {
+        List<WmStyleStore.Style> list = WmStyleStore.defaults();
+        WmStyleStore.applyTo(list.get(0), this);
+    }
+
+    /* ---------------- 读写 ---------------- */
+
+    /** 默认栏目名（内置栏目才有） */
+    private static String defaultLabel(String id) {
+        if (ID_AREA.equals(id)) return "施工区域";
+        if (ID_CONTENT.equals(id)) return "施工内容";
+        if (ID_PROBLEM.equals(id)) return "检查问题";
+        if (ID_TIME.equals(id)) return "拍摄时间";
+        if (ID_WEATHER.equals(id)) return "天气";
+        return null;
+    }
+
+    private static String stripAscii(String s) {
+        if (s == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch < 128) continue;
+            b.append(ch);
+        }
+        return b.toString().trim();
+    }
+
+    private static String stripNonAscii(String s) {
+        if (s == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch >= 128) continue;
+            b.append(ch);
+        }
+        return b.toString().trim();
+    }
+
+    private boolean isBuiltinId(String v) {
+        return ID_AREA.equals(v) || ID_CONTENT.equals(v) || ID_PROBLEM.equals(v)
+                || ID_TIME.equals(v) || ID_WEATHER.equals(v);
+    }
+
+    /**
+     * 自愈：老版本拖动排序时，拖放框里的文字会被 EditText 当成拖放内容插进输入框，
+     * 于是出现「天气prob」「检查问题是 content」这类脏数据。这里清掉。
+     */
+    private void repairDirty(SharedPreferences sp) {
+        boolean changed = false;
+        for (Row r : rows) {
+            String def = defaultLabel(r.id);
+            if (def != null && r.label != null && !def.equals(r.label)) {
+                String clean = stripAscii(r.label);
+                if (clean.equals(def) || clean.isEmpty()) {
+                    r.label = def;
+                    changed = true;
+                }
+            }
+            // 内置栏目的内容如果恰好是某个内置 id（如 content / problem），说明是被拖放文本污染的
+            String v = r.value;
+            String idLike = stripNonAscii(v);
+            if (v != null && !v.isEmpty() && idLike.equals(v) && isBuiltinId(v)) {
+                r.value = "";
+                changed = true;
+                changed = true;
+            }
+        }
+        for (Row r : rows) {
+            if (ID_AREA.equals(r.id) && isBuiltinId(area) && !area.isEmpty()) { area = ""; changed = true; }
+            if (ID_CONTENT.equals(r.id) && isBuiltinId(content) && !content.isEmpty()) { content = ""; changed = true; }
+            if (ID_PROBLEM.equals(r.id) && isBuiltinId(problem) && !problem.isEmpty()) { problem = ""; changed = true; }
+            if (ID_WEATHER.equals(r.id) && isBuiltinId(weather) && !weather.isEmpty()) { weather = ""; changed = true; }
+        }
+        if (changed) {
+            sp.edit().putString("rows", rowsJson()).putString("area", area)
+                    .putString("content", content).putString("problem", problem)
+                    .putString("weather", weather)
+                .putString("loc", loc).apply();
+        }
+    }
+
+    public static WmConfig load(Context ctx) {
+        SharedPreferences sp = ctx.getSharedPreferences("wm", Context.MODE_PRIVATE);
+        WmConfig c = new WmConfig();
+        c.project = sp.getString("project", DEF_PROJECT);
+        c.area = sp.getString("area", DEF_AREA);
+        c.content = sp.getString("content", DEF_CONTENT);
+        c.problem = sp.getString("problem", "");
+        c.weather = sp.getString("weather", "");
+        c.loc = sp.getString("loc", "");
+        c.unit = sp.getString("unit", DEF_UNIT);
+        if (c.project == null || c.project.trim().isEmpty()) c.project = DEF_PROJECT;
+        if (c.area == null) c.area = "";
+        if (c.content == null) c.content = "";
+        if (c.unit == null || c.unit.trim().isEmpty()) c.unit = DEF_UNIT;
+        c.styleName = sp.getString("styleName", "常规巡检");
+        c.showLogo = sp.getBoolean("showLogo", true);
+        c.showProject = sp.getBoolean("showProject", true);
+        c.showUnit = sp.getBoolean("showUnit", true);
+        c.gridOn = sp.getBoolean("gridOn", false);
+
+        // 栏目表：老版本只有固定开关，升级时按老开关生成五行
+        List<Row> rows = parseRows(sp.getString("rows", null));
+        if (rows.isEmpty()) {
+            rows = defaultRows();
+            Row a = rows.get(0), ct = rows.get(1), pb = rows.get(2), tm = rows.get(3), we = rows.get(4);
+            if (sp.contains("showArea")) a.show = sp.getBoolean("showArea", true);
+            if (sp.contains("showProblem")) pb.show = sp.getBoolean("showProblem", true);
+            if (sp.contains("showTime")) tm.show = sp.getBoolean("showTime", true);
+            if (sp.contains("showWeather")) we.show = sp.getBoolean("showWeather", true);
+            if (sp.contains("showArea") && !sp.getBoolean("showArea", true)) ct.show = false;
+        }
+        c.rows = rows;
+        c.repairDirty(sp);
+
+        // 旧版本存的是 0.55 宽度、无位置信息：升级后统一换成「左下角」
+        if (!sp.getBoolean("layoutV2", false)) {
+            c.resetLayout();
+            sp.edit().putBoolean("layoutV2", true).apply();
+        } else {
+            c.widthRatio = Math.max(MIN_RATIO, Math.min(MAX_RATIO, sp.getFloat("widthRatio", DEF_RATIO)));
+            c.opacity = Math.max(MIN_OPACITY, Math.min(MAX_OPACITY, sp.getFloat("opacity", DEF_OPACITY)));
+            c.posX = sp.getFloat("posX", -1f);
+            c.posY = sp.getFloat("posY", -1f);
+        }
+        // 默认宽度 20% → 32%：只改没手动调过的那部分用户
+        if (!sp.getBoolean("layoutV3", false)) {
+            if (c.widthRatio <= OLD_DEF_RATIO + 0.011f) c.widthRatio = DEF_RATIO;
+            sp.edit().putBoolean("layoutV3", true).apply();
+        }
+        return c;
+    }
+
+    public void save(Context ctx) {
+        ctx.getSharedPreferences("wm", Context.MODE_PRIVATE).edit()
+                .putString("project", project)
+                .putString("area", area)
+                .putString("content", content)
+                .putString("problem", problem)
+                .putString("weather", weather)
+                .putString("loc", loc)
+                .putString("unit", unit)
+                .putString("styleName", styleName)
+                .putString("rows", rowsJson())
+                .putBoolean("showLogo", showLogo)
+                .putBoolean("showProject", showProject)
+                .putBoolean("showUnit", showUnit)
+                .putBoolean("gridOn", gridOn)
+                .putFloat("widthRatio", widthRatio)
+                .putFloat("opacity", opacity)
+                .putFloat("posX", posX)
+                .putFloat("posY", posY)
+                .putBoolean("layoutV2", true)
+                .putBoolean("layoutV3", true)
+                .apply();
+    }
+}

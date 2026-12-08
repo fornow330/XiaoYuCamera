@@ -1,0 +1,865 @@
+package cc.fornow.camera;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/** 水印编辑页：行内直接改字，改完即保存（不弹输入框） */
+public class WatermarkEditPage extends LinearLayout {
+
+    public interface Host {
+        void onCfgChanged();
+        void onPickLogo();
+        void onDone();
+        void onCheckUpdate();
+        void onExportStyles();
+        void onImportStyles();
+    }
+
+    private final Context ctx;
+    private final WmConfig cfg;
+    private final Host host;
+    private LinearLayout list;
+    private final android.os.Handler saveHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable persistRunnable;
+    private LinearLayout styleBox;        // 水印样式设置（滑块）
+    private boolean styleOpen = false;
+    private LinearLayout stylePanel;      // 样式方案折叠面板
+    private String focusRowId;
+    private WmConfig.Row draggingRow;
+    private View draggingView;
+    private boolean stylesOpen = false;
+
+    public WatermarkEditPage(Context c, WmConfig cfg, Host host) {
+        super(c);
+        this.ctx = c;
+        this.cfg = cfg;
+        this.host = host;
+        this.persistRunnable = () -> cfg.save(c);
+        setOrientation(VERTICAL);
+        setBackgroundColor(Color.WHITE);
+        build();
+    }
+
+    private int d(float v) { return UiKit.dpi(ctx, v); }
+
+    private void build() {
+        LinearLayout bar = new LinearLayout(ctx);
+        bar.setOrientation(HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(Color.WHITE);
+        bar.setPadding(d(18), d(12), d(14), d(12));
+        TextView title = UiKit.text(ctx, "水印编辑 ✎", 19, 0xFF17181A, true);
+        bar.addView(title, new LayoutParams(0, UiKit.WRAP, 1f));
+        TextView close = UiKit.text(ctx, "✕", 20, 0xFF17181A, false);
+        close.setGravity(Gravity.CENTER);
+        close.setPadding(d(10), 0, d(4), 0);
+        close.setOnClickListener(v -> host.onDone());
+        bar.addView(close);
+        addView(bar, new LayoutParams(UiKit.MATCH, UiKit.WRAP));
+
+        View line = new View(ctx);
+        line.setBackgroundColor(0xFFEDEFF2);
+        addView(line, new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f))));
+
+        ScrollView sv = new ScrollView(ctx);
+        sv.setFillViewport(true);
+        sv.setBackgroundColor(Color.WHITE);
+        list = new LinearLayout(ctx);
+        list.setOrientation(VERTICAL);
+        sv.addView(list, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+        addView(sv, new LayoutParams(UiKit.MATCH, 0, 1f));
+
+        rebuildList();
+
+        View bdiv = new View(ctx);
+        bdiv.setBackgroundColor(0xFFEDEFF2);
+        addView(bdiv, new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f))));
+
+        LinearLayout bottom = new LinearLayout(ctx);
+        bottom.setOrientation(HORIZONTAL);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        bottom.setBackgroundColor(Color.WHITE);
+        bottom.setPadding(d(14), d(10), d(14), d(12));
+
+        TextView reset = UiKit.text(ctx, "恢复默认", 15, 0xFF333840, false);
+        reset.setGravity(Gravity.CENTER);
+        reset.setBackground(UiKit.round(Color.WHITE, d(8), 0xFFD6DBE2, d(1)));
+        reset.setOnClickListener(v -> confirmReset());
+        bottom.addView(reset, new LayoutParams(d(96), d(44)));
+
+        View gap = new View(ctx);
+        bottom.addView(gap, new LayoutParams(0, 1, 1f));
+
+        TextView done = UiKit.text(ctx, "完成", 16, Color.WHITE, true);
+        done.setGravity(Gravity.CENTER);
+        done.setBackground(UiKit.round(0xFF1677FF, d(8)));
+        done.setOnClickListener(v -> {
+            cfg.save(ctx);
+            host.onCfgChanged();
+            host.onDone();
+        });
+        bottom.addView(done, new LayoutParams(0, d(44), 1f));
+        addView(bottom, new LayoutParams(UiKit.MATCH, UiKit.WRAP));
+    }
+
+    private void confirmReset() {
+        new AlertDialog.Builder(ctx)
+                .setTitle("恢复默认水印")
+                .setMessage("项目名称、施工区域、施工内容、单位名称恢复为默认栏目和默认顺序，其他内容清空。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("恢复", (dd, w) -> {
+                    cfg.project = WmConfig.DEF_PROJECT;
+                    cfg.area = WmConfig.DEF_AREA;
+                    cfg.content = WmConfig.DEF_CONTENT;
+                    cfg.unit = WmConfig.DEF_UNIT;
+                    cfg.problem = "";
+                    cfg.weather = "";
+                    cfg.showLogo = true; cfg.showProject = true; cfg.showUnit = true;
+                    cfg.rows = WmConfig.defaultRows();
+                    cfg.resetLayout();
+                    LogoStore.reset(ctx);
+                    cfg.save(ctx);
+                    host.onCfgChanged();
+                    rebuildList();
+                }).show();
+    }
+
+    public void rebuildList() {
+        if (list == null) return;
+        list.removeAllViews();
+        Bitmap logo = LogoStore.load(ctx);
+
+        addStyleSection();
+        addRow(rowLogo(logo));
+        addRow(editRow("工程名称", cfg.project, cfg.showProject, v -> {
+            cfg.showProject = v; save(); }, "不填则水印不显示项目名", s -> {
+            cfg.project = s; save(); }, false));
+        addRowsSection();
+        addRow(editRow("单位名称", cfg.unit, cfg.showUnit, v -> {
+            cfg.showUnit = v; save(); }, "", s -> {
+            cfg.unit = s; save(); }, false));
+
+        LinearLayout styleHead = new LinearLayout(ctx);
+        styleHead.setOrientation(HORIZONTAL);
+        styleHead.setGravity(Gravity.CENTER_VERTICAL);
+        styleHead.setPadding(d(18), d(14), d(16), d(14));
+        TextView st = UiKit.text(ctx, "水印样式设置", 16, 0xFF17181A, true);
+        styleHead.addView(st, new LayoutParams(0, UiKit.WRAP, 1f));
+        TextView arrow = UiKit.text(ctx, styleOpen ? "收起 ▴" : "展开 ▾", 14, 0xFF8A919E, false);
+        styleHead.addView(arrow);
+        styleHead.setOnClickListener(v -> {
+            styleOpen = !styleOpen;
+            arrow.setText(styleOpen ? "收起 ▴" : "展开 ▾");
+            styleBox.setVisibility(styleOpen ? VISIBLE : GONE);
+        });
+        list.addView(styleHead);
+
+        styleBox = new LinearLayout(ctx);
+        styleBox.setOrientation(VERTICAL);
+        styleBox.setPadding(d(18), 0, d(18), d(18));
+        styleBox.setVisibility(styleOpen ? VISIBLE : GONE);
+
+        TextView label = UiKit.text(ctx, "水印大小  " + Math.round(cfg.widthRatio * 100) + "%（占图片宽度）",
+                14, 0xFF5A6270, false);
+        styleBox.addView(label);
+        SeekBar sb = new SeekBar(ctx);
+        sb.setMax(Math.round((WmConfig.MAX_RATIO - WmConfig.MIN_RATIO) * 100));
+        sb.setProgress(Math.round(cfg.widthRatio * 100) - Math.round(WmConfig.MIN_RATIO * 100));
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int prog, boolean fromUser) {
+                int pct = Math.round(WmConfig.MIN_RATIO * 100) + prog;
+                cfg.widthRatio = pct / 100f;
+                label.setText("水印大小  " + pct + "%（占图片宽度）");
+                host.onCfgChanged();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) { cfg.save(ctx); }
+        });
+        styleBox.addView(sb, new LayoutParams(UiKit.MATCH, d(40)));
+
+        TextView opLabel = UiKit.text(ctx, "水印透明度  " + Math.round(cfg.opacity * 100) + "%",
+                14, 0xFF5A6270, false);
+        opLabel.setPadding(0, d(6), 0, 0);
+        styleBox.addView(opLabel);
+        SeekBar opSb = new SeekBar(ctx);
+        opSb.setMax(Math.round((WmConfig.MAX_OPACITY - WmConfig.MIN_OPACITY) * 100));
+        opSb.setProgress(Math.round(cfg.opacity * 100) - Math.round(WmConfig.MIN_OPACITY * 100));
+        opSb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int prog, boolean fromUser) {
+                int pct = Math.round(WmConfig.MIN_OPACITY * 100) + prog;
+                cfg.opacity = pct / 100f;
+                opLabel.setText("水印透明度  " + pct + "%");
+                host.onCfgChanged();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) { cfg.save(ctx); }
+        });
+        styleBox.addView(opSb, new LayoutParams(UiKit.MATCH, d(40)));
+
+        TextView tipDrag = UiKit.text(ctx, "照片上可直接拖动水印改位置，拖四角改大小；设置页只改默认值。",
+                13, 0xFF8A919E, false);
+        tipDrag.setPadding(0, d(2), 0, d(10));
+        styleBox.addView(tipDrag);
+
+        TextView posReset = UiKit.text(ctx, "位置复位到左下角", 14, 0xFF1677FF, false);
+        posReset.setGravity(Gravity.CENTER);
+        posReset.setPadding(d(4), d(8), d(4), d(4));
+        posReset.setOnClickListener(v -> {
+            cfg.resetLayout();
+            cfg.save(ctx);
+            host.onCfgChanged();
+            rebuildList();
+        });
+        styleBox.addView(posReset);
+
+        LinearLayout ioRow = new LinearLayout(ctx);
+        ioRow.setOrientation(LinearLayout.HORIZONTAL);
+        ioRow.setPadding(0, d(6), 0, d(2));
+        TextView exp = UiKit.text(ctx, "导出样式", 14, 0xFF1677FF, false);
+        exp.setGravity(Gravity.CENTER);
+        exp.setPadding(d(4), d(8), d(4), d(8));
+        exp.setOnClickListener(v -> host.onExportStyles());
+        ioRow.addView(exp, new LayoutParams(0, UiKit.WRAP, 1f));
+        TextView imp = UiKit.text(ctx, "导入样式", 14, 0xFF1677FF, false);
+        imp.setGravity(Gravity.CENTER);
+        imp.setPadding(d(4), d(8), d(4), d(8));
+        imp.setOnClickListener(v -> host.onImportStyles());
+        ioRow.addView(imp, new LayoutParams(0, UiKit.WRAP, 1f));
+        styleBox.addView(ioRow);
+
+        list.addView(styleBox);
+
+        // 检查更新
+        TextView upd = UiKit.text(ctx, "检查更新 · 当前 v" + BuildConfig.VERSION_NAME, 14, 0xFF1677FF, false);
+        upd.setGravity(Gravity.CENTER);
+        upd.setPadding(d(4), d(18), d(4), d(18));
+        upd.setOnClickListener(v -> host.onCheckUpdate());
+        list.addView(upd);
+        TextView tip = UiKit.text(ctx, "小羽水印相机 · fornow", 12, 0xFFAAB1BB, false);
+        tip.setGravity(Gravity.CENTER);
+        tip.setPadding(d(4), 0, d(4), d(2));
+        list.addView(tip);
+
+        TextView group = UiKit.text(ctx, "交流群：728403008", 12, 0xFFAAB1BB, false);
+        group.setGravity(Gravity.CENTER);
+        group.setPadding(d(4), 0, d(4), d(22));
+        group.setOnLongClickListener(v -> {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                        ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("QQ群", "728403008"));
+                android.widget.Toast.makeText(ctx, "群号已复制", android.widget.Toast.LENGTH_SHORT).show();
+            } catch (Throwable ignored) { }
+            return true;
+        });
+        list.addView(group);
+    }
+
+    /** 预览立即刷新，落盘延迟合并（连续输入不再每个字都写一次磁盘） */
+    /* ---------------- 水印样式方案 ---------------- */
+
+    private void addStyleSection() {
+        java.util.List<WmStyleStore.Style> styles = WmStyleStore.load(ctx);
+
+        LinearLayout head = new LinearLayout(ctx);
+        head.setOrientation(HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(d(18), d(14), d(16), d(14));
+        TextView t = UiKit.text(ctx, "水印样式方案", 16, 0xFF17181A, true);
+        head.addView(t, new LayoutParams(0, UiKit.WRAP, 1f));
+        TextView cur = UiKit.text(ctx, "当前：" + curStyleName(styles), 13, 0xFF1677FF, false);
+        head.addView(cur);
+        TextView arrow = UiKit.text(ctx, stylesOpen ? " ▴" : " ▾", 14, 0xFF8A919E, false);
+        head.addView(arrow);
+        head.setOnClickListener(v -> {
+            stylesOpen = !stylesOpen;
+            arrow.setText(stylesOpen ? " ▴" : " ▾");
+            if (stylePanel != null) stylePanel.setVisibility(stylesOpen ? VISIBLE : GONE);
+        });
+        list.addView(head);
+
+        stylePanel = new LinearLayout(ctx);
+        stylePanel.setOrientation(VERTICAL);
+        stylePanel.setPadding(0, 0, 0, d(6));
+        stylePanel.setVisibility(stylesOpen ? VISIBLE : GONE);
+
+        for (final WmStyleStore.Style st : styles) {
+            LinearLayout row = new LinearLayout(ctx);
+            row.setOrientation(HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(d(18), d(10), d(16), d(10));
+
+            boolean active = st.name.equals(cfg.styleName);
+            TextView dot = UiKit.text(ctx, active ? "●" : "○", 14,
+                    active ? 0xFF1677FF : 0xFFC7CDD5, false);
+            row.addView(dot, new LayoutParams(d(20), UiKit.WRAP));
+
+            TextView nm = UiKit.text(ctx, st.name, 15,
+                    active ? 0xFF1677FF : 0xFF333840, active);
+            row.addView(nm, new LayoutParams(0, UiKit.WRAP, 1f));
+
+            if (active) {
+                TextView tag = UiKit.text(ctx, "使用中", 12, 0xFF8A919E, false);
+                row.addView(tag);
+            } else {
+                TextView use = UiKit.text(ctx, "应用", 14, 0xFF1677FF, false);
+                use.setPadding(d(8), d(4), d(8), d(4));
+                row.addView(use);
+            }
+
+            row.setOnClickListener(v -> {
+                if (st.name.equals(cfg.styleName)) {
+                    Toast.makeText(ctx, "已经在使用「" + st.name + "」", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                WmStyleStore.applyTo(st, cfg);
+                cfg.save(ctx);
+                host.onCfgChanged();
+                rebuildList();
+                Toast.makeText(ctx, "已切换到「" + st.name + "」", Toast.LENGTH_SHORT).show();
+            });
+            row.setOnLongClickListener(v -> {
+                confirmDeleteStyle(st.name);
+                return true;
+            });
+            stylePanel.addView(row);
+
+            View sep = new View(ctx);
+            sep.setBackgroundColor(0xFFF2F4F7);
+            LinearLayout.LayoutParams slp = new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f)));
+            slp.leftMargin = d(18);
+            sep.setLayoutParams(slp);
+            stylePanel.addView(sep);
+        }
+
+        TextView addNew = UiKit.text(ctx, "＋ 保存当前为新样式", 15, 0xFF1677FF, false);
+        addNew.setGravity(Gravity.CENTER);
+        addNew.setPadding(d(4), d(14), d(4), d(12));
+        addNew.setOnClickListener(v -> askStyleName(styles));
+        stylePanel.addView(addNew);
+
+        TextView tip = UiKit.text(ctx,
+                "样式只管版式和项目信息，检查问题与天气按当前内容保留；拖动改过的位置和大小会记到当前样式。",
+                12, 0xFFAAB1BB, false);
+        tip.setPadding(d(18), 0, d(18), d(12));
+        stylePanel.addView(tip);
+
+        list.addView(stylePanel);
+    }
+
+    private String curStyleName(java.util.List<WmStyleStore.Style> styles) {
+        if (WmStyleStore.find(styles, cfg.styleName) != null) return cfg.styleName;
+        return cfg.styleName == null || cfg.styleName.isEmpty() ? "自定义" : cfg.styleName;
+    }
+
+    private void askStyleName(final java.util.List<WmStyleStore.Style> styles) {
+        final EditText et = new EditText(ctx);
+        et.setHint("例如 质量巡检 / 夜间施工");
+        et.setTextSize(16);
+        et.setSingleLine(true);
+        et.setPadding(d(20), d(12), d(20), d(12));
+        new AlertDialog.Builder(ctx)
+                .setTitle("保存为新样式")
+                .setView(et)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("保存", (dd, w) -> {
+                    String name = WmStyleStore.uniqueName(styles, et.getText().toString());
+                    WmStyleStore.Style st = WmStyleStore.fromConfig(cfg, name);
+                    styles.add(st);
+                    WmStyleStore.save(ctx, styles);
+                    cfg.styleName = name;
+                    cfg.save(ctx);
+                    stylesOpen = true;
+                    host.onCfgChanged();
+                    rebuildList();
+                    Toast.makeText(ctx, "已保存样式「" + name + "」", Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
+
+    private void confirmDeleteStyle(final String name) {
+        if (WmStyleStore.load(ctx).size() <= 1) {
+            Toast.makeText(ctx, "至少保留一个样式", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new AlertDialog.Builder(ctx)
+                .setTitle("删除样式")
+                .setMessage("确定删除「" + name + "」？水印内容不受影响。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("删除", (dd, w) -> {
+                    WmStyleStore.remove(ctx, name);
+                    if (name.equals(cfg.styleName)) cfg.styleName = "自定义";
+                    cfg.save(ctx);
+                    rebuildList();
+                    Toast.makeText(ctx, "已删除「" + name + "」", Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
+
+    private void save() {
+        host.onCfgChanged();
+        saveHandler.removeCallbacks(persistRunnable);
+        saveHandler.postDelayed(persistRunnable, 400);
+    }
+
+    /** 离开页面前立刻落盘 */
+    public void flush() {
+        saveHandler.removeCallbacks(persistRunnable);
+        cfg.save(ctx);
+    }
+
+    /* ---------------- 行 ---------------- */
+
+    private LinearLayout baseRow() {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackgroundColor(Color.WHITE);
+        row.setPadding(d(14), 0, d(12), 0);
+        row.setMinimumHeight(d(58));
+        row.setLayoutParams(new LayoutParams(UiKit.MATCH, UiKit.WRAP));
+        return row;
+    }
+
+    private void addRow(View row) {
+        list.addView(row);
+        View v = new View(ctx);
+        v.setBackgroundColor(0xFFEDEFF2);
+        LinearLayout.LayoutParams lp = new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f)));
+        lp.leftMargin = d(16);
+        v.setLayoutParams(lp);
+        list.addView(v);
+    }
+
+    private Switch makeSwitch(boolean checked) {
+        Switch sw = new Switch(ctx);
+        sw.setChecked(checked);
+        sw.setScaleX(0.82f);
+        sw.setScaleY(0.82f);
+        ColorStateList thumb = new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{UiKit.GREEN, 0xFFFFFFFF});
+        ColorStateList track = new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{UiKit.GREEN, 0xFFCDD2DA});
+        sw.setThumbTintList(thumb);
+        sw.setTrackTintList(track);
+        return sw;
+    }
+
+    private View rowLogo(Bitmap logo) {
+        LinearLayout row = baseRow();
+        Switch sw = makeSwitch(cfg.showLogo);
+        sw.setOnCheckedChangeListener((b, c) -> { cfg.showLogo = c; save(); });
+        row.addView(sw, new LayoutParams(d(52), UiKit.WRAP));
+
+        TextView tv = UiKit.text(ctx, "品牌图（logo）", 16, 0xFF17181A, false);
+        tv.setMaxLines(1);
+        row.addView(tv, new LayoutParams(0, UiKit.WRAP, 1f));
+
+        ImageView iv = new ImageView(ctx);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setImageBitmap(logo);
+        row.addView(iv, new LayoutParams(d(34), d(34)));
+        row.addView(UiKit.chevron(ctx), new LayoutParams(d(20), UiKit.WRAP));
+        row.setOnClickListener(v -> host.onPickLogo());
+        return row;
+    }
+
+    /** 可编辑行：点行内文字直接改，改完即存 */
+    private View editRow(String name, String value, boolean checked,
+                         final java.util.function.Consumer<Boolean> onToggle,
+                         String hint, final java.util.function.Consumer<String> onChange,
+                         boolean withAutoWeather) {
+        LinearLayout row = baseRow();
+        Switch sw = makeSwitch(checked);
+        sw.setOnCheckedChangeListener((b, c) -> onToggle.accept(c));
+        row.addView(sw, new LayoutParams(d(52), UiKit.WRAP));
+
+        TextView lb = UiKit.text(ctx, name + "：", 16, 0xFF17181A, false);
+        lb.setSingleLine(true);
+        row.addView(lb);
+
+        final EditText et = new EditText(ctx);
+        et.setText(value);
+        et.setHint(hint);
+        et.setHintTextColor(0xFFAAB1BB);
+        et.setTextSize(16);
+        et.setTextColor(0xFF17181A);
+        et.setSingleLine(true);
+        et.setBackground(null);
+        et.setPadding(d(2), 0, d(2), 0);
+        et.setInputType(InputType.TYPE_CLASS_TEXT);
+        et.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        et.setGravity(Gravity.CENTER_VERTICAL);
+        et.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) {
+                onChange.accept(s == null ? "" : s.toString());
+            }
+        });
+        row.addView(et, new LayoutParams(0, d(48), 1f));
+
+        if (withAutoWeather) {
+            TextView auto = UiKit.text(ctx, "⟳", 20, 0xFF1677FF, false);
+            auto.setGravity(Gravity.CENTER);
+            auto.setPadding(d(6), 0, d(6), 0);
+            auto.setOnClickListener(v -> {
+                if (!WeatherFetcher.hasPermission(ctx)) {
+                    Toast.makeText(ctx, "请先给本应用定位权限（系统设置-应用-权限）", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                et.setText("获取中…");
+                WeatherFetcher.fetch(ctx, (text, ok) -> {
+                    if (ok && text != null) {
+                        et.setText(text);
+                        et.setSelection(text.length());
+                        WeatherFetcher.markFetched(ctx);
+                    } else {
+                        et.setText("");
+                        Toast.makeText(ctx, "这次没取到天气，先手动填吧", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            });
+            row.addView(auto, new LayoutParams(d(30), d(44)));
+        }
+
+        row.setOnClickListener(v -> {
+            et.requestFocus();
+            et.setSelection(et.getText().length());
+            InputMethodManager imm =
+                    (InputMethodManager) ctx.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showSoftInput(et, InputMethodManager.SHOW_IMPLICIT);
+        });
+        return row;
+    }
+
+    /* ---------------- 水印栏目（可增删 / 可排序 / 可改名） ---------------- */
+
+    private void addRowsSection() {
+        LinearLayout head = new LinearLayout(ctx);
+        head.setOrientation(VERTICAL);
+        head.setPadding(d(18), d(16), d(16), d(8));
+        TextView t = UiKit.text(ctx, "水印栏目", 16, 0xFF17181A, true);
+        head.addView(t);
+        TextView sub = UiKit.text(ctx, "名称和内容都在行内直接改 · 长按一行拖动可调顺序 · 开关控制是否显示", 12, 0xFF8A919E, false);
+        sub.setPadding(0, d(4), 0, 0);
+        head.addView(sub);
+        list.addView(head);
+
+        LinearLayout wrap = new LinearLayout(ctx);
+        wrap.setOrientation(VERTICAL);
+        wrap.setPadding(d(10), 0, d(8), 0);
+
+        final java.util.List<WmConfig.Row> rows = cfg.rows;
+        for (int i = 0; i < rows.size(); i++) {
+            final int idx = i;
+            final WmConfig.Row r = rows.get(i);
+            final View item = rowItem(r, idx);
+            item.setOnDragListener((v, event) -> {
+                switch (event.getAction()) {
+                    case android.view.DragEvent.ACTION_DRAG_STARTED:
+                        return true;
+                    case android.view.DragEvent.ACTION_DRAG_ENTERED:
+                        v.setBackgroundColor(0xFFEAF2FF);
+                        return true;
+                    case android.view.DragEvent.ACTION_DRAG_EXITED:
+                        v.setBackgroundColor(Color.WHITE);
+                        return true;
+                    case android.view.DragEvent.ACTION_DROP:
+                        v.setBackgroundColor(Color.WHITE);
+                        Object tag = v.getTag();
+                        if (tag instanceof WmConfig.Row) moveRowTo(draggingRow, (WmConfig.Row) tag);
+                        return true;
+                    case android.view.DragEvent.ACTION_DRAG_ENDED:
+                        if (draggingView != null) draggingView.setAlpha(1f);
+                        draggingRow = null;
+                        draggingView = null;
+                        return true;
+                }
+                return false;
+            });
+            wrap.addView(item);
+            View sep = new View(ctx);
+            sep.setBackgroundColor(0xFFF2F4F7);
+            LinearLayout.LayoutParams slp = new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f)));
+            slp.leftMargin = d(6);
+            sep.setLayoutParams(slp);
+            wrap.addView(sep);
+        }
+
+        TextView add = UiKit.text(ctx, "＋ 添加栏目", 15, 0xFF1677FF, false);
+        add.setGravity(Gravity.CENTER);
+        add.setPadding(d(4), d(14), d(4), d(12));
+        add.setOnClickListener(v -> askAddRow());
+        wrap.addView(add);
+
+        list.addView(wrap);
+    }
+
+    private View rowItem(final WmConfig.Row r, final int idx) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackgroundColor(Color.WHITE);
+        row.setMinimumHeight(d(56));
+
+        Switch sw = makeSwitch(r.show);
+        sw.setOnCheckedChangeListener((b, c) -> {
+            r.show = c;
+            rowsChanged();
+        });
+        row.addView(sw, new LayoutParams(d(48), UiKit.WRAP));
+
+        // 栏目名：行内直接改，不弹框；字多就把字号调小，不截断
+        final EditText nameEt = new EditText(ctx);
+        nameEt.setText(r.label);
+        nameEt.setHint("栏目名");
+        nameEt.setHintTextColor(0xFFAAB1BB);
+        nameEt.setSingleLine(true);
+        nameEt.setBackground(null);
+        nameEt.setPadding(d(2), 0, d(6), 0);
+        nameEt.setTextColor(0xFF17181A);
+        nameEt.setTypeface(r.isCustom() ? Typeface.DEFAULT
+                : Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        nameEt.setTextSize(nameSize(r.label.length()));
+        nameEt.setInputType(InputType.TYPE_CLASS_TEXT);
+        nameEt.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+        nameEt.setFilters(new android.text.InputFilter[]{
+                new android.text.InputFilter.LengthFilter(6)});
+        nameEt.setGravity(Gravity.CENTER_VERTICAL);
+        nameEt.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) {
+                String v = s == null ? "" : s.toString();
+                r.label = v;
+                nameEt.setTextSize(nameSize(v.length()));
+                save();
+            }
+        });
+        row.addView(nameEt, new LayoutParams(d(96), d(46)));
+        bindDrag(nameEt, r);
+
+        if (focusRowId != null && focusRowId.equals(r.id)) {
+            focusRowId = null;
+            nameEt.post(() -> {
+                nameEt.requestFocus();
+                nameEt.selectAll();
+                InputMethodManager imm =
+                        (InputMethodManager) ctx.getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showSoftInput(nameEt, InputMethodManager.SHOW_IMPLICIT);
+            });
+        }
+
+        // 内容
+        if (r.readOnly()) {
+            TextView val = UiKit.text(ctx, "拍照时刻 · 不可改", 13, 0xFF8A919E, false);
+            val.setSingleLine(true);
+            row.addView(val, new LayoutParams(0, UiKit.WRAP, 1f));
+            row.setOnClickListener(v -> Toast.makeText(ctx, "拍摄时间取拍照那一刻，不可修改（留痕要求）",
+                    Toast.LENGTH_SHORT).show());
+        } else {
+            final EditText et = new EditText(ctx);
+            et.setText(cfg.valueOf(r, ""));
+            et.setHint(hintOf(r));
+            et.setHintTextColor(0xFFAAB1BB);
+            et.setTextSize(15);
+            et.setTextColor(0xFF17181A);
+            et.setSingleLine(true);
+            et.setBackground(null);
+            et.setPadding(d(2), 0, d(2), 0);
+            et.setInputType(InputType.TYPE_CLASS_TEXT);
+            et.setImeOptions(EditorInfo.IME_ACTION_DONE);
+            et.setGravity(Gravity.CENTER_VERTICAL);
+            et.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+                @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+                @Override public void afterTextChanged(Editable s) {
+                    cfg.setValue(r, s == null ? "" : s.toString());
+                    if (r.isWeather()) WeatherFetcher.markFetched(ctx);
+                    save();
+                }
+            });
+            row.addView(et, new LayoutParams(0, d(46), 1f));
+
+            if (r.isLoc()) {
+                TextView rf = UiKit.text(ctx, "⟳", 18, 0xFF1677FF, false);
+                rf.setGravity(Gravity.CENTER);
+                rf.setOnClickListener(v -> {
+                    String g = WeatherFetcher.geoText(ctx);
+                    if (g.isEmpty()) {
+                        Toast.makeText(ctx, "取不到位置，先到外面等定位", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    et.setText(g);
+                    et.setSelection(g.length());
+                });
+                row.addView(rf, new LayoutParams(d(26), d(44)));
+            }
+
+            if (r.isWeather()) {
+                TextView auto = UiKit.text(ctx, "⟳", 18, 0xFF1677FF, false);
+                auto.setGravity(Gravity.CENTER);
+                auto.setOnClickListener(v -> {
+                    if (!WeatherFetcher.hasPermission(ctx)) {
+                        Toast.makeText(ctx, "请先给本应用定位权限（系统设置-应用-权限）", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    et.setText("获取中…");
+                    WeatherFetcher.fetch(ctx, (text, ok) -> {
+                        if (ok && text != null) {
+                            et.setText(text);
+                            et.setSelection(text.length());
+                            WeatherFetcher.markFetched(ctx);
+                        } else {
+                            et.setText("");
+                            Toast.makeText(ctx, "这次没取到天气，先手动填吧", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                });
+                row.addView(auto, new LayoutParams(d(26), d(44)));
+            }
+
+            row.setOnClickListener(v -> {
+                et.requestFocus();
+                et.setSelection(et.getText().length());
+                InputMethodManager imm =
+                        (InputMethodManager) ctx.getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showSoftInput(et, InputMethodManager.SHOW_IMPLICIT);
+            });
+        }
+
+        // 自定义栏目可删
+        if (r.isCustom()) {
+            TextView del = UiKit.text(ctx, "✕", 15, 0xFFE05B5B, false);
+            del.setGravity(Gravity.CENTER);
+            del.setOnClickListener(v -> confirmDeleteRow(r));
+            row.addView(del, new LayoutParams(d(24), d(44)));
+        }
+        bindDrag(row, r);
+        row.setTag(r);
+        if (row.getChildCount() > 0) {
+            // 编辑框里长按也能拖动整行（文字复制用双击进编辑）
+            for (int i = 0; i < row.getChildCount(); i++) {
+                View ch = row.getChildAt(i);
+                if (ch instanceof EditText) bindDrag(ch, r);
+            }
+        }
+        return row;
+    }
+
+    /* ---------------- 长按拖动排序 ---------------- */
+
+    private void bindDrag(final View handle, final WmConfig.Row r) {
+        handle.setOnLongClickListener(v -> {
+            draggingRow = r;
+            draggingView = v;
+            v.setAlpha(0.35f);
+            android.view.View.DragShadowBuilder sb = new android.view.View.DragShadowBuilder(v);
+            // 不能带文字：EditText 收到带文本的拖放会把它插进去（"天气"变成"天气problem"就是这么来的）
+            android.content.ClipData cd = android.content.ClipData.newPlainText("row", "");
+            v.startDragAndDrop(cd, sb, null, 0);
+            Toast.makeText(ctx, "拖到目标栏目上松手即可换位置", Toast.LENGTH_SHORT).show();
+            return true;
+        });
+        // 长按的可能是行本身，也可能是行里的输入框；输入框必须自己消费掉拖放，
+        // 否则 TextView 的默认拖放会把文本插进用户正在编辑的内容里
+        handle.setOnDragListener((v, event) -> {
+            switch (event.getAction()) {
+                case android.view.DragEvent.ACTION_DROP:
+                    moveRowTo(draggingRow, r);
+                    return true;
+                case android.view.DragEvent.ACTION_DRAG_ENDED:
+                    if (draggingView != null) draggingView.setAlpha(1f);
+                    draggingRow = null;
+                    draggingView = null;
+                    return true;
+                default:
+                    return true;   // 一律吃掉，不让 TextView 插入拖放文本
+            }
+        });
+    }
+
+    private void moveRowTo(WmConfig.Row dragged, WmConfig.Row target) {
+        if (dragged == null || target == null || dragged.id.equals(target.id)) return;
+        int from = -1, to = -1;
+        for (int i = 0; i < cfg.rows.size(); i++) {
+            if (cfg.rows.get(i).id.equals(dragged.id)) from = i;
+            if (cfg.rows.get(i).id.equals(target.id)) to = i;
+        }
+        if (from < 0 || to < 0 || from == to) return;
+        WmConfig.Row mv = cfg.rows.remove(from);
+        cfg.rows.add(to, mv);
+        draggingRow = null;   // 同一次松手只会移动一次
+        rowsChanged();
+    }
+
+    private float nameSize(int len) {
+        if (len >= 6) return 12f;
+        if (len == 5) return 13f;
+        return 15f;
+    }
+
+    private String hintOf(WmConfig.Row r) {
+        if (WmConfig.ID_AREA.equals(r.id)) return "如 创新中心2层18轴G轴";
+        if (WmConfig.ID_CONTENT.equals(r.id)) return "如 屋面防水卷材铺贴";
+        if (WmConfig.ID_PROBLEM.equals(r.id)) return "如 扫地杆缺失";
+        if (WmConfig.ID_WEATHER.equals(r.id)) return "如 小雨 6℃";
+        if (WmConfig.ID_LOC.equals(r.id)) return "点右侧 ⟳ 自动取经纬度";
+        return "填这一栏的内容";
+    }
+
+    /** 栏目表变了：立即刷新预览 + 记进当前样式 + 重建列表 */
+    private void rowsChanged() {
+        cfg.save(ctx);
+        WmStyleStore.updateRows(ctx, cfg);
+        host.onCfgChanged();
+        rebuildList();
+    }
+
+
+    /** 添加栏目：直接多一行，行内自己写名字和内容（不弹框） */
+    private void askAddRow() {
+        WmConfig.Row r = cfg.addCustomRow("新栏目");
+        focusRowId = r.id;
+        cfg.save(ctx);
+        WmStyleStore.updateRows(ctx, cfg);
+        host.onCfgChanged();
+        rebuildList();
+    }
+
+    private void confirmDeleteRow(final WmConfig.Row r) {
+        new AlertDialog.Builder(ctx)
+                .setTitle("删除栏目")
+                .setMessage("确定删除「" + r.label + "」这一栏？")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("删除", (dd, w) -> {
+                    cfg.rows.remove(r);
+                    rowsChanged();
+                })
+                .show();
+    }
+}

@@ -1,0 +1,1454 @@
+package cc.fornow.camera;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Matrix;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.camera.core.CameraSelector;
+import androidx.camera.core.ImageCapture;
+import androidx.camera.core.ImageCaptureException;
+import androidx.camera.core.Preview;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import androidx.camera.view.PreviewView;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.LifecycleRegistry;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class MainActivity extends Activity implements LifecycleOwner {
+
+    private static final int PAGE_CAM = 0, PAGE_ADD = 1, PAGE_EDIT = 2;
+    private static final int REQ_CAMERA_PERM = 2001, REQ_PICK = 2002, REQ_LOGO = 2003, REQ_LOC = 2005, REQ_STYLE_IMPORT = 2006;
+
+    private LifecycleRegistry lifecycleRegistry;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    /** 更新检查单独一条线程，避免 6 秒超时卡住拍照保存 */
+    private final ExecutorService updExec = Executors.newSingleThreadExecutor();
+
+    private WmConfig cfg;
+    private Bitmap logo;
+
+    private FrameLayout pageHost;
+    private final View[] pages = new View[3];
+    private final TextView[] tabs = new TextView[3];
+    private final java.util.List<View> rotTargets = new java.util.ArrayList<>();
+    private int currentPage = PAGE_CAM;
+    private int editReturn = PAGE_CAM;
+
+    private PreviewView previewView;
+    private WatermarkView camOverlay;
+    private ImageCapture imageCapture;
+    private ProcessCameraProvider cameraProvider;
+    private ShutterButton shutter;
+    private TextView camHint;
+
+    private PhotoPreviewView photoView;
+    private TextView viewHint;
+    private View addEmpty;
+    private LinearLayout addBottom;
+
+    private WatermarkEditPage editPageView;
+
+    private final SimpleDateFormat fmt = new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.US);
+
+    private final Runnable camHintReset = this::refreshCamHint;
+
+    /** 拍照页点样式名，快速切水印样式 */
+    private void showStylePicker() {
+        final java.util.List<WmStyleStore.Style> styles = WmStyleStore.load(this);
+        if (styles.isEmpty()) {
+            toast("还没有样式，去水印编辑页建一个");
+            return;
+        }
+        String[] names = new String[styles.size()];
+        int checked = -1;
+        for (int i = 0; i < styles.size(); i++) {
+            names[i] = styles.get(i).name;
+            if (names[i].equals(cfg.styleName)) checked = i;
+        }
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+                .setTitle("选择水印样式")
+                .setSingleChoiceItems(names, checked, (d, which) -> {
+                    WmStyleStore.applyTo(styles.get(which), cfg);
+                    cfg.save(this);
+                    camOverlay.invalidate();
+                    photoView.invalidate();
+                    refreshCamHint();
+                    toast("已切换到「" + cfg.styleName + "」");
+                    d.dismiss();
+                })
+                .setNegativeButton("管理样式", (d, w) -> openEditor(PAGE_CAM))
+                .setPositiveButton("关闭", null)
+                .create();
+        dlg.show();
+    }
+
+    private void refreshCamHint() {
+        if (camHint == null) return;
+        camHint.setText(cfg.styleName + " · 拖动改位置");
+    }
+
+    @Override
+    public Lifecycle getLifecycle() {
+        return lifecycleRegistry;
+    }
+
+    private int d(float v) {
+        return UiKit.dpi(this, v);
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        lifecycleRegistry = new LifecycleRegistry(this);
+        lifecycleRegistry.setCurrentState(Lifecycle.State.CREATED);
+        installCrashHandler();
+        cfg = WmConfig.load(this);
+        logo = LogoStore.load(this);
+        buildUi();
+        startOrientationTracking();
+        main.postDelayed(this::checkUpdateOnLaunch, 1500);
+        if (Build.VERSION.SDK_INT < 29
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 2004);
+        }
+    }
+
+    /* ======================= 界面 ======================= */
+
+    private void buildUi() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(UiKit.BG);
+
+        pageHost = new FrameLayout(this);
+        root.addView(pageHost, new LinearLayout.LayoutParams(UiKit.MATCH, 0, 1f));
+
+        buildCamPage();
+        buildAddPage();
+        buildEditPage();
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setBackgroundColor(0xFF0E1116);
+        String[] names = {"拍照", "加水印", "水印编辑"};
+        for (int i = 0; i < 3; i++) {
+            TextView t = UiKit.text(this, names[i], 15, UiKit.SUB, false);
+            t.setGravity(Gravity.CENTER);
+            t.setSingleLine(true);
+            final int idx = i;
+            t.setOnClickListener(v -> showPage(idx));
+            bar.addView(t, new LinearLayout.LayoutParams(0, d(52), 1f));
+            tabs[i] = t;
+            rotTargets.add(t);
+        }
+        View topLine = new View(this);
+        topLine.setBackgroundColor(0xFF1C2229);
+        root.addView(topLine, new LinearLayout.LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f))));
+        root.addView(bar, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+
+        setContentView(root);
+        showPage(PAGE_CAM);
+    }
+
+    private void buildCamPage() {
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.setBackgroundColor(Color.BLACK);
+
+        FrameLayout holder = new FrameLayout(this);
+        holder.setBackgroundColor(Color.BLACK);
+        previewGravityHolder = holder;
+
+        FrameLayout wrap = new FrameLayout(this);
+        previewWrap = wrap;
+        previewView = new PreviewView(this);
+        previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
+        previewView.setBackgroundColor(Color.BLACK);
+        wrap.addView(previewView, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+
+        camOverlay = new WatermarkView(this);
+        camOverlay.cfg = cfg;
+        camOverlay.logo = logo;
+        wrap.addView(camOverlay, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+        camGrid = new GridOverlay(this);
+        camGrid.setVisibility(cfg.gridOn ? View.VISIBLE : View.GONE);
+        wrap.addView(camGrid, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+        camOverlay.setOnWmAction(new WmLayerView.OnWmAction() {
+            @Override public void onEditRequested() { openEditor(PAGE_CAM); }
+            @Override public void onLayoutChanged() {
+                // 记到当前样式里，下次切回来还是这个位置和大小
+                WmStyleStore.updateLayout(MainActivity.this, cfg);
+                if (camHint == null) return;
+                camHint.setText("位置/大小已记住");
+                main.removeCallbacks(camHintReset);
+                main.postDelayed(camHintReset, 1600);
+            }
+        });
+
+        // 顶部提示
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setBackgroundColor(0xCC0B0E12);
+        topBar.setPadding(d(16), d(8), d(16), d(8));
+        TextView t1 = UiKit.text(this, "小羽水印\n相机", 12, 0xFFFFFFFF, true);
+        t1.setIncludeFontPadding(false);
+        t1.setLineSpacing(0f, 0.95f);
+        topBar.addView(t1, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
+        camHint = UiKit.text(this, cfg.styleName + " · 拖动改位置", 12, 0xCCFFFFFF, false);
+        camHint.setPadding(d(6), d(4), d(6), d(4));
+        camHint.setOnClickListener(v -> showStylePicker());
+        topBar.addView(camHint);
+        rotTargets.add(t1);
+        rotTargets.add(camHint);
+
+        // 闪光灯（关 → 拍照闪一次 → 常亮）/ 网格 / 连拍
+        flashBtn = new FlashIcon(this);
+        flashBtn.setOnClickListener(v -> toggleFlash());
+        flashBtn.setPadding(d(8), d(4), d(8), d(4));
+        topBar.addView(flashBtn, new LinearLayout.LayoutParams(d(38), d(38)));
+        gridBtn = camToolButton("▦", v -> toggleGrid());
+        comboBtn = camToolButton("拼3", v -> toggleCombo());
+        topBar.addView(gridBtn);
+        topBar.addView(comboBtn);
+        rotTargets.add(gridBtn);
+        rotTargets.add(comboBtn);
+        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP);
+        tp.gravity = Gravity.TOP;
+        wrap.addView(topBar, tp);
+
+        holder.addView(wrap, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH, Gravity.CENTER));
+        holder.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updatePreviewAspect());
+        p.addView(holder, new LinearLayout.LayoutParams(UiKit.MATCH, 0, 1f));
+
+        LinearLayout ctl = new LinearLayout(this);
+        ctl.setOrientation(LinearLayout.HORIZONTAL);
+        ctl.setGravity(Gravity.CENTER_VERTICAL);
+        ctl.setBackgroundColor(0xFF0B0E12);
+        ctl.setPadding(d(10), d(8), d(10), d(14));
+
+        TextView album = UiKit.text(this, "相册", 15, 0xFFFFFFFF, false);
+        album.setGravity(Gravity.CENTER);
+        album.setOnClickListener(v -> {
+            showPage(PAGE_ADD);
+            pickPhoto();
+        });
+        ctl.addView(album, new LinearLayout.LayoutParams(0, d(48), 1f));
+        rotTargets.add(album);
+
+        shutter = new ShutterButton(this);
+        shutter.setLayoutParams(new LinearLayout.LayoutParams(d(74), d(74)));
+        shutter.setOnClickListener(v -> takePhoto());
+        ctl.addView(shutter);
+
+        TextView flip = UiKit.text(this, "前后摄", 15, 0xFFFFFFFF, false);
+        flip.setGravity(Gravity.CENTER);
+        flip.setOnClickListener(v -> switchCamera());
+        ctl.addView(flip, new LinearLayout.LayoutParams(0, d(48), 1f));
+        rotTargets.add(flip);
+
+        p.addView(ctl, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+        pages[PAGE_CAM] = p;
+        pageHost.addView(p, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+    }
+
+    private void buildAddPage() {
+        LinearLayout a = new LinearLayout(this);
+        a.setOrientation(LinearLayout.VERTICAL);
+        a.setBackgroundColor(UiKit.BG);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(d(18), d(14), d(14), d(14));
+        TextView t = UiKit.text(this, "给照片加水印", 17, UiKit.TEXT, true);
+        head.addView(t, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
+        TextView photos = UiKit.text(this, "我的照片", 13, UiKit.SUB, false);
+        photos.setPadding(d(8), d(4), d(8), d(4));
+        photos.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(MainActivity.this, GalleryActivity.class));
+            } catch (Throwable e) {
+                toast("打不开相册");
+            }
+        });
+        head.addView(photos);
+
+        TextView styleBtn = UiKit.text(this, "样式", 14, UiKit.BLUE, false);
+        styleBtn.setPadding(d(10), d(4), d(12), d(4));
+        styleBtn.setOnClickListener(v -> showStylePicker());
+        head.addView(styleBtn);
+
+        TextView again = UiKit.text(this, "换一张", 14, UiKit.ACCENT, false);
+        again.setOnClickListener(v -> pickPhoto());
+        head.addView(again);
+        a.addView(head, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+
+        FrameLayout content = new FrameLayout(this);
+        photoView = new PhotoPreviewView(this);
+        photoView.cfg = cfg;
+        photoView.logo = logo;
+        photoView.setVisibility(View.GONE);
+        photoView.setOnWmAction(new WmLayerView.OnWmAction() {
+            @Override public void onEditRequested() { openEditor(PAGE_ADD); }
+            @Override public void onLayoutChanged() { toast("位置/大小已保存，保存照片时按此位置烧印"); }
+        });
+        content.addView(photoView, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+        drawLayer = new DrawLayer(this);
+        drawLayer.setVisibility(View.GONE);
+        content.addView(drawLayer, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+
+        viewHint = UiKit.text(this, "拖动水印改位置 · 拖四角改大小 · 双击进编辑", 11, Color.WHITE, false);
+        viewHint.setGravity(Gravity.CENTER);
+        viewHint.setBackground(UiKit.round(0xD9101820, d(6)));
+        viewHint.setPadding(d(10), d(5), d(10), d(5));
+        viewHint.setVisibility(View.GONE);
+        FrameLayout.LayoutParams hl = new FrameLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP);
+        hl.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        hl.topMargin = d(8);
+        content.addView(viewHint, hl);
+
+        LinearLayout empty = new LinearLayout(this);
+        empty.setOrientation(LinearLayout.VERTICAL);
+        empty.setGravity(Gravity.CENTER);
+        empty.setPadding(d(24), d(24), d(24), d(24));
+
+        TextView big = UiKit.text(this, "🖼", 44, 0xFF8E9AA8, false);
+        big.setGravity(Gravity.CENTER);
+        empty.addView(big);
+        TextView st = UiKit.text(this, "选择一张照片，自动加上水印", 14, UiKit.SUB, false);
+        st.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP);
+        stlp.topMargin = d(8);
+        empty.addView(st, stlp);
+
+        TextView pick = UiKit.text(this, "从相册选照片", 16, Color.WHITE, true);
+        pick.setGravity(Gravity.CENTER);
+        pick.setBackground(UiKit.round(UiKit.BLUE, d(10)));
+        pick.setOnClickListener(v -> pickPhoto());
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(d(190), d(48));
+        plp.topMargin = d(20);
+        empty.addView(pick, plp);
+
+        content.addView(empty, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+        addEmpty = empty;
+        a.addView(content, new LinearLayout.LayoutParams(UiKit.MATCH, 0, 1f));
+
+        addBottom = new LinearLayout(this);
+        addBottom.setOrientation(LinearLayout.HORIZONTAL);
+        addBottom.setGravity(Gravity.CENTER_VERTICAL);
+        addBottom.setPadding(d(16), d(10), d(16), d(16));
+        addBottom.setBackgroundColor(UiKit.BG);
+
+        // 标注工具：画笔开关 / 换色 / 撤销 / 清除
+        TextView penBtn = UiKit.text(this, "✎", 20, 0xFF8A919E, true);
+        penBtn.setGravity(Gravity.CENTER);
+        penBtn.setLayoutParams(new LinearLayout.LayoutParams(d(44), d(48)));
+        penBtn.setOnClickListener(v -> setInkMode(!drawLayer.active));
+        inkBtn = penBtn;
+        addBottom.addView(penBtn);
+
+        TextView colorBtn = UiKit.text(this, "●", 20, 0xFFFF3B30, true);
+        colorBtn.setGravity(Gravity.CENTER);
+        colorBtn.setLayoutParams(new LinearLayout.LayoutParams(d(40), d(48)));
+        colorBtn.setOnClickListener(v -> {
+            inkIdx = (inkIdx + 1) % INK_COLORS.length;
+            colorBtn.setTextColor(INK_COLORS[inkIdx]);
+            drawLayer.setInk(INK_COLORS[inkIdx], d(3));
+        });
+        addBottom.addView(colorBtn);
+
+        TextView undoBtn = UiKit.text(this, "↶", 20, 0xFF8A919E, true);
+        undoBtn.setGravity(Gravity.CENTER);
+        undoBtn.setLayoutParams(new LinearLayout.LayoutParams(d(40), d(48)));
+        undoBtn.setOnClickListener(v -> drawLayer.undo());
+        addBottom.addView(undoBtn);
+
+        TextView save = UiKit.text(this, "保存到相册", 16, Color.WHITE, true);
+        save.setGravity(Gravity.CENTER);
+        save.setBackground(UiKit.round(UiKit.BLUE, d(10)));
+        save.setOnClickListener(v -> saveWatermarkedPhoto());
+        addBottom.addView(save, new LinearLayout.LayoutParams(0, d(48), 1f));
+        addBottom.setVisibility(View.GONE);
+        a.addView(addBottom, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+
+        pages[PAGE_ADD] = a;
+        pageHost.addView(a, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+    }
+
+    private void buildEditPage() {
+        editPageView = new WatermarkEditPage(this, cfg, new WatermarkEditPage.Host() {
+            @Override
+            public void onCfgChanged() {
+                // logo 已经在内存里，不用每敲一个字都去解码一次
+                camOverlay.logo = logo;
+                camOverlay.cfg = cfg;
+                camOverlay.invalidate();
+                photoView.logo = logo;
+                photoView.cfg = cfg;
+                photoView.invalidate();
+                refreshCamHint();
+            }
+
+            @Override
+            public void onPickLogo() {
+                pickLogo();
+            }
+
+            @Override
+            public void onDone() {
+                editPageView.flush();
+                cfg.save(MainActivity.this);
+                camOverlay.clearSelection();
+                photoView.clearSelection();
+                showPage(editReturn);
+            }
+
+            @Override
+            public void onCheckUpdate() {
+                checkUpdate(true);
+            }
+
+            @Override
+            public void onExportStyles() {
+                exportStyles();
+            }
+
+            @Override
+            public void onImportStyles() {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                try {
+                    startActivityForResult(i, REQ_STYLE_IMPORT);
+                } catch (Throwable t) {
+                    toast("这台机器没有可选文件的界面");
+                }
+            }
+        });
+        pages[PAGE_EDIT] = editPageView;
+        pageHost.addView(editPageView, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+    }
+
+    private Uri lastPhotoUri = null;
+
+    private void loadPhotoForAdd(final Uri uri) {
+        io.execute(() -> {
+            Bitmap bmp = decodeUri(uri, 2560);
+            Date shotDate = readDateFromUri(uri);
+            if (bmp == null) {
+                main.post(() -> toast("这张照片读不出来，换一张试试"));
+                return;
+            }
+            final Date dt = shotDate != null ? shotDate : new Date();
+            main.post(() -> {
+                Bitmap old = photoView.bmp;
+                if (drawLayer != null) { drawLayer.clearAll(); setInkMode(false); }
+                photoView.setBmp(bmp);
+                photoView.time = dt;
+                if (old != null && old != bmp) old.recycle();
+                photoView.setVisibility(View.VISIBLE);
+                viewHint.setVisibility(View.VISIBLE);
+                addEmpty.setVisibility(View.GONE);
+                addBottom.setVisibility(View.VISIBLE);
+            });
+        });
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("page", currentPage);
+        if (lastPhotoUri != null) out.putString("photoUri", lastPhotoUri.toString());
+    }
+
+    @Override
+    protected void onRestoreInstanceState(Bundle in) {
+        super.onRestoreInstanceState(in);
+        int page = in.getInt("page", PAGE_CAM);
+        String uriStr = in.getString("photoUri");
+        if (uriStr != null) {
+            try {
+                lastPhotoUri = Uri.parse(uriStr);
+                showPage(PAGE_ADD);
+                loadPhotoForAdd(lastPhotoUri);
+                return;
+            } catch (Throwable ignore) { }
+        }
+        if (page == PAGE_EDIT) {
+            openEditor(PAGE_CAM);
+        } else {
+            showPage(page);
+        }
+    }
+
+    private void showPage(int idx) {
+        currentPage = idx;
+        for (int i = 0; i < 3; i++) {
+            if (pages[i] != null) pages[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
+            if (tabs[i] != null) {
+                tabs[i].setTextColor(i == idx ? UiKit.TEXT : UiKit.SUB);
+                tabs[i].setTypeface(android.graphics.Typeface.create(
+                        android.graphics.Typeface.DEFAULT, i == idx
+                                ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
+            }
+        }
+        if (idx == PAGE_CAM) ensureCamera();
+    }
+
+    private void openEditor(int returnPage) {
+        editReturn = returnPage;
+        editPageView.rebuildList();
+        showPage(PAGE_EDIT);
+    }
+
+    /* ======================= 生命周期 ======================= */
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);
+        if (currentPage == PAGE_CAM) refreshWeatherIfNeeded();
+    }
+
+    @Override
+    protected void onPause() {
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE);
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP);
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY);
+        io.shutdown();
+        updExec.shutdownNow();
+        if (photoView != null) photoView.releasePreview();
+        super.onDestroy();
+    }
+
+    /* ======================= 相机 ======================= */
+
+    private void ensureCamera() {
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA,
+                    Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_CAMERA_PERM);
+            return;
+        }
+        startCamera();
+        maybeAskLocation();
+        refreshWeatherIfNeeded();
+    }
+
+    private Preview previewUseCase;
+    private FrameLayout previewWrap;
+    private FrameLayout previewGravityHolder;
+    private android.view.OrientationEventListener orientListener;
+    private FlashIcon flashBtn;
+    private TextView gridBtn, comboBtn;
+    private boolean comboMode = false;
+    private final java.util.List<Bitmap> comboBuf = new java.util.ArrayList<>();
+    private static final int COMBO_COUNT = 3;
+    private DrawLayer drawLayer;
+    private TextView inkBtn;
+    private int inkIdx = 0;
+    private static final int[] INK_COLORS = {0xFFFF3B30, 0xFFFFD400, 0xFFFFFFFF};
+    private GridOverlay camGrid;
+    private boolean camFront = false;
+    private boolean timerOn = false;
+    private int flashMode = android.hardware.camera2.CaptureRequest.CONTROL_AE_MODE_ON;
+
+    /** 当前取景框是不是横的（横拿手机时为 true，界面本身不转） */
+
+    private int deviceRotation = 0;
+    private androidx.camera.core.Camera camera;
+
+    private void setInkMode(boolean on) {
+        if (drawLayer == null) return;
+        drawLayer.active = on;
+        drawLayer.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (inkBtn != null) inkBtn.setTextColor(on ? UiKit.BLUE : 0xFF8A919E);
+        if (on) {
+            drawLayer.setInk(INK_COLORS[inkIdx], d(3));
+            toast("手指直接画，写完点 ✎ 关闭再保存");
+        }
+    }
+
+    private TextView camToolButton(String txt, View.OnClickListener c) {
+        TextView t = UiKit.text(this, txt, 15, 0xDDFFFFFF, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(d(10), d(6), d(10), d(6));
+        t.setOnClickListener(c);
+        return t;
+    }
+
+    /** 0=关 1=拍照闪一次 2=常亮 */
+    private int flashState = 0;
+
+    private void toggleFlash() {
+        if (imageCapture == null) return;
+        flashState = (flashState + 1) % 3;
+        applyFlash(true);
+    }
+
+    private void applyFlash() {
+        applyFlash(false);
+    }
+
+    private void applyFlash(boolean speak) {
+        boolean torch = false;
+        if (imageCapture != null) {
+            if (flashState == 1) {
+                imageCapture.setFlashMode(ImageCapture.FLASH_MODE_ON);
+            } else {
+                imageCapture.setFlashMode(ImageCapture.FLASH_MODE_OFF);
+            }
+        }
+        torch = flashState == 2;
+        try {
+            if (camera != null) camera.getCameraControl().enableTorch(torch);
+        } catch (Throwable ignore) { }
+        if (flashBtn != null) flashBtn.setState(flashState);
+        if (speak) toast(flashState == 0 ? "闪光灯关" : flashState == 1 ? "拍照时闪一次" : "闪光灯常亮");
+    }
+
+    private void switchCamera() {
+        camFront = !camFront;
+        if (cameraProvider != null) {
+            cameraProvider.unbindAll();
+            imageCapture = null;
+            previewUseCase = null;
+            startCamera();
+        }
+        toast(camFront ? "前置摄像头" : "后置摄像头");
+    }
+
+    private void toggleGrid() {
+        cfg.gridOn = !cfg.gridOn;
+        cfg.save(this);
+        camGrid.setVisibility(cfg.gridOn ? View.VISIBLE : View.GONE);
+        gridBtn.setTextColor(cfg.gridOn ? 0xFF7FB4FF : 0xDDFFFFFF);
+    }
+
+    private void toggleCombo() {
+        comboMode = !comboMode;
+        clearComboBuf();
+        comboBtn.setTextColor(comboMode ? 0xFF7FB4FF : 0xDDFFFFFF);
+        toast(comboMode ? "连拍模式：按 3 次快门自动拼成一张" : "连拍模式关");
+    }
+
+    private void clearComboBuf() {
+        for (Bitmap b : comboBuf) if (b != null && !b.isRecycled()) b.recycle();
+        comboBuf.clear();
+    }
+
+    private void handleComboShot(File srcFile) {
+        io.execute(() -> {
+            Bitmap bmp = decodeFile(srcFile.getAbsolutePath(), 1600);
+            if (bmp == null) { main.post(() -> shutter.setBtnEnabled(true)); return; }
+            int rot = readOrientation(srcFile.getAbsolutePath());
+            Bitmap rotated = bmp;
+            if (rot != 0) {
+                Matrix m = new Matrix();
+                m.postRotate(rot);
+                try {
+                    rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+                    if (rotated != bmp) bmp.recycle();
+                } catch (Throwable ignore) { }
+            }
+            //noinspection ResultOfMethodCallIgnored
+            srcFile.delete();
+            synchronized (comboBuf) { comboBuf.add(rotated); }
+            final int n = comboBuf.size();
+            if (n < COMBO_COUNT) {
+                main.post(() -> {
+                    shutter.setBtnEnabled(true);
+                    toast("已拍 " + n + "/" + COMBO_COUNT + " 张，继续");
+                });
+            } else {
+                main.post(() -> {
+                    toast("正在拼图…");
+                    io.execute(this::composeCombo);
+                });
+            }
+        });
+    }
+
+    /** 三张竖排拼成一张，再统一烧水印 */
+    private void composeCombo() {
+        Bitmap[] src = new Bitmap[COMBO_COUNT];
+        synchronized (comboBuf) {
+            if (comboBuf.size() < COMBO_COUNT) return;
+            for (int i = 0; i < COMBO_COUNT; i++) src[i] = comboBuf.get(i);
+            comboBuf.clear();
+        }
+        int w = Integer.MAX_VALUE;
+        for (Bitmap b : src) w = Math.min(w, b.getWidth());
+        int gap = Math.max(4, w / 200);
+        int h1 = Math.round(src[0].getHeight() * (w * 1f / src[0].getWidth()));
+        int h2 = Math.round(src[1].getHeight() * (w * 1f / src[1].getWidth()));
+        int h3 = Math.round(src[2].getHeight() * (w * 1f / src[2].getWidth()));
+        int H = h1 + h2 + h3 + gap * 2;
+        Bitmap out = Bitmap.createBitmap(w, H, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        cv.drawColor(android.graphics.Color.WHITE);
+        int y = 0;
+        android.graphics.Rect dr = new android.graphics.Rect();
+        android.graphics.Rect sr = new android.graphics.Rect();
+        for (int i = 0; i < COMBO_COUNT; i++) {
+            int hi = i == 0 ? h1 : (i == 1 ? h2 : h3);
+            dr.set(0, y, w, y + hi);
+            sr.set(0, 0, src[i].getWidth(), src[i].getHeight());
+            cv.drawBitmap(src[i], sr, dr, null);
+            y += hi + gap;
+        }
+        final WmConfig snap = cfg.copy();
+        Watermark.draw(cv, w, H, snap, LogoStore.load(this), fmt.format(new Date()));
+        boolean ok = false;
+        try {
+            ok = ImageSaver.saveJpeg(this, out, "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                    .format(new Date()) + ".jpg", 94, albumSubDir());
+        } catch (Throwable ignored) { }
+        out.recycle();
+        for (Bitmap b : src) if (b != null && !b.isRecycled()) b.recycle();
+        final boolean done = ok;
+        main.post(() -> {
+            shutter.setBtnEnabled(true);
+            toast(done ? "拼图已保存" : "拼图保存失败");
+        });
+    }
+
+    /** 九宫格参考线，只是辅助构图，不参与触摸 */
+    public static class GridOverlay extends View {
+        private final android.graphics.Paint gp = new android.graphics.Paint();
+        private final android.graphics.Paint hp = new android.graphics.Paint();
+
+        public GridOverlay(android.content.Context c) {
+            super(c);
+            setWillNotDraw(false);
+            gp.setColor(0x55FFFFFF);
+            gp.setStrokeWidth(1f);
+            hp.setColor(0x99FFB020);
+            hp.setStrokeWidth(2f);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            int w = getWidth(), h = getHeight();
+            for (int i = 1; i <= 2; i++) {
+                c.drawLine(w * i / 3f, 0, w * i / 3f, h, gp);
+                c.drawLine(0, h * i / 3f, w, h * i / 3f, gp);
+            }
+            // 中间一根水平准星
+            c.drawLine(w * 0.25f, h / 2f, w * 0.75f, h / 2f, hp);
+        }
+    }
+
+    /** 只让取景框跟着手机转，界面布局保持竖屏不动 */
+    private void startOrientationTracking() {
+        if (orientListener != null) { orientListener.enable(); return; }
+        orientListener = new android.view.OrientationEventListener(this) {
+            @Override public void onOrientationChanged(int deg) {
+                if (deg == ORIENTATION_UNKNOWN) return;
+                int rot = deg < 45 || deg > 315 ? android.view.Surface.ROTATION_0
+                        : deg < 135 ? android.view.Surface.ROTATION_90
+                        : deg < 225 ? android.view.Surface.ROTATION_180
+                        : android.view.Surface.ROTATION_270;
+                boolean land = (deg > 55 && deg < 125) || (deg > 235 && deg < 305);
+                if (land != uiLandscape) {
+                    uiLandscape = land;
+                    applyUiRotation(land, rot);
+                } else if (rot != deviceRotation) {
+                    applyRotation(rot);
+                }
+            }
+        };
+        orientListener.enable();
+    }
+
+    /** 横握时界面文字转 90 度，取景框内容按横屏输出；竖握还原 */
+    private void applyUiRotation(boolean land, int rot) {
+        for (View v : rotTargets) {
+            if (v == null) continue;
+            v.animate().rotation(land ? 90f : 0f).setDuration(160).start();
+        }
+        if (camOverlay != null) camOverlay.setLandscape(land);
+        if (photoView != null) photoView.setLandscape(land);
+        if (camGrid != null) camGrid.setRotation(land ? 90f : 0f);
+        adjustTextForLandscape(land);
+        int target = land ? (rot == android.view.Surface.ROTATION_270
+                ? android.view.Surface.ROTATION_270 : android.view.Surface.ROTATION_90) : rot;
+        applyRotation(target);
+    }
+
+    private boolean uiLandscape = false;
+    private final java.util.Map<TextView, Float> rotOrigSize = new java.util.HashMap<>();
+
+    /** 横握时字缩一号、按钮区加高，旋转后文字才不会被裁 */
+    private void adjustTextForLandscape(boolean land) {
+        for (View v : rotTargets) {
+            if (!(v instanceof TextView)) continue;
+            TextView tv = (TextView) v;
+            Float orig = rotOrigSize.get(tv);
+            if (orig == null) {
+                orig = tv.getTextSize() / getResources().getDisplayMetrics().scaledDensity;
+                rotOrigSize.put(tv, orig);
+            }
+            tv.setTextSize(land ? Math.max(11f, orig - 2.5f) : orig);
+            android.view.ViewGroup.LayoutParams lp = tv.getLayoutParams();
+            if (lp != null) {
+                int base = (tv == tabs[0] || tv == tabs[1] || tv == tabs[2]) ? 76 : 62;
+                lp.height = d(land ? base : (tv == tabs[0] ? 52 : 48));
+                tv.setLayoutParams(lp);
+            }
+            tv.setGravity(Gravity.CENTER);
+        }
+    }
+
+    private void applyRotation(int rot) {
+        deviceRotation = rot;
+        if (imageCapture != null) imageCapture.setTargetRotation(rot);
+        if (previewUseCase != null) previewUseCase.setTargetRotation(rot);
+    }
+
+    /** 取景框铺满整个可用区域：手机横拿时预览转正，界面本身不转 */
+    private void updatePreviewAspect() {
+        if (previewWrap == null) return;
+        FrameLayout.LayoutParams cur =
+                (FrameLayout.LayoutParams) previewWrap.getLayoutParams();
+        if (cur.width == FrameLayout.LayoutParams.MATCH_PARENT
+                && cur.height == FrameLayout.LayoutParams.MATCH_PARENT) return;
+        previewWrap.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void startCamera() {
+        if (cameraProvider != null && imageCapture != null) return;
+        try {
+            final com.google.common.util.concurrent.ListenableFuture<ProcessCameraProvider> future =
+                    ProcessCameraProvider.getInstance(this);
+            future.addListener(() -> {
+                try {
+                    cameraProvider = future.get();
+                    Preview preview = new Preview.Builder()
+                            .setTargetRotation(getWindowManager().getDefaultDisplay().getRotation())
+                            .build();
+                    previewUseCase = preview;
+                    preview.setSurfaceProvider(previewView.getSurfaceProvider());
+                    int rotation = getWindowManager().getDefaultDisplay().getRotation();
+                    imageCapture = new ImageCapture.Builder()
+                            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                            .setTargetRotation(rotation)
+                            .build();
+                    cameraProvider.unbindAll();
+                    camera = cameraProvider.bindToLifecycle(MainActivity.this,
+                            camFront ? CameraSelector.DEFAULT_FRONT_CAMERA : CameraSelector.DEFAULT_BACK_CAMERA,
+                            preview, imageCapture);
+                    applyFlash();
+                } catch (Throwable t) {
+                    toast("相机启动失败：" + t.getMessage());
+                }
+            }, command -> runOnUiThread(command));
+        } catch (Throwable t) {
+            toast("相机初始化失败：" + t.getMessage());
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+                                          @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_CAMERA_PERM) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startCamera();
+            } else {
+                toast("没有相机权限，无法拍照。可以在系统设置里打开");
+            }
+            refreshWeatherIfNeeded();
+        } else if (requestCode == REQ_LOC) {
+            refreshWeatherIfNeeded();
+        }
+    }
+
+    /* ======================= 自动天气 ======================= */
+
+    private void maybeAskLocation() {
+        if (WeatherFetcher.hasPermission(this)) return;
+        android.content.SharedPreferences sp = getSharedPreferences("wm", MODE_PRIVATE);
+        if (sp.getBoolean("askedLoc", false)) return;
+        sp.edit().putBoolean("askedLoc", true).apply();
+        requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC);
+    }
+
+    private boolean weatherBusy = false;
+
+    private void refreshWeatherIfNeeded() {
+        if (weatherBusy) return;
+        if (!WeatherFetcher.hasPermission(this)) return;
+        if (WeatherFetcher.fresh(this) && cfg.weather != null && !cfg.weather.isEmpty()) return;
+        weatherBusy = true;
+        WeatherFetcher.fetch(this, (text, ok) -> {
+            weatherBusy = false;
+            if (ok && text != null && !text.isEmpty()) {
+                cfg.weather = text;
+                cfg.save(this);
+                WeatherFetcher.markFetched(this);
+                camOverlay.invalidate();
+                photoView.invalidate();
+            }
+        });
+    }
+
+    private void exportStyles() {
+        final String text = WmStyleStore.exportText(this);
+        final String name = "水印样式_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                .format(new Date()) + ".json";
+        io.execute(() -> {
+            String path = null;
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentValues v = new android.content.ContentValues();
+                    v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                    v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                            android.os.Environment.DIRECTORY_DOWNLOADS + "/" + ImageSaver.ALBUM);
+                    Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (u == null) throw new Exception("写入失败");
+                    java.io.OutputStream os = getContentResolver().openOutputStream(u);
+                    os.write(text.getBytes("UTF-8"));
+                    os.flush();
+                    os.close();
+                    path = "下载/" + ImageSaver.ALBUM + "/" + name;
+                } else {
+                    File dir = new File(android.os.Environment.getExternalStoragePublicDirectory(
+                            android.os.Environment.DIRECTORY_DOWNLOADS), ImageSaver.ALBUM);
+                    dir.mkdirs();
+                    File f = new File(dir, name);
+                    java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
+                    fos.write(text.getBytes("UTF-8"));
+                    fos.flush();
+                    fos.close();
+                    path = f.getAbsolutePath();
+                }
+            } catch (Throwable e) {
+                path = null;
+            }
+            final String p2 = path;
+            main.post(() -> toast(p2 == null ? "导出失败" : "已导出到：" + p2));
+        });
+    }
+
+    private void importStyles(Uri uri) {
+        io.execute(() -> {
+            String text = null;
+            try {
+                java.io.InputStream in = getContentResolver().openInputStream(uri);
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close();
+                text = bo.toString("UTF-8");
+            } catch (Throwable ignored) {
+            }
+            final String t = text;
+            final int added = t == null ? -1 : WmStyleStore.importText(this, t);
+            main.post(() -> {
+                if (added > 0) {
+                    editPageView.rebuildList();
+                    toast("导入 " + added + " 套样式");
+                } else if (added == 0) {
+                    toast("文件里没有可用的样式");
+                } else {
+                    toast("这个文件不是样式备份");
+                }
+            });
+        });
+    }
+
+    /** 崩了也留个记录，下次能捞出来看 */
+    private void installCrashHandler() {
+        final Thread.UncaughtExceptionHandler def = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            try {
+                File dir = new File(getExternalFilesDir(null), "crash");
+                dir.mkdirs();
+                File f = new File(dir, "crash_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                        .format(new Date()) + ".txt");
+                java.io.PrintWriter w = new java.io.PrintWriter(f);
+                w.println(new Date().toString());
+                e.printStackTrace(w);
+                w.close();
+            } catch (Throwable ignored) {
+            }
+            if (def != null) def.uncaughtException(t, e);
+        });
+    }
+
+    /** 相册子目录：只用项目简称，例如「示例项目」 */
+    private String albumSubDir() {
+        String p = cfg.project == null ? "" : cfg.project;
+        int cut = p.indexOf('（');
+        if (cut < 0) cut = p.indexOf('(');
+        String shortName = cut > 0 ? p.substring(0, cut) : p;
+        shortName = shortName.replaceAll("[\\/:*?\"<>|]", "").trim();
+        if (shortName.length() > 14) shortName = shortName.substring(0, 14);
+        return shortName;
+    }
+
+    private void takePhoto() {
+        if (timerOn && !countingDown) {
+            countingDown = true;
+            final int[] left = {3};
+            toast("3 秒后拍");
+            final Runnable[] tick = new Runnable[1];
+            tick[0] = () -> {
+                if (left[0] > 0) {
+                    toast(left[0] + " 秒");
+                    left[0]--;
+                    main.postDelayed(tick[0], 1000);
+                } else {
+                    countingDown = false;
+                    shoot();
+                }
+            };
+            main.postDelayed(tick[0], 1000);
+            return;
+        }
+        shoot();
+    }
+
+    private boolean countingDown = false;
+
+    private void shoot() {
+        if (imageCapture == null) {
+            toast("相机还没准备好，稍等一下");
+            return;
+        }
+        shutter.setBtnEnabled(false);
+        // 拍前刷一次经纬度，写进「经纬度」栏
+        String g = WeatherFetcher.geoText(this);
+        if (!g.isEmpty() && cfg.hasRow(WmConfig.ID_LOC)) {
+            cfg.loc = g;
+            cfg.save(this);
+            if (camOverlay != null) camOverlay.invalidate();
+        }
+        final File f = new File(getCacheDir(), "shot_" + System.currentTimeMillis() + ".jpg");
+        ImageCapture.OutputFileOptions opts =
+                new ImageCapture.OutputFileOptions.Builder(f).build();
+        imageCapture.takePicture(opts, io, new ImageCapture.OnImageSavedCallback() {
+            @Override
+            public void onImageSaved(@NonNull ImageCapture.OutputFileResults outputFileResults) {
+                if (comboMode) {
+                    handleComboShot(f);
+                    return;
+                }
+                final String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                        .format(new Date()) + ".jpg";
+                burnAndSave(f, name, true);
+            }
+
+            @Override
+            public void onError(@NonNull ImageCaptureException exception) {
+                main.post(() -> {
+                    shutter.setBtnEnabled(true);
+                    toast("拍照失败：" + exception.getMessage());
+                });
+            }
+        });
+    }
+
+    /* ======================= 给照片加水印 ======================= */
+
+    private void pickPhoto() {
+        Intent i;
+        if (Build.VERSION.SDK_INT >= 33) {
+            i = new Intent(MediaStore.ACTION_PICK_IMAGES);
+        } else {
+            i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+        }
+        i.setType("image/*");
+        try {
+            startActivityForResult(i, REQ_PICK);
+        } catch (Throwable t) {
+            toast("打不开相册选择器：" + t.getMessage());
+        }
+    }
+
+    private void pickLogo() {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType("image/*");
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(i, REQ_LOGO);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        final Uri uri = data.getData();
+        if (requestCode == REQ_PICK) {
+            lastPhotoUri = uri;
+            loadPhotoForAdd(uri);
+        } else if (requestCode == REQ_STYLE_IMPORT) {
+            if (uri != null) importStyles(uri);
+        } else if (requestCode == REQ_LOGO) {
+            io.execute(() -> {
+                Bitmap bmp = decodeUri(uri, 512);
+                if (bmp == null) return;
+                LogoStore.saveCustom(this, bmp);
+                main.post(() -> {
+                    logo = LogoStore.load(this);
+                    camOverlay.logo = logo;
+                    camOverlay.invalidate();
+                    photoView.logo = logo;
+                    photoView.invalidate();
+                    editPageView.rebuildList();
+                    toast("logo 已更新");
+                });
+            });
+        }
+    }
+
+    private void saveWatermarkedPhoto() {
+        final Bitmap src = photoView.bmp;
+        if (src == null) {
+            toast("先选一张照片");
+            return;
+        }
+        final Date t = photoView.time != null ? photoView.time : new Date();
+        final String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".jpg";
+        toast("正在保存…");
+        final WmConfig snap = cfg.copy();
+        final Bitmap LogoS = LogoStore.load(this);
+        io.execute(() -> {
+            Bitmap mutable = src.copy(Bitmap.Config.ARGB_8888, true);
+            if (mutable == null) return;
+            Canvas cv = new Canvas(mutable);
+            // 先把标注烧上去，再压水印，水印始终清楚
+            final java.util.List<DrawLayer.Stroke> ink = new java.util.ArrayList<>(drawLayer.strokes());
+            if (!ink.isEmpty()) {
+                final android.graphics.RectF ir = photoView.visibleImageRect();
+                final int vw = photoView.getWidth(), vh = photoView.getHeight();
+                main.post(() -> { });   // 保持顺序无副作用
+                DrawLayer.burn(cv, ink, ir, mutable.getWidth(), mutable.getHeight(), vw, vh);
+            }
+            Watermark.draw(cv, mutable.getWidth(), mutable.getHeight(), snap, LogoS, fmt.format(t));
+            boolean ok = false;
+            try {
+                ok = ImageSaver.saveJpeg(this, mutable, name, 94, albumSubDir());
+            } catch (Throwable e) {
+                final String msg = e.getMessage();
+                main.post(() -> toast("保存失败：" + msg));
+            } finally {
+                mutable.recycle();
+            }
+            final boolean success = ok;
+            main.post(() -> {
+                if (success) toast("已保存到相册 · 我的图片/小羽水印相机");
+            });
+        });
+    }
+
+    /* ======================= 拍照后合成 ======================= */
+
+    private void burnAndSave(File srcFile, String outName, boolean fromCamera) {
+        io.execute(() -> {
+            Bitmap bmp = decodeFile(srcFile.getAbsolutePath(), 2560);
+            if (bmp == null) {
+                main.post(() -> {
+                    shutter.setBtnEnabled(true);
+                    toast("照片读取失败");
+                });
+                return;
+            }
+            int rot = readOrientation(srcFile.getAbsolutePath());
+            Bitmap rotated = bmp;
+            if (rot != 0) {
+                Matrix m = new Matrix();
+                m.postRotate(rot);
+                try {
+                    rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+                    if (rotated != bmp) bmp.recycle();
+                } catch (Throwable ignore) {
+                }
+            }
+            Date shotDate = readDate(srcFile.getAbsolutePath());
+            if (shotDate == null) shotDate = new Date();
+
+            final WmConfig snap = cfg.copy();
+            Bitmap mutable = rotated.copy(Bitmap.Config.ARGB_8888, true);
+            boolean ok = false;
+            if (mutable != null) {
+                Canvas cv = new Canvas(mutable);
+                Watermark.draw(cv, mutable.getWidth(), mutable.getHeight(), snap,
+                        LogoStore.load(this), fmt.format(shotDate));
+                try {
+                    ok = ImageSaver.saveJpeg(this, mutable, outName, 94, albumSubDir());
+                } catch (Throwable t) {
+                    final String msg = t.getMessage();
+                    main.post(() -> toast("保存失败：" + msg));
+                }
+                mutable.recycle();
+            }
+            if (rotated != null) rotated.recycle();
+            //noinspection ResultOfMethodCallIgnored
+            srcFile.delete();
+
+            final boolean success = ok;
+            main.post(() -> {
+                shutter.setBtnEnabled(true);
+                if (success) toast("已保存到相册 · 我的图片/小羽水印相机");
+            });
+        });
+    }
+
+    /* ======================= 图片工具 ======================= */
+
+    private static int readOrientation(String path) {
+        try {
+            android.media.ExifInterface ex = new android.media.ExifInterface(path);
+            int o = ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
+                    android.media.ExifInterface.ORIENTATION_NORMAL);
+            if (o == android.media.ExifInterface.ORIENTATION_ROTATE_90) return 90;
+            if (o == android.media.ExifInterface.ORIENTATION_ROTATE_180) return 180;
+            if (o == android.media.ExifInterface.ORIENTATION_ROTATE_270) return 270;
+        } catch (Throwable ignored) {
+        }
+        return 0;
+    }
+
+    private static Date readDate(String path) {
+        try {
+            android.media.ExifInterface ex = new android.media.ExifInterface(path);
+            String s = ex.getAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL);
+            if (s != null) return new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(s);
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private Date readDateFromUri(Uri uri) {
+        try {
+            InputStream is = getContentResolver().openInputStream(uri);
+            if (is == null) return null;
+            android.media.ExifInterface ex = new android.media.ExifInterface(is);
+            String s = ex.getAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL);
+            is.close();
+            if (s != null) return new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(s);
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static Bitmap decodeFile(String path, int maxSide) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(path, o);
+        int sample = 1;
+        int bigger = Math.max(o.outWidth, o.outHeight);
+        while (bigger / sample > maxSide) sample *= 2;
+        BitmapFactory.Options o2 = new BitmapFactory.Options();
+        o2.inSampleSize = sample;
+        o2.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        try {
+            return BitmapFactory.decodeFile(path, o2);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private Bitmap decodeUri(Uri uri, int maxSide) {
+        try {
+            InputStream is = getContentResolver().openInputStream(uri);
+            if (is == null) return null;
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeStream(is, null, bounds);
+            is.close();
+
+            int sample = 1;
+            int bigger = Math.max(bounds.outWidth, bounds.outHeight);
+            while (bigger / sample > maxSide) sample *= 2;
+
+            InputStream is2 = getContentResolver().openInputStream(uri);
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = sample;
+            o2.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            Bitmap bmp = BitmapFactory.decodeStream(is2, null, o2);
+            is2.close();
+
+            // 按 EXIF 方向旋转
+            InputStream is3 = getContentResolver().openInputStream(uri);
+            int rot = 0;
+            if (is3 != null) {
+                try {
+                    android.media.ExifInterface ex = new android.media.ExifInterface(is3);
+                    int o = ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
+                            android.media.ExifInterface.ORIENTATION_NORMAL);
+                    if (o == android.media.ExifInterface.ORIENTATION_ROTATE_90) rot = 90;
+                    else if (o == android.media.ExifInterface.ORIENTATION_ROTATE_180) rot = 180;
+                    else if (o == android.media.ExifInterface.ORIENTATION_ROTATE_270) rot = 270;
+                } catch (Throwable ignored) {
+                }
+                is3.close();
+            }
+            if (rot != 0 && bmp != null) {
+                Matrix m = new Matrix();
+                m.postRotate(rot);
+                Bitmap r = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+                if (r != bmp) bmp.recycle();
+                return r;
+            }
+            return bmp;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /* ======================= 自动更新 ======================= */
+
+    /** 每次启动都在后台查一次，不打扰（只有真发现新版本才提示） */
+    private void checkUpdateOnLaunch() {
+        updExec.execute(() -> {
+            final UpdateChecker.Info info = UpdateChecker.fetchLatest();
+            getSharedPreferences("update", MODE_PRIVATE).edit()
+                    .putLong("lastCheck", System.currentTimeMillis()).apply();
+            main.post(() -> onUpdateResult(info, false));
+        });
+    }
+
+    private void checkUpdate(final boolean manual) {
+        final android.content.SharedPreferences up = getSharedPreferences("update", MODE_PRIVATE);
+        if (!manual) {
+            long last = up.getLong("lastCheck", 0);
+            if (System.currentTimeMillis() - last < 60L * 60 * 1000) return;
+        }
+        if (manual) toast("正在检查更新…");
+        updExec.execute(() -> {
+            final UpdateChecker.Info info = UpdateChecker.fetchLatest();
+            up.edit().putLong("lastCheck", System.currentTimeMillis()).apply();
+            main.post(() -> onUpdateResult(info, manual));
+        });
+    }
+
+    private void onUpdateResult(final UpdateChecker.Info info, final boolean manual) {
+        if (isFinishing()) return;
+        android.content.SharedPreferences up = getSharedPreferences("update", MODE_PRIVATE);
+
+        if (info == null) {
+            if (!manual) return;
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("暂时查不到版本信息")
+                    .setMessage("当前网络连不上版本服务器（GitHub / CDN / 镜像全部超时）。\n"
+                            + "当前版本：" + BuildConfig.VERSION_NAME + "\n\n"
+                            + "可以到云盘「小羽水印相机」文件夹手动下载最新 APK。")
+                    .setPositiveButton("去云盘", (d, w) -> openFolder())
+                    .setNegativeButton("好", null)
+                    .show();
+            return;
+        }
+        if (info.versionCode <= BuildConfig.VERSION_CODE) {
+            if (manual) {
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle("已是最新版本")
+                        .setMessage("当前版本 " + BuildConfig.VERSION_NAME + "，最新版本 " + info.versionName + "。")
+                        .setPositiveButton("好", null).show();
+            }
+            return;
+        }
+        int skip = up.getInt("skipCode", 0);
+        if (info.versionCode == skip) {
+            if (!manual) return;
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("已忽略 " + info.versionName)
+                    .setMessage("你选择过忽略这个版本。想装的可以去云盘「小羽水印相机」文件夹拿最新包。")
+                    .setPositiveButton("去云盘", (d, w) -> openFolder())
+                    .setNegativeButton("好", null).show();
+            return;
+        }
+        String msg = "最新版本：" + info.versionName + "\n"
+                + "当前版本：" + BuildConfig.VERSION_NAME + "\n"
+                + (info.notes.trim().isEmpty() ? "" : "\n更新内容：\n" + info.notes);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("发现新版本 " + info.versionName)
+                .setMessage(msg)
+                .setPositiveButton("去云盘下载", (d, w) -> openFolder())
+                .setNeutralButton("忽略此版本", (d, w) -> {
+                    up.edit().putInt("skipCode", info.versionCode).apply();
+                    toast("以后不再提示 " + info.versionName);
+                })
+                .setNegativeButton("稍后", null)
+                .show();
+    }
+
+    private void openFolder() {
+        openUrl(UpdateChecker.FOLDER_URL);
+    }
+
+    private void openUrl(String url) {
+        if (url == null || url.trim().isEmpty()) return;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+        } catch (Throwable t) {
+            toast("没有可用的浏览器");
+        }
+    }
+
+    private void toast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (currentPage != PAGE_CAM) {
+            showPage(PAGE_CAM);
+        } else {
+            super.onBackPressed();
+        }
+    }
+}
