@@ -59,6 +59,11 @@ public class GalleryActivity extends Activity {
         TextView title = UiKit.text(this, "我的照片", 17, UiKit.TEXT, true);
         head.addView(title, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
 
+        TextView report = UiKit.text(this, "生成报告", 13, 0xFF1677FF, false);
+        report.setPadding(d(10), d(4), d(4), d(4));
+        report.setOnClickListener(v -> pickForReport());
+        head.addView(report);
+
         root.addView(head, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
         empty = UiKit.text(this, "还没有拍过照片", 15, UiKit.SUB, false);
@@ -120,6 +125,79 @@ public class GalleryActivity extends Activity {
         }
         adapter.notifyDataSetChanged();
         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    /** 勾选要进报告的照片，按序号出 A4 影像记录 PDF */
+    private void pickForReport() {
+        if (items.isEmpty()) {
+            toast("还没有照片");
+            return;
+        }
+        final int max = Math.min(items.size(), 40);
+        final boolean[] sel = new boolean[max];
+        String[] names = new String[max];
+        for (int i = 0; i < max; i++) {
+            names[i] = (i + 1) + ". " + nameOf(items.get(i));
+            sel[i] = i < 20;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("生成影像记录报告")
+                .setMultiChoiceItems(names, sel, (d, which, checked) -> sel[which] = checked)
+                .setPositiveButton("生成 PDF", (d, w) -> {
+                    List<Uri> picked = new ArrayList<>();
+                    for (int i = 0; i < max; i++) if (sel[i]) picked.add(items.get(i));
+                    if (picked.isEmpty()) {
+                        toast("至少选一张");
+                        return;
+                    }
+                    makeReport(picked);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void makeReport(final List<Uri> picked) {
+        final WmConfig cfg = WmConfig.load(this);
+        toast("正在生成 " + picked.size() + " 张的 PDF，稍等");
+        pool.execute(() -> {
+            String msg;
+            Uri out = null;
+            try {
+                PdfReport.Result r = PdfReport.generate(this, cfg, picked);
+                out = r.uri;
+                msg = "报告已生成：" + r.pages + " 页，在 下载/小羽水印相机";
+            } catch (Throwable t) {
+                msg = "生成失败：" + t.getMessage();
+            }
+            final String m = msg;
+            final Uri u = out;
+            runOnUiThread(() -> {
+                toast(m);
+                if (u != null) openReport(u);
+            });
+        });
+    }
+
+    private void openReport(Uri u) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(u, "application/pdf");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            toast("没有可打开 PDF 的应用，去 下载/小羽水印相机 里找");
+        }
+    }
+
+    private String nameOf(Uri u) {
+        try {
+            String n = u.getLastPathSegment();
+            if (n == null) return "";
+            int slash = n.lastIndexOf('/');
+            return slash >= 0 ? n.substring(slash + 1) : n;
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     private void openBig(Uri uri) {
