@@ -1,8 +1,8 @@
 {
-  "versionCode": 16,
-  "versionName": "1.0.15",
+  "versionCode": 17,
+  "versionName": "1.0.16",
   "appName": "小羽水印相机",
-  "notes": "1. 取景框恢复铺满屏幕，不再缩成 4:3 小块留黑边\n2. 照片只按项目简称分目录，例如 Pictures/小羽水印相机/示例项目/，不再按月分文件夹\n3. 其余功能沿用 1.0.14（经纬度栏目、闪光灯/前后摄/九宫格/3 秒定时、样式导入导出、崩溃日志、水印透明度）",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.15.apk",
+  "notes": "1. 新增连拍拼图：顶栏「拼3」一按，连续拍 3 张自动竖拼成一张，再统一压水印\n2. 新增照片手写标注：加水印页 ✎ 直接在照片上圈画，可换色、撤销，保存时烧进成片\n3. 新增应用内相册：拍照页「图库」，只看本机拍的水印照片，点开看大图、长按删除，也能从这里选图加水印\n4. 新增语音填内容：检查问题/问题描述栏点 🎤 说一句，自动转文字填进去\n5. 水印画在标注之上，标注不会盖住项目名和单位名",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.16.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
