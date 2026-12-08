@@ -1,8 +1,8 @@
 {
-  "versionCode": 21,
-  "versionName": "1.0.20",
+  "versionCode": 22,
+  "versionName": "1.0.21",
   "appName": "小羽水印相机",
-  "notes": "1. 删掉麦克风按钮和语音填内容\n2. 横拍时水印按横屏画面重新排布：默认回到左下角，可以拖到画面任意位置、拖到两边不再被限制\n3. 横拍时文字缩一号、按钮区加高，旋转后不再缺字\n4. 其余沿用 1.0.19（闪光灯灰色图标、横拍文字侧转）",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.20.apk",
+  "notes": "1. 修横屏水印拖不动：触摸坐标换算方向反了，命中区域算错，现在横屏能正常拖动和拖四角缩放\n2. 拖动时只重绘水印区域（横屏坐标已换算），不再整屏重画\n3. 水印编辑页底部「小羽水印相机 · fornow」下面加了「交流群：728403008」，长按可直接复制群号",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.21.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
