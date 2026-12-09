@@ -104,6 +104,14 @@ public class GalleryActivity extends Activity {
     }
 
     @Override
+    protected void onDestroy() {
+        // 相册退出时把缩略图线程池和缓存清掉，不然每进一次就漏 3 条线程
+        pool.shutdownNow();
+        cache.evictAll();
+        super.onDestroy();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         reload();

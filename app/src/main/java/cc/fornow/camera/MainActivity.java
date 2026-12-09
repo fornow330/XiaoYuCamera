@@ -74,6 +74,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private ShutterButton shutter;
     private TextView camHint;
     private TextView timeChip;
+    private FocusRing focusRing;
+    private android.widget.ImageView albumThumb;
+    private TextView albumLabel;
 
 
     private PhotoPreviewView photoView;
@@ -209,9 +212,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
         camGrid = new GridOverlay(this);
         camGrid.setVisibility(cfg.gridOn ? View.VISIBLE : View.GONE);
         wrap.addView(camGrid, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+        focusRing = new FocusRing(this);
+        wrap.addView(focusRing, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+
         camOverlay.setOnWmAction(new WmLayerView.OnWmAction() {
             @Override public void onZoom(float factor) { zoomBy(factor); }
             @Override public void onPositionRequested() { showPositionMenu(true); }
+
+            @Override public void onTapEmpty(float x, float y) { focusAt(x, y); }
 
             @Override public void onEditRequested() { openEditor(PAGE_CAM); }
             @Override public void onLayoutChanged() {
@@ -267,14 +275,31 @@ public class MainActivity extends Activity implements LifecycleOwner {
         ctl.setBackgroundColor(0xFF0B0E12);
         ctl.setPadding(d(10), d(8), d(10), d(14));
 
-        TextView album = UiKit.text(this, "相册", 15, 0xFFFFFFFF, false);
-        album.setGravity(Gravity.CENTER);
-        album.setOnClickListener(v -> {
+        // 左下角：最近一张照片的缩略图，点它进相册（学竞品的肌肉记忆）
+        FrameLayout albumBox = new FrameLayout(this);
+        // 单击 = 选张照片加水印（和竞品一致），长按 = 看我的照片
+        albumBox.setOnClickListener(v -> {
             showPage(PAGE_ADD);
             pickPhoto();
         });
-        ctl.addView(album, new LinearLayout.LayoutParams(0, d(48), 1f));
-        rotTargets.add(album);
+        albumBox.setOnLongClickListener(v -> {
+            try {
+                startActivity(new Intent(MainActivity.this, GalleryActivity.class));
+            } catch (Throwable e) {
+                toast("打不开相册");
+            }
+            return true;
+        });
+        albumThumb = new android.widget.ImageView(this);
+        albumThumb.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        albumThumb.setBackground(UiKit.round(0xFF1A1F26, d(9)));
+        albumThumb.setClipToOutline(true);
+        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(d(46), d(46), Gravity.CENTER);
+        albumBox.addView(albumThumb, tlp);
+        albumLabel = UiKit.text(this, "相册", 12, 0x99FFFFFF, false);
+        albumLabel.setGravity(Gravity.CENTER);
+        albumBox.addView(albumLabel, new FrameLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP, Gravity.CENTER));
+        ctl.addView(albumBox, new LinearLayout.LayoutParams(0, d(48), 1f));
 
         shutter = new ShutterButton(this);
         shutter.setLayoutParams(new LinearLayout.LayoutParams(d(74), d(74)));
@@ -342,6 +367,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         photoView.setOnWmAction(new WmLayerView.OnWmAction() {
             @Override public void onZoom(float factor) { }
             @Override public void onPositionRequested() { showPositionMenu(false); }
+            @Override public void onTapEmpty(float x, float y) { }
 
             @Override public void onEditRequested() { openEditor(PAGE_ADD); }
             @Override public void onLayoutChanged() { toast("位置/大小已保存，保存照片时按此位置烧印"); }
@@ -659,6 +685,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         super.onResume();
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);
         if (currentPage == PAGE_CAM) refreshWeatherIfNeeded();
+        loadLatestThumb();
     }
 
     @Override
@@ -678,7 +705,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY);
         io.shutdown();
         updExec.shutdownNow();
-        if (photoView != null) photoView.releasePreview();
+        if (photoView != null) {
+            photoView.releasePreview();
+            if (photoView.bmp != null && !photoView.bmp.isRecycled()) photoView.bmp.recycle();
+            photoView.bmp = null;
+        }
         super.onDestroy();
     }
 
@@ -841,6 +872,90 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     /** 双指缩放画面（0.5x ~ 相机上限） */
+    /** 左下角缩略图：本相簿里最新的一张 */
+    private void loadLatestThumb() {
+        if (albumThumb == null) return;
+        io.execute(() -> {
+            Bitmap b = null;
+            android.database.Cursor c = null;
+            try {
+                Uri q = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                String[] proj = Build.VERSION.SDK_INT >= 29
+                        ? new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH}
+                        : new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.DATA};
+                String where = Build.VERSION.SDK_INT >= 29
+                        ? MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
+                        : MediaStore.Images.Media.DATA + " LIKE ?";
+                c = getContentResolver().query(q, proj,
+                        where, new String[]{"%" + ImageSaver.ALBUM + "%"},
+                        MediaStore.Images.Media.DATE_ADDED + " DESC");
+                if (c != null && c.moveToFirst()) {
+                    long id = c.getLong(0);
+                    Uri u = android.content.ContentUris.withAppendedId(q, id);
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        b = getContentResolver().loadThumbnail(u,
+                                new android.util.Size(d(120), d(120)), null);
+                    } else {
+                        b = decodeFile(c.getString(1), 240);
+                    }
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (c != null) c.close();
+            }
+            final Bitmap thumb = b;
+            main.post(() -> {
+                if (albumThumb == null) {
+                    if (thumb != null) thumb.recycle();
+                    return;
+                }
+                Bitmap old = albumThumb.getDrawable() instanceof android.graphics.drawable.BitmapDrawable
+                        ? ((android.graphics.drawable.BitmapDrawable) albumThumb.getDrawable()).getBitmap() : null;
+                if (thumb != null) {
+                    albumThumb.setImageBitmap(thumb);
+                    albumLabel.setVisibility(View.GONE);
+                } else {
+                    albumThumb.setImageDrawable(null);
+                    albumLabel.setVisibility(View.VISIBLE);
+                }
+                if (old != null && old != thumb && !old.isRecycled()) old.recycle();
+            });
+        });
+    }
+
+    /** 快门轻震一下：工地上戴手套时靠它确认按到了 */
+    private void vibrateTap() {
+        try {
+            android.os.Vibrator v = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (v == null || !v.hasVibrator()) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                v.vibrate(android.os.VibrationEffect.createOneShot(28,
+                        android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+            } else {
+                //noinspection deprecation
+                v.vibrate(28);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 点预览空白：先对焦再测光，给个方框反馈 */
+    private void focusAt(float x, float y) {
+        if (camera == null || previewView == null) return;
+        try {
+            androidx.camera.core.FocusMeteringAction a =
+                    new androidx.camera.core.FocusMeteringAction.Builder(
+                            previewView.getMeteringPointFactory().createPoint(x, y),
+                            androidx.camera.core.FocusMeteringAction.FLAG_AF
+                                    | androidx.camera.core.FocusMeteringAction.FLAG_AE)
+                            .setAutoCancelDuration(5, java.util.concurrent.TimeUnit.SECONDS)
+                            .build();
+            camera.getCameraControl().startFocusAndMetering(a);
+        } catch (Throwable ignored) {
+        }
+        if (focusRing != null) focusRing.flash(x, y);
+    }
+
     private void zoomBy(float factor) {
         if (camera == null) return;
         try {
@@ -1345,6 +1460,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             toast("相机还没准备好，稍等一下");
             return;
         }
+        vibrateTap();
         shutter.setBtnEnabled(false);
         // 拍前刷一次经纬度，写进「经纬度」栏
         String g = WeatherFetcher.geoText(this);
@@ -1619,7 +1735,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
             }
             final boolean success = ok;
             main.post(() -> {
-                if (success) toast("已保存到相册 · 我的图片/小羽水印相机");
+                if (success) {
+                    toast("已保存到相册 · 我的图片/小羽水印相机");
+                    loadLatestThumb();
+                }
             });
         });
     }
@@ -1689,7 +1808,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
             final boolean success = ok;
             main.post(() -> {
                 shutter.setBtnEnabled(true);
-                if (success) toast("已保存到相册 · 我的图片/小羽水印相机");
+                if (success) {
+                    toast("已保存到相册 · 我的图片/小羽水印相机");
+                    loadLatestThumb();
+                }
             });
         });
     }

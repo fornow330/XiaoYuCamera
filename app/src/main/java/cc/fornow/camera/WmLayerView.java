@@ -31,6 +31,9 @@ public class WmLayerView extends View {
 
         /** 长按水印：弹出位置快捷菜单（左上/右上/左下/右下/居中） */
         void onPositionRequested();
+
+        /** 点了水印以外的空白（预览区域），用于相机点按对焦；不关心的页面可以不实现 */
+        void onTapEmpty(float x, float y);
     }
 
     public WmConfig cfg;
@@ -41,6 +44,8 @@ public class WmLayerView extends View {
     private int mode = NONE;
     private boolean selected = false;
     private boolean dragged = false;
+    /** 这次落下点落在空白处，抬手时算「点空白」 */
+    private boolean emptyTap = false;
 
     private float downX, downY;
     private long downAt;
@@ -239,11 +244,14 @@ public class WmLayerView extends View {
                 if (!hitBuf.contains(downX, downY)) {
                     if (selected) {
                         selected = false;
-                        mode = NONE;
                         invalidate();
                     }
-                    return false;   // 空白处不消费，交给上层
+                    // 空白处也接管按下，抬手时交给相机做点按对焦
+                    emptyTap = true;
+                    mode = NONE;
+                    return true;
                 }
+                emptyTap = false;
                 // 卡片核心区一律当拖动；只有边缘一圈靠近四角才是缩放
                 int corner = -1;
                 if (selected && r.width() > 1 && r.height() > 1) {
@@ -277,6 +285,7 @@ public class WmLayerView extends View {
             case MotionEvent.ACTION_MOVE: {
                 float dx = lx(e) - downX, dy = ly(e) - downY;
                 if (!dragged && Math.abs(dx) + Math.abs(dy) > touchSlop) dragged = true;
+                if (emptyTap) break;      // 空白处拖着走不算对焦
                 if (!dragged) break;
                 dirty.set(wmRect());
                 if (mode == MOVE) {
@@ -300,6 +309,15 @@ public class WmLayerView extends View {
             }
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
+                if (emptyTap) {
+                    if (e.getActionMasked() == MotionEvent.ACTION_UP && !dragged && action != null) {
+                        action.onTapEmpty(lx(e), ly(e));
+                    }
+                    emptyTap = false;
+                    mode = NONE;
+                    dragged = false;
+                    return true;
+                }
                 if ((mode == MOVE || mode == SCALE) && dragged) {
                     // 拖动/缩放后按实际显示位置回写，下次再拖不会跳
                     RectF now = wmRect();
