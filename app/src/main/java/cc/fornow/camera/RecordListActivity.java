@@ -15,6 +15,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -32,7 +33,14 @@ import java.util.Locale;
  */
 public class RecordListActivity extends Activity {
 
-    private final List<RecordStore.Rec> rows = new ArrayList<>();
+    private final List<RecordStore.Rec> rows = new ArrayList<>();   // 过滤后的结果
+    private final List<RecordStore.Rec> all = new ArrayList<>();    // 全部记录
+    /** 0 全部、1 今日、2 只看有问题 */
+    private int scope = 0;
+    private String projectFilter;
+    private String query = "";
+    private android.widget.EditText search;
+    private final List<TextView> chips = new ArrayList<>();
     private TextView titleView;
     private ListView list;
     private TextView empty;
@@ -65,6 +73,53 @@ public class RecordListActivity extends Activity {
         head.addView(export);
         root.addView(head, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
+        // 搜索框：即时过滤施工内容/区域/项目/问题
+        LinearLayout searchBox = new LinearLayout(this);
+        searchBox.setOrientation(LinearLayout.HORIZONTAL);
+        searchBox.setGravity(Gravity.CENTER_VERTICAL);
+        searchBox.setPadding(d(14), d(2), d(14), d(6));
+        FrameLayout sb = new FrameLayout(this);
+        sb.setBackground(UiKit.round(0xFFF2F4F7, d(9)));
+        search = new android.widget.EditText(this);
+        search.setSingleLine(true);
+        search.setBackground(null);
+        search.setTextSize(13.5f);
+        search.setHint("搜区域 / 内容 / 项目 / 问题");
+        search.setHintTextColor(0xFFB0B6BF);
+        search.setTextColor(UiKit.TEXT);
+        search.setPadding(d(12), d(8), d(34), d(8));
+        sb.addView(search, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+        TextView clear = UiKit.text(this, "×", 16, 0xFFB0B6BF, false);
+        clear.setPadding(d(8), d(4), d(10), d(4));
+        clear.setVisibility(TextView.GONE);
+        clear.setOnClickListener(v -> {
+            search.setText("");
+            clear.setVisibility(TextView.GONE);
+        });
+        sb.addView(clear, new FrameLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP,
+                Gravity.RIGHT | Gravity.CENTER_VERTICAL));
+        searchBox.addView(sb, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
+        root.addView(searchBox, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable e) {
+                query = e.toString().trim();
+                clear.setVisibility(query.isEmpty() ? TextView.GONE : TextView.VISIBLE);
+                applyFilter();
+            }
+        });
+
+        // 筛选条：全部 / 今日 / 有问题 / 项目
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setPadding(d(14), 0, d(14), d(8));
+        addChip(bar, "全部", () -> { scope = 0; applyFilter(); });
+        addChip(bar, "今日", () -> { scope = 1; applyFilter(); });
+        addChip(bar, "有问题", () -> { scope = 2; applyFilter(); });
+        addChip(bar, "项目", () -> pickProject());
+        root.addView(bar, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+
         empty = UiKit.text(this, "还没有拍照记录，拍一张就有了", 15, UiKit.SUB, false);
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(0, d(40), 0, 0);
@@ -86,18 +141,93 @@ public class RecordListActivity extends Activity {
         load();
     }
 
+    /** 加一个筛选按钮，返回它便于改文案（项目按钮会显示当前选的项目） */
+    private TextView addChip(LinearLayout bar, String label, Runnable onClick) {
+        TextView t = UiKit.text(this, label, 12.5f, 0xFF5A6270, false);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(d(12), d(5), d(12), d(5));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP);
+        lp.rightMargin = d(7);
+        bar.addView(t, lp);
+        t.setBackground(UiKit.round(0xFFF2F4F7, d(11)));
+        t.setOnClickListener(v -> onClick.run());
+        chips.add(t);
+        return t;
+    }
+
+    private void pickProject() {
+        final List<String> names = new ArrayList<>();
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+        for (RecordStore.Rec r : all) {
+            if (r.project != null && !r.project.trim().isEmpty()) set.add(r.project.trim());
+        }
+        names.add("全部项目");
+        names.addAll(set);
+        new AlertDialog.Builder(this)
+                .setTitle("按项目筛选")
+                .setItems(names.toArray(new String[0]), (d, which) -> {
+                    projectFilter = which == 0 ? null : names.get(which);
+                    applyFilter();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     private void load() {
-        rows.clear();
-        rows.addAll(RecordStore.list(this));
-        adapter.notifyDataSetChanged();
-        int n = rows.size();
+        all.clear();
+        all.addAll(RecordStore.list(this));
         int today = 0;
         long start = startOfToday();
-        for (RecordStore.Rec r : rows) if (r.ts >= start) today++;
-        titleView.setText(n == 0 ? "照片台账"
-                : "照片台账 " + n + "（今日 " + today + "）");
-        empty.setVisibility(n == 0 ? View.VISIBLE : View.GONE);
-        list.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
+        for (RecordStore.Rec r : all) if (r.ts >= start) today++;
+        titleView.setText(all.isEmpty() ? "照片台账"
+                : "照片台账 " + all.size() + "（今日 " + today + "）");
+        applyFilter();
+    }
+
+    private void applyFilter() {
+        rows.clear();
+        long start = startOfToday();
+        String q = query == null ? "" : query.toLowerCase(Locale.US);
+        for (RecordStore.Rec r : all) {
+            if (scope == 1 && r.ts < start) continue;
+            if (scope == 2 && (r.problem == null || r.problem.trim().isEmpty())) continue;
+            if (projectFilter != null && !projectFilter.equals(
+                    r.project == null ? "" : r.project.trim())) continue;
+            if (!q.isEmpty() && !hit(r, q)) continue;
+            rows.add(r);
+        }
+        adapter.notifyDataSetChanged();
+        empty.setVisibility(rows.isEmpty() ? View.VISIBLE :
+                (all.isEmpty() ? View.VISIBLE : View.GONE));
+        if (rows.isEmpty() && !all.isEmpty()) {
+            empty.setText("没有匹配的记录，换个关键词或筛选条件");
+        } else {
+            empty.setText("还没有拍照记录，拍一张就有了");
+        }
+        list.setVisibility(rows.isEmpty() ? View.GONE : View.VISIBLE);
+        // 筛选按钮高亮
+        for (int i = 0; i < chips.size(); i++) {
+            TextView t = chips.get(i);
+            if (i < 3) {
+                boolean on = (scope == i);
+                t.setTextColor(on ? 0xFF1677FF : 0xFF5A6270);
+                t.setBackground(UiKit.round(on ? 0xFFE8F0FF : 0xFFF2F4F7, d(11)));
+            }
+        }
+        TextView projChip = chips.get(chips.size() - 1);
+        projChip.setText(projectFilter == null ? "项目" : projectFilter);
+        projChip.setTextColor(projectFilter == null ? 0xFF5A6270 : 0xFF1677FF);
+        projChip.setBackground(UiKit.round(
+                projectFilter == null ? 0xFFF2F4F7 : 0xFFE8F0FF, d(11)));
+    }
+
+    private static boolean hit(RecordStore.Rec r, String q) {
+        return has(r.area, q) || has(r.content, q) || has(r.project, q)
+                || has(r.problem, q) || has(r.loc, q) || has(r.unit, q) || has(r.weather, q);
+    }
+
+    private static boolean has(String s, String q) {
+        return s != null && s.toLowerCase(Locale.US).contains(q);
     }
 
     private static long startOfToday() {
