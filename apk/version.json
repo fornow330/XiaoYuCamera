@@ -1,9 +1,9 @@
 {
-  "versionCode": 76,
-  "versionName": "1.0.75",
+  "versionCode": 77,
+  "versionName": "1.0.76",
   "appName": "小羽水印相机",
-  "notes": "1. 影像报告流程顺手多了：在「填写单位与编制人」里保存后，直接接着弹范围选择，不用退出来再点一次「报告」\n2. 报告范围弹窗会说明一次最多 40 页，照片超过 40 张会提示这次只取最近多少张，避免以为漏了页\n3. 手动挑照片的标题写清「最多 40 张，默认勾前 20 张」\n4. 台账新增记录不再重新解析整个记录文件，拍完马上刷新台账/缩略图更快\n5. 万一崩溃会把现场写到手机本地 files/crash.log（只在本地，不联网），反馈问题时能直接定位",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.75.apk",
+  "notes": "1. 修：点「模板配色」的展开/收起不再把页面滚回最上面，原地展开收起\n2. 点色卡直接原地换色（勾选、顶部色标、配色名立刻变），不再整页重建，滚动位置不丢\n3. 「模板配色」默认展开，进编辑页就能选色，不用先点展开\n4. 配色和「水印样式设置」在同一个折叠区里，收起这块就连配色一起收起\n5. 文案改成「水印位置复位」，点了把水印挪回左下角",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.76.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1162454
 }

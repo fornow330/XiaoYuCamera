@@ -84,7 +84,12 @@ public class WatermarkEditPage extends LinearLayout {
     private int d(float v) { return UiKit.dpi(ctx, v); }
 
     /** 配色列表是否展开（重建列表时保持展开状态） */
-    private boolean paletteOpen = false;
+    /** 配色列表默认展开，进编辑页就能看见色卡 */
+    private boolean paletteOpen = true;
+    /** 配色行的即时更新用：点色卡只换色标与勾选，不重建整页（重建会把页面滚回顶部） */
+    private final java.util.List<TextView> paletteChecks = new java.util.ArrayList<>();
+    private TextView paletteNameView;
+    private View palettePrimBlock, paletteAccBlock;
 
     /** 列表滚动位置：重建列表后要回到原处，否则点一下配色整页跳回顶部 */
     private ScrollView scroll;
@@ -275,28 +280,39 @@ public class WatermarkEditPage extends LinearLayout {
 
         // 版式配色：主色（卡底/色块）+ 强调色（竖线/标签）
         LinearLayout colorRow = baseRow();
-        TextView cLabel = UiKit.text(ctx, "版式配色", 16, 0xFF17181A, false);
+        TextView cLabel = UiKit.text(ctx, "模板配色", 16, 0xFF17181A, false);
         colorRow.addView(cLabel, new LayoutParams(0, UiKit.WRAP, 1f));
-        TextView cName = UiKit.text(ctx, WmPalette.label(cfg), 14, 0xFF5A6270, false);
+        final TextView cName = UiKit.text(ctx, WmPalette.label(cfg), 14, 0xFF5A6270, false);
         cName.setPadding(0, 0, d(8), 0);
         colorRow.addView(cName);
-        colorRow.addView(block(0xFF000000 | (WmPalette.primary(cfg) & 0xFFFFFF), d(18)),
-                new LayoutParams(d(18), d(18)));
+        paletteNameView = cName;
+        View bPrim = block(0xFF000000 | (WmPalette.primary(cfg) & 0xFFFFFF), d(18));
+        colorRow.addView(bPrim, new LayoutParams(d(18), d(18)));
+        palettePrimBlock = bPrim;
         LinearLayout.LayoutParams g1 = new LayoutParams(d(18), d(18));
         g1.leftMargin = d(4);
-        colorRow.addView(block(0xFF000000 | (WmPalette.accent(cfg) & 0xFFFFFF), d(18)), g1);
+        View bAcc = block(0xFF000000 | (WmPalette.accent(cfg) & 0xFFFFFF), d(18));
+        colorRow.addView(bAcc, g1);
+        paletteAccBlock = bAcc;
         TextView cArrow = UiKit.text(ctx, paletteOpen ? "收起 ▴" : "展开 ▾", 14, 0xFF8A919E, false);
         cArrow.setPadding(d(6), 0, 0, 0);
         colorRow.addView(cArrow);
         colorRow.setTag("paletteRow");
         colorRow.setOnClickListener(v -> {
             paletteOpen = !paletteOpen;
-            rebuildList();
+            // 只把这一块展开/收起，不重建整页：以前重建会把滚动位置归到最上面
+            View box = list.findViewWithTag("paletteBox");
+            if (box != null) box.setVisibility(paletteOpen ? VISIBLE : GONE);
+            cArrow.setText(paletteOpen ? "收起 ▴" : "展开 ▾");
             if (paletteOpen) {
-                scroll.postDelayed(() -> {
+                scroll.post(() -> {
                     View anchor = list.findViewWithTag("paletteRow");
-                    if (anchor != null) scroll.smoothScrollTo(0, Math.max(0, anchor.getTop() - d(16)));
-                }, 60);
+                    if (anchor == null) return;
+                    int max = Math.max(0, list.getHeight() - scroll.getHeight());
+                    int want = Math.min(max, Math.max(0, anchor.getTop() - d(16)));
+                    // 需要的话往下带一点就够了，不多滚
+                    if (want > scroll.getScrollY()) scroll.smoothScrollTo(0, want);
+                });
             }
         });
         styleBox.addView(colorRow);
@@ -305,11 +321,12 @@ public class WatermarkEditPage extends LinearLayout {
         LinearLayout paletteBox = new LinearLayout(ctx);
         paletteBox.setOrientation(VERTICAL);
         paletteBox.setVisibility(paletteOpen ? VISIBLE : GONE);
+        paletteBox.setTag("paletteBox");
         paletteBox.setPadding(d(14), d(2), d(14), d(10));
         fillPaletteItems(paletteBox);
         styleBox.addView(paletteBox);
 
-        TextView posReset = UiKit.text(ctx, "位置复位到左下角", 14, 0xFF1677FF, false);
+        TextView posReset = UiKit.text(ctx, "水印位置复位", 14, 0xFF1677FF, false);
         posReset.setGravity(Gravity.CENTER);
         posReset.setPadding(d(4), d(8), d(4), d(4));
         posReset.setOnClickListener(v -> {
@@ -363,10 +380,15 @@ public class WatermarkEditPage extends LinearLayout {
         list.addView(group);
 
         if (scroll != null) {
-            scroll.post(() -> {
-                int max = Math.max(0, list.getHeight() - scroll.getHeight());
-                scroll.scrollTo(0, Math.max(0, Math.min(keepY, max)));
-            });
+            final int targetY = keepY;
+            scroll.post(() -> scroll.getViewTreeObserver().addOnGlobalLayoutListener(
+                    new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+                        @Override public void onGlobalLayout() {
+                            scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                            int max = Math.max(0, list.getHeight() - scroll.getHeight());
+                            scroll.scrollTo(0, Math.max(0, Math.min(targetY, max)));
+                        }
+                    }));
         }
     }
 
@@ -558,6 +580,7 @@ public class WatermarkEditPage extends LinearLayout {
 
     /** 配色选项列表：色标（主色+强调色）+ 名称，当前生效的打勾 */
     private void fillPaletteItems(LinearLayout box) {
+        paletteChecks.clear();
         java.util.List<WmPalette.Preset> presets = WmPalette.presets();
         boolean usingDefault = cfg.colorPrimary == 0;
         box.addView(paletteItem("跟模板默认",
@@ -594,6 +617,7 @@ public class WatermarkEditPage extends LinearLayout {
 
         TextView check = UiKit.text(ctx, selected ? "✓" : "", 16, 0xFF1677FF, true);
         row.addView(check);
+        paletteChecks.add(check);
 
         row.setOnClickListener(v -> {
             if (which == 0) {
@@ -606,7 +630,19 @@ public class WatermarkEditPage extends LinearLayout {
             }
             save();
             host.onCfgChanged();
-            rebuildList();
+            // 勾选、顶部色标、配色名就地更新
+            for (int i = 0; i < paletteChecks.size(); i++) {
+                paletteChecks.get(i).setText(i == which ? "✓" : "");
+            }
+            if (paletteNameView != null) paletteNameView.setText(WmPalette.label(cfg));
+            if (palettePrimBlock != null) {
+                palettePrimBlock.setBackground(UiKit.round(
+                        0xFF000000 | (WmPalette.primary(cfg) & 0xFFFFFF), d(18) * 0.28f));
+            }
+            if (paletteAccBlock != null) {
+                paletteAccBlock.setBackground(UiKit.round(
+                        0xFF000000 | (WmPalette.accent(cfg) & 0xFFFFFF), d(18) * 0.28f));
+            }
         });
         return row;
     }
