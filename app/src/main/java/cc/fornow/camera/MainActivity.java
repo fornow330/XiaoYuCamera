@@ -817,6 +817,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     protected void onResume() {
         super.onResume();
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);
+        if (orientListener != null) orientListener.enable();
         if (currentPage == PAGE_CAM) refreshWeatherIfNeeded();
         if (currentPage == PAGE_CAM) loadLatestThumb();
     }
@@ -830,6 +831,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     @Override
     protected void onStop() {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP);
+        // 后台不需要方向传感器，关掉省电；回前台 onResume 再打开
+        if (orientListener != null) orientListener.disable();
         super.onStop();
     }
 
@@ -849,6 +852,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
     protected void onDestroy() {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY);
         if (tipHide != null) main.removeCallbacks(tipHide);
+        // 退出时把挂在主线程队列里的延时任务一并丢掉（查更新、缩略图、快门保护…），
+        // 否则 Activity 已销毁还会回调，轻则空指针，重则泄漏整棵视图树
+        main.removeCallbacksAndMessages(null);
+        if (orientListener != null) {
+            orientListener.disable();
+            orientListener = null;
+        }
         tipBar = null;
         io.shutdown();
         bulkExec.shutdownNow();

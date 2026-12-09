@@ -1,9 +1,9 @@
 {
-  "versionCode": 86,
-  "versionName": "1.0.85",
+  "versionCode": 87,
+  "versionName": "1.0.86",
   "appName": "小羽水印相机",
-  "notes": "1. 性能：输入框的历史建议改成停手 140ms 再弹，连续打字不再每个字符都解析偏好、重建弹层，打字明显顺\n2. 性能：内容没变时不重复重建历史弹层；同一个栏位重复聚焦还能正常弹出\n3. 性能：改配置时相机水印与加水印页预览的刷新合并到下一帧，一次改动只重绘一遍，拖大小/透明度不再反复刷三块画面\n4. 修：历史记录里删掉一条后列表不刷新（被「同内容不重建」拦住）",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.85.apk",
+  "notes": "1. 修：方向传感器的监听以前一直开着，退到后台还在回调（费电），Activity 重建还会残留一份；现在后台自动关、回前台再开、退出彻底释放\n2. 修：退出主界面时主线程里排队的延时任务（查更新、缩略图刷新、快门保护等）没清，可能在页面已销毁后回调，现在一次性丢弃\n3. 说明：上一轮已做的输入建议去抖、预览合帧、删除历史刷新都在这版里",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.86.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1166550
 }
