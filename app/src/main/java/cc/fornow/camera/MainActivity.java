@@ -91,6 +91,34 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private final Runnable camHintReset = this::refreshCamHint;
 
     /** 拍照页点样式名，快速切水印样式 */
+    /** 长按左上角标题：现场直接切项目，不用进编辑页 */
+    private void showQuickProject() {
+        final java.util.List<ProjectStore.P> list = ProjectStore.load(this);
+        if (list.isEmpty()) {
+            toast("还没有项目。去「水印编辑」新建一个项目，这里就能一键切");
+            return;
+        }
+        String cur = ProjectStore.currentName(this, cfg);
+        String[] names = new String[list.size()];
+        for (int i = 0; i < list.size(); i++) {
+            ProjectStore.P p = list.get(i);
+            String nm = p.name + (p.area.isEmpty() ? "" : " · " + p.area);
+            names[i] = nm.equals(cur) || p.project.equals(cfg.project) ? "✓ " + nm : nm;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("切换项目")
+                .setItems(names, (d, which) -> {
+                    ProjectStore.apply(cfg, list.get(which));
+                    cfg.save(this);
+                    if (camOverlay != null) camOverlay.invalidate();
+                    if (photoView != null && photoView.bmp != null) photoView.invalidate();
+                    if (editPageView != null) editPageView.rebuildList();
+                    toast("已切到「" + list.get(which).name + "」，之后拍的照片存到它的文件夹");
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     private void showStylePicker() {
         final java.util.List<WmStyleStore.Style> styles = WmStyleStore.load(this);
         if (styles.isEmpty()) {
@@ -243,6 +271,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         t1.setIncludeFontPadding(false);
         t1.setLineSpacing(0f, 0.95f);
         topBar.addView(t1, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
+        t1.setOnLongClickListener(v -> {
+            showQuickProject();
+            return true;
+        });
         camHint = UiKit.text(this, cfg.styleName, 12, 0xCCFFFFFF, false);
         camHint.setPadding(d(6), d(4), d(6), d(4));
         camHint.setOnClickListener(v -> showStylePicker());
@@ -876,8 +908,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     /** 双指缩放画面（0.5x ~ 相机上限） */
-    /** 左下角缩略图：本相簿里最新的一张 */
+    private boolean thumbPending;
+
+    /** 左下角缩略图：本相簿里最新的一张（250ms 去抖，连拍时不重复查库） */
     private void loadLatestThumb() {
+        if (albumThumb == null || thumbPending) return;
+        thumbPending = true;
+        main.postDelayed(this::doLoadThumb, 250);
+    }
+
+    private void doLoadThumb() {
+        thumbPending = false;
         if (albumThumb == null) return;
         io.execute(() -> {
             Bitmap b = null;
@@ -1462,7 +1503,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 || kc == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)
                 && currentPage == PAGE_CAM) {
             // 只在拍照页拦截音量键：按下拍一张，抬手吃掉事件免得系统调音量
-            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && !e.isLongPress()
+            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN
+                    && e.getRepeatCount() == 0 && !e.isLongPress()
                     && shutter != null && shutter.btnEnabled()) {
                 shoot();
             }

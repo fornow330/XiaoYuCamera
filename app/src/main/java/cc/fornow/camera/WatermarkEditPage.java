@@ -801,7 +801,11 @@ public class WatermarkEditPage extends LinearLayout {
                 .setView(et)
                 .setPositiveButton("保存当前配置", (dg, w) -> {
                     String name = et.getText().toString().trim();
-                    if (name.isEmpty()) { host.onCfgChanged(); return; }
+                    if (name.isEmpty()) {
+                        android.widget.Toast.makeText(ctx, "项目名不能为空",
+                                android.widget.Toast.LENGTH_SHORT).show();
+                        return;
+                    }
                     java.util.List<ProjectStore.P> list = ProjectStore.load(ctx);
                     list.add(ProjectStore.fromConfig(cfg, name));
                     ProjectStore.save(ctx, list);

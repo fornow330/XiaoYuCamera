@@ -1,9 +1,9 @@
 {
-  "versionCode": 50,
-  "versionName": "1.0.49",
+  "versionCode": 51,
+  "versionName": "1.0.50",
   "appName": "小羽水印相机",
-  "notes": "1. 台账导出可以选范围了：今天 / 近 7 天 / 全部，做当日或本周监理日报时不用再手工筛\n2. 相册页标题显示照片总数\n3. 相册列表一次性把文件名查出来，不再每张查一次数据库，照片多时打开更快\n4. 相机页左下角缩略图只取最新一张，不再每次把整个相册排序一遍",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.49.apk",
+  "notes": "1. 拍照页支持长按左上角标题快速切项目：弹出来就能选，切完新拍的照片自动存到该项目的文件夹，不用再进水印编辑页\n2. 台账导出可以按项目筛：时间范围里有多项目时，先选「全部项目」或某个具体项目再导\n3. 修了音量键长按会连续派发导致重复拍照的问题（现在一次按键只拍一张）\n4. 左下角缩略图刷新做了去抖，连拍时不重复查相册\n5. 新建项目时名字为空会明确提示，不再静默失败",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.50.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1146022
+  "size": 1150118
 }

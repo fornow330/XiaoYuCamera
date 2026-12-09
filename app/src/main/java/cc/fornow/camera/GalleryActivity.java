@@ -202,7 +202,34 @@ public class GalleryActivity extends Activity {
                     if (which == 0) from = startOfToday();
                     else if (which == 1) from = startOfToday() - 6L * 24 * 3600 * 1000;
                     else from = 0L;
-                    doExport(from, now, rangeName[which]);
+                    pickProjectThenExport(from, now, rangeName[which], recs);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 这个范围里有多个项目就再问一次按哪个项目导 */
+    private void pickProjectThenExport(long from, long to, String baseName,
+                                       List<RecordStore.Rec> recs) {
+        final List<String> projs = new ArrayList<>();
+        for (RecordStore.Rec r : recs) {
+            if (r.ts < from || r.ts > to) continue;
+            String p = r.project == null ? "" : r.project.trim();
+            if (p.isEmpty()) continue;
+            if (!projs.contains(p)) projs.add(p);
+        }
+        if (projs.size() <= 1) {
+            doExport(from, to, null, baseName);
+            return;
+        }
+        final String[] labels = new String[projs.size() + 1];
+        labels[0] = "全部项目";
+        for (int i = 0; i < projs.size(); i++) labels[i + 1] = projs.get(i);
+        new AlertDialog.Builder(this)
+                .setTitle("按项目导出")
+                .setItems(labels, (d, which) -> {
+                    String proj = which == 0 ? null : projs.get(which - 1);
+                    doExport(from, to, proj, baseName);
                 })
                 .setNegativeButton("取消", null)
                 .show();
@@ -217,11 +244,14 @@ public class GalleryActivity extends Activity {
         return c.getTimeInMillis();
     }
 
-    private void doExport(final long from, final long to, final String baseName) {
+    private void doExport(final long from, final long to, final String project,
+                          final String baseName) {
+        final String name = project == null || project.isEmpty()
+                ? baseName : baseName + "_" + project;
         pool.execute(() -> {
-            final int n = RecordStore.exportCsv(this, from, to, null, baseName);
+            final int n = RecordStore.exportCsv(this, from, to, project, name);
             runOnUiThread(() -> {
-                if (n > 0) toast("已导出 " + n + " 条 · 下载/小羽水印相机/" + baseName + "_*.csv");
+                if (n > 0) toast("已导出 " + n + " 条 · 下载/小羽水印相机/" + name + "_*.csv");
                 else if (n == 0) toast("这个时间段没有记录");
                 else toast("导出失败，检查存储权限");
             });

@@ -199,7 +199,9 @@ public class RecordStore {
                     .append("cam".equals(r.src) ? "现场拍摄" : "相册加水印")
                     .append("\r\n");
         }
-        String name = fileName + "_" + new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)
+        String safe = fileName == null ? "照片台账" : fileName.replaceAll("[\\\\/:*?\"<>|]", "").trim();
+        if (safe.isEmpty()) safe = "照片台账";
+        String name = safe + "_" + new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)
                 .format(new Date()) + ".csv";
         try {
             if (Build.VERSION.SDK_INT >= 29) {
