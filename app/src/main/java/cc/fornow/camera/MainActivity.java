@@ -836,7 +836,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);
         appForeground = true;
         // 后台跑完的结果，等回到前台再弹出来
-        if (!pendingNotices.isEmpty()) {
+        if (pendingDoneGlobal != null) {
+            String[] d = pendingDoneGlobal;
+            pendingDoneGlobal = null;
+            pendingNotices.clear();
+            main.postDelayed(() -> showDoneDialog(d[0], d[1], null), 250);
+        } else if (!pendingNotices.isEmpty()) {
             java.util.ArrayList<Runnable> list = new java.util.ArrayList<>(pendingNotices);
             pendingNotices.clear();
             for (final Runnable r : list) main.postDelayed(r, 250);
@@ -905,12 +910,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private final java.util.ArrayList<Runnable> pendingNotices = new java.util.ArrayList<>();
 
     /** 处理完成提醒：人在这就当场弹，人切走了就等回来弹 */
+    /** 处理结果：Activity 万一被系统回收，新实例也能补弹 */
+    private static volatile String[] pendingDoneGlobal;
+
     private void noticeDone(String title, String text, Runnable onOpen) {
         if (appForeground && !isFinishing() && !isDestroyed()) {
             showDoneDialog(title, text, onOpen);
-        } else {
-            pendingNotices.add(() -> showDoneDialog(title, text, onOpen));
+            return;
         }
+        pendingDoneGlobal = new String[]{title, text};
+        if (!isDestroyed()) pendingNotices.add(() -> showDoneDialog(title, text, onOpen));
     }
 
     private void showDoneDialog(String title, String text, Runnable onOpen) {

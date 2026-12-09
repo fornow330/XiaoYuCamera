@@ -129,11 +129,14 @@ public class VideoWatermark {
         }
         if (aTrack >= 0) aEx.selectTrack(aTrack);
 
-        MediaCodec dec = MediaCodec.createDecoderByType(mime);
+        MediaCodec dec = null, enc = null;
+        MediaMuxer mux = null;
+        try {
+        dec = MediaCodec.createDecoderByType(mime);
         dec.configure(vFmt, null, null, 0);
         dec.start();
 
-        MediaCodec enc = MediaCodec.createEncoderByType("video/avc");
+        enc = MediaCodec.createEncoderByType("video/avc");
         MediaFormat outFmt = MediaFormat.createVideoFormat("video/avc", outW, outH);
         outFmt.setInteger(MediaFormat.KEY_COLOR_FORMAT,
                 MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
@@ -145,7 +148,7 @@ public class VideoWatermark {
 
         String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".mp4";
         File cacheFile = new File(ctx.getCacheDir(), "wm_" + System.currentTimeMillis() + ".mp4");
-        MediaMuxer mux = new MediaMuxer(cacheFile.getAbsolutePath(),
+        mux = new MediaMuxer(cacheFile.getAbsolutePath(),
                 MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
 
         int aTrackOut = -1;
@@ -281,30 +284,51 @@ public class VideoWatermark {
             }
         }
 
-        try {
-            enc.stop();
-        } catch (Throwable ignored) {
-        }
-        enc.release();
-        try {
-            dec.stop();
-        } catch (Throwable ignored) {
-        }
-        dec.release();
-        if (muxStarted) {
-            try {
-                mux.stop();
-            } catch (Throwable ignored) {
-            }
-        }
-        mux.release();
-        vEx.release();
-        aEx.release();
-
         // ---------- 落盘到相册/视频 ----------
         Uri outUri = publish(ctx, cacheFile, name);
         cacheFile.delete();
         cb.onDone(true, "视频已保存：" + frames + " 帧，在 相片/小羽水印相机", outUri);
+        } finally {
+            // 中途出错也要把编解码器和封装器放掉，不然再来几次就抢不到编码器了
+            if (enc != null) {
+                try {
+                    enc.stop();
+                } catch (Throwable ignored) {
+                }
+                try {
+                    enc.release();
+                } catch (Throwable ignored) {
+                }
+            }
+            if (dec != null) {
+                try {
+                    dec.stop();
+                } catch (Throwable ignored) {
+                }
+                try {
+                    dec.release();
+                } catch (Throwable ignored) {
+                }
+            }
+            if (mux != null) {
+                try {
+                    mux.stop();
+                } catch (Throwable ignored) {
+                }
+                try {
+                    mux.release();
+                } catch (Throwable ignored) {
+                }
+            }
+            try {
+                vEx.release();
+            } catch (Throwable ignored) {
+            }
+            try {
+                aEx.release();
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     private static void feedEncoder(MediaCodec enc, Bitmap bmp, long pts) throws Exception {
