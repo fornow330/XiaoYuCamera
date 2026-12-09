@@ -1,9 +1,9 @@
 {
-  "versionCode": 56,
-  "versionName": "1.0.55",
+  "versionCode": 57,
+  "versionName": "1.0.56",
   "appName": "小羽水印相机",
-  "notes": "1. 台账页加了搜索：输入区域、施工内容、项目、问题、地点任意关键字即时过滤，找旧记录不用一直往下刷\n2. 筛选条：全部 / 今日 / 有问题 一键切换，当前生效的会高亮\n3. 可以按项目筛：点「项目」选某个项目，只看那个项目的记录；旁边显示当前项目名\n4. 搜索和筛选可叠加用，例如「近7天 + 3号楼 + 拆模」",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.55.apk",
+  "notes": "1. 台账记录可以改了：长按一条 → 修改记录，直接改施工区域/内容/检查问题，适合拍完发现填错、漏填的情况\n2. 改完立刻生效，导出的 CSV、生成的日报 PDF 都按新内容走，不用删照片重拍\n3. 修改弹窗里明确提示：只改台账文字，照片上印好的水印不会变，要改水印得重拍\n4. 长按菜单整理成：查看详情 / 修改记录 / 打开照片",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.56.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1154262
+  "size": 1158358
 }

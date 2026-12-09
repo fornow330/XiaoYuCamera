@@ -131,7 +131,7 @@ public class RecordListActivity extends Activity {
         list.setAdapter(adapter);
         list.setOnItemClickListener((p, v, pos, id) -> openRecord(rows.get(pos)));
         list.setOnItemLongClickListener((p, v, pos, id) -> {
-            detail(rows.get(pos));
+            itemMenu(rows.get(pos));
             return true;
         });
         root.addView(list, new LinearLayout.LayoutParams(UiKit.MATCH, 0, 1f));
@@ -270,6 +270,74 @@ public class RecordListActivity extends Activity {
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    /** 长按一条：看详情 / 改记录 / 打开照片 */
+    private void itemMenu(RecordStore.Rec r) {
+        String[] items = {"查看详情", "修改记录", "打开照片"};
+        new AlertDialog.Builder(this)
+                .setTitle("这条记录")
+                .setItems(items, (d, which) -> {
+                    if (which == 0) detail(r);
+                    else if (which == 1) edit(r);
+                    else openRecord(r);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 改区域 / 内容 / 问题（照片上的水印改不了，这里只改台账数据） */
+    private void edit(final RecordStore.Rec src) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(d(20), d(8), d(20), 0);
+
+        final android.widget.EditText eArea = field(box, "施工区域", src.area);
+        final android.widget.EditText eContent = field(box, "施工内容", src.content);
+        final android.widget.EditText eProblem = field(box, "检查问题", src.problem);
+
+        TextView note = UiKit.text(this, "只改台账里的文字记录，照片上已经印上去的水印不会变；要改水印请重拍。",
+                11, 0xFF8A919E, false);
+        note.setPadding(0, d(8), 0, 0);
+        box.addView(note);
+
+        new AlertDialog.Builder(this)
+                .setTitle("修改记录")
+                .setView(new android.widget.ScrollView(this) {{ addView(box); }})
+                .setPositiveButton("保存", (d, w) -> {
+                    String oa = src.area, oc = src.content, op = src.problem;
+                    src.area = eArea.getText().toString().trim();
+                    src.content = eContent.getText().toString().trim();
+                    src.problem = eProblem.getText().toString().trim();
+                    if (RecordStore.update(this, src)) {
+                        toast("已改，台账/导出/日报都按新内容");
+                        load();
+                    } else {
+                        // 没写进文件就把内存里改的先还原，免得界面显示假象
+                        src.area = oa;
+                        src.content = oc;
+                        src.problem = op;
+                        toast("这条记录已经找不到了");
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private android.widget.EditText field(LinearLayout box, String label, String value) {
+        TextView l = UiKit.text(this, label, 12, 0xFF8A919E, false);
+        l.setPadding(0, d(10), 0, d(4));
+        box.addView(l);
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setText(value == null ? "" : value);
+        e.setTextSize(14);
+        e.setTextColor(UiKit.TEXT);
+        e.setBackground(UiKit.round(0xFFF2F4F7, d(9)));
+        e.setPadding(d(12), d(9), d(12), d(9));
+        e.setMinLines(1);
+        e.setMaxLines(3);
+        box.addView(e, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+        return e;
     }
 
     private void detail(RecordStore.Rec r) {

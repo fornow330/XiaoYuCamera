@@ -162,6 +162,24 @@ public class RecordStore {
         if (keep.size() != all.size()) rewrite(ctx, keep);
     }
 
+    /**
+     * 就地改一条记录（按文件名定位），整份文件重写一次。
+     * 注意：照片上的水印是烧死的，改台账不会改照片，只在台账/CSV/PDF 里生效。
+     */
+    public static synchronized boolean update(Context ctx, Rec changed) {
+        if (changed == null || changed.file == null || changed.file.isEmpty()) return false;
+        List<Rec> all = list(ctx);
+        for (int i = 0; i < all.size(); i++) {
+            Rec r = all.get(i);
+            if (changed.file.equals(r.file)) {
+                all.set(i, changed);
+                rewrite(ctx, all);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static synchronized void removeByName(Context ctx, String fileName) {
         if (fileName == null || fileName.isEmpty()) return;
         List<Rec> all = list(ctx);
