@@ -1590,9 +1590,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     }
                     refreshCamHint();
                     if (editPageView != null) editPageView.rebuildList();
-                    StringBuilder sb = new StringBuilder("已导入水印设置");
-                    if (r[1] > 0) sb.append("：覆盖 ").append(r[1]).append(" 套");
-                    if (r[0] > 0) sb.append(r[1] > 0 ? "，" : "：").append("新增 ").append(r[0]).append(" 套");
+                    StringBuilder sb = new StringBuilder("已导入");
+                    sb.append(r[0]).append(" 套水印设置");
+                    if (r[1] > 0) sb.append("，").append(r[1]).append(" 套内容一致已跳过");
+                    if (r[1] > 0 && r[0] > 0) sb.append("；改过的同名样式已另存为「原名（导入）」");
                     toast(sb.toString());
                 } else if (r[0] == 0 && r[1] == 0) {
                     toast("文件里没有可用的水印设置");

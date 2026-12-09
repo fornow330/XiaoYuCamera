@@ -1,9 +1,9 @@
 {
-  "versionCode": 83,
-  "versionName": "1.0.82",
+  "versionCode": 84,
+  "versionName": "1.0.83",
   "appName": "小羽水印相机",
-  "notes": "1. 导入完成后默认套用这次导入里「内容最多」的那一套：先比显示中的栏目数，再比填了内容的行数，栏目多、填得多的一定优先\n2. 覆盖/新增的计数不变，导入后水印立刻换成内容最全的那套，不会停在一套空样式上\n3. 反复导入同一份备份依然只覆盖不增殖",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.82.apk",
+  "notes": "1. 导入时先比对本地同名的样式：内容完全一样就跳过，不新增也不覆盖\n2. 本地那套改过、和备份不同时，本地原样保留，导入的另存为「原名（导入）」并加进列表，两边都能用\n3. 本地没有的名字直接新增；导入完默认套用这次新增里内容最多的一套\n4. 提示改成「已导入 N 套，M 套内容一致已跳过」，同名改动会提示已另存本地名（导入）",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.83.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1166550
 }

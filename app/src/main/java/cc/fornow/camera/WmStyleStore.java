@@ -453,57 +453,45 @@ public class WmStyleStore {
     }
 
     /**
-     * 导入水印设置。同名/同位置的一律用文件里的内容覆盖本地（不新增重复条目），
-     * 只有文件里本地没有的名字才新增。返回 {新增条数, 覆盖条数}，解析失败返回 {-1, 0}。
-     * 导入完成默认套用「内容最多」的一套（栏目多、填了内容多的优先），保证导入后看得见效果。
+     * 导入水印设置，规则是「同名先比对内容」：
+     * - 本地没有这个名字 → 直接新增；
+     * - 本地有且内容完全一样 → 跳过，不新增不覆盖；
+     * - 本地有但内容不同 → 本地那套原样保留，导入的另存为「原名（导入）」。
+     * 返回 {新增条数, 因完全相同跳过的条数}，解析失败返回 {-1, 0}。
+     * 导入完成默认套用这次新增里「内容最多」的一套。
      */
     public static int[] importText(Context ctx, String text, WmConfig cfg) {
         int[] fail = {-1, 0};
         if (text == null) return fail;
         List<Style> list = load(ctx);
-        int added = 0, covered = 0;
-        java.util.List<Style> touched = new java.util.ArrayList<>();
+        int[] cnt = {0, 0};
+        java.util.List<Style> fresh = new java.util.ArrayList<>();
         try {
             String raw = text.trim();
             if (raw.startsWith("{")) {
                 org.json.JSONObject root = new org.json.JSONObject(raw);
-                org.json.JSONObject curObj = root.optJSONObject("current");
                 org.json.JSONArray arr = root.optJSONArray("styles");
-                // 先并样式方案（同名覆盖/新名新增），current 放最后处理，保证现场设置不被方案里的旧值冲掉
                 if (arr != null) {
                     for (int i = 0; i < arr.length(); i++) {
                         org.json.JSONObject o = arr.optJSONObject(i);
                         if (o == null) continue;
-                        Style st = Style.fromJson(o);
-                        if (st.name == null || st.name.trim().isEmpty()) st.name = "导入样式";
-                        Style old = find(list, st.name.trim());
-                        if (old != null) {
-                            copyInto(old, st);
-                            covered++;
-                            touched.add(old);
-                        } else {
-                            st.name = uniqueName(list, st.name);
-                            list.add(st);
-                            added++;
-                            touched.add(st);
-                        }
+                        Style got = mergeOne(list, Style.fromJson(o), cnt);
+                        if (got != null) fresh.add(got);
                     }
                 }
+                org.json.JSONObject curObj = root.optJSONObject("current");
                 if (curObj != null) {
                     Style st = Style.fromJson(curObj);
-                    // 文件里的「当前设置」对应本地正在用的那套：有就原地覆盖，避免多出一条
                     String localName = cfg != null && cfg.styleName != null ? cfg.styleName.trim() : "";
                     Style old = localName.isEmpty() ? null : find(list, localName);
-                    if (old != null) {
-                        st.name = localName;
-                        copyInto(old, st);
-                        covered++;
-                        touched.add(old);
+                    if (old != null && sameContent(old, st)) {
+                        cnt[1]++;
                     } else {
-                        st.name = uniqueName(list, "导入的水印设置");
+                        st.name = uniqueName(list,
+                                old != null ? localName + "（导入）" : "导入的水印设置");
                         list.add(st);
-                        added++;
-                        touched.add(st);
+                        cnt[0]++;
+                        fresh.add(st);
                     }
                 }
             } else {
@@ -511,30 +499,19 @@ public class WmStyleStore {
                 for (int i = 0; i < arr.length(); i++) {
                     org.json.JSONObject o = arr.optJSONObject(i);
                     if (o == null) continue;
-                    Style st = Style.fromJson(o);
-                    if (st.name == null || st.name.trim().isEmpty()) st.name = "导入样式";
-                    Style old = find(list, st.name.trim());
-                    if (old != null) {
-                        copyInto(old, st);
-                        covered++;
-                        touched.add(old);
-                    } else {
-                        st.name = uniqueName(list, st.name);
-                        list.add(st);
-                        added++;
-                        touched.add(st);
-                    }
+                    Style got = mergeOne(list, Style.fromJson(o), cnt);
+                    if (got != null) fresh.add(got);
                 }
             }
         } catch (Throwable t) {
             return fail;
         }
-        if (added + covered > 0) {
+        if (cnt[0] > 0) {
             save(ctx, list);
-            // 默认应用这次导入里「内容最多」的那一套：栏目多、填了内容的多的优先
+            // 默认应用这次新增里「内容最多」的那一套：栏目多、填了内容的多的优先
             Style best = null;
             int bestScore = -1;
-            for (Style st : touched) {
+            for (Style st : fresh) {
                 int sc = richness(st);
                 if (sc > bestScore) {
                     bestScore = sc;
@@ -543,7 +520,57 @@ public class WmStyleStore {
             }
             if (best != null && cfg != null) applyTo(best, cfg);
         }
-        return new int[]{added, covered};
+        return cnt;
+    }
+
+    /** 单套合并：本地没有就新增；内容一样就跳过；内容不同则本地保留、导入版另存「原名（导入）」 */
+    private static Style mergeOne(List<Style> list, Style st, int[] cnt) {
+        if (st.name == null || st.name.trim().isEmpty()) st.name = "导入样式";
+        else st.name = st.name.trim();
+        Style old = find(list, st.name);
+        if (old != null) {
+            if (sameContent(old, st)) {
+                cnt[1]++;
+                return null;
+            }
+            st.name = uniqueName(list, st.name + "（导入）");
+        } else {
+            st.name = uniqueName(list, st.name);
+        }
+        list.add(st);
+        cnt[0]++;
+        return st;
+    }
+
+    /** 两套样式内容是否完全一致（用于判断本地有没有改过） */
+    static boolean sameContent(Style a, Style b) {
+        if (a == null || b == null) return false;
+        return eq(a.project, b.project) && eq(a.area, b.area) && eq(a.content, b.content)
+                && eq(a.unit, b.unit)
+                && a.showLogo == b.showLogo && a.showProject == b.showProject && a.showUnit == b.showUnit
+                && eq(a.template, b.template)
+                && Math.abs(a.widthRatio - b.widthRatio) < 0.0005f
+                && Math.abs(a.opacity - b.opacity) < 0.0005f
+                && a.colorPrimary == b.colorPrimary && a.colorAccent == b.colorAccent
+                && Math.abs(a.posX - b.posX) < 0.0005f && Math.abs(a.posY - b.posY) < 0.0005f
+                && rowsKey(a).equals(rowsKey(b));
+    }
+
+    private static boolean eq(String a, String b) {
+        return a == null ? b == null : a.equals(b);
+    }
+
+    /** 栏目表的对比键：id/名称/显示/内容，顺序也参与比较 */
+    private static String rowsKey(Style s) {
+        StringBuilder sb = new StringBuilder();
+        try {
+            for (WmConfig.Row r : s.rows()) {
+                sb.append(r.id).append('|').append(r.label).append('|').append(r.show ? 1 : 0)
+                        .append('|').append(r.value).append('\n');
+            }
+        } catch (Throwable ignored) {
+        }
+        return sb.toString();
     }
 
     /** 样式「内容丰富度」：显示中的栏目数 × 100 + 已填内容行数 × 10 + 单位是否填了 */
