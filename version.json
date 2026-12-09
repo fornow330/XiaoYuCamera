@@ -1,9 +1,9 @@
 {
-  "versionCode": 81,
-  "versionName": "1.0.80",
+  "versionCode": 82,
+  "versionName": "1.0.81",
   "appName": "小羽水印相机",
-  "notes": "1. 整个界面跟随系统深色模式：系统开深色，编辑页、照片台账、我的照片自动切换成深底浅字；系统切回浅色也跟着变，不用重启 App\n2. 编辑页里的行、输入文字、提示灰字、分隔线、选中的色卡/筛选项、拖放高亮都做了两套配色\n3. 台账搜索框、隔行斑马纹、空状态文案一并适配，浅色模式下不再出现白底白字\n4. 相机拍照页保持深色（取景需要），水印和导出的照片、PDF 不受深色影响，颜色不变",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.80.apk",
+  "notes": "1. 修导入时多出一堆重复样式：以前本地已经有、又改过内容的，导入会再新增一条，现在改成直接覆盖本地那一套，名字保持不变\n2. 导入后的提示改成「覆盖 N 套 / 新增 M 套」，一眼知道是覆盖了还是新增了\n3. 顺带修了导入后配色被冲回旧值的问题：先并入样式方案、最后再还原「当前设置」，你导出时的配色、透明度、大小、位置一定盖过方案里的旧值\n4. 同一份备份反复导入也只会覆盖，样式列表不会越导越多",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.81.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1166554
+  "size": 1166550
 }

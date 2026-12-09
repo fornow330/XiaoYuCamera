@@ -1577,9 +1577,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
             } catch (Throwable ignored) {
             }
             final String t = text;
-            final int added = t == null ? -1 : WmStyleStore.importText(this, t, cfg);
+            final int[] r = t == null ? new int[]{-1, 0} : WmStyleStore.importText(this, t, cfg);
             main.post(() -> {
-                if (added > 0) {
+                if (r[0] + r[1] > 0) {
                     cfg.save(this);
                     camOverlay.cfg = cfg;
                     camOverlay.invalidate();
@@ -1590,8 +1590,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     }
                     refreshCamHint();
                     if (editPageView != null) editPageView.rebuildList();
-                    toast("已导入并应用水印设置（共 " + added + " 套）");
-                } else if (added == 0) {
+                    StringBuilder sb = new StringBuilder("已导入水印设置");
+                    if (r[1] > 0) sb.append("：覆盖 ").append(r[1]).append(" 套");
+                    if (r[0] > 0) sb.append(r[1] > 0 ? "，" : "：").append("新增 ").append(r[0]).append(" 套");
+                    toast(sb.toString());
+                } else if (r[0] == 0 && r[1] == 0) {
                     toast("文件里没有可用的水印设置");
                 } else {
                     toast("这个文件不是水印设置备份");

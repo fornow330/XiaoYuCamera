@@ -453,38 +453,57 @@ public class WmStyleStore {
     }
 
     /**
-     * 导入水印设置，返回新增条数；同名的自动改名，不覆盖现有。
-     * 新导出格式（{type:"wm_settings",current:…,styles:[…]}）会直接套用 current，
-     * 旧格式（纯样式数组）会套用数组里最后一套，保证导入完立刻能看到效果。
+     * 导入水印设置。同名/同位置的一律用文件里的内容覆盖本地（不新增重复条目），
+     * 只有文件里本地没有的名字才新增。返回 {新增条数, 覆盖条数}，解析失败返回 {-1, 0}。
+     * 新导出格式（{type:"wm_settings",current:…,styles:[…]}）会套用 current 到当前正在用的样式；
+     * 旧格式（纯样式数组）套用数组里最后一套。
      */
-    public static int importText(Context ctx, String text, WmConfig cfg) {
-        if (text == null) return 0;
+    public static int[] importText(Context ctx, String text, WmConfig cfg) {
+        int[] fail = {-1, 0};
+        if (text == null) return fail;
         List<Style> list = load(ctx);
-        int added = 0;
+        int added = 0, covered = 0;
         Style toApply = null;
         try {
             String raw = text.trim();
             if (raw.startsWith("{")) {
                 org.json.JSONObject root = new org.json.JSONObject(raw);
-                org.json.JSONObject cur = root.optJSONObject("current");
-                if (cur != null) {
-                    Style st = Style.fromJson(cur);
-                    st.name = uniqueName(list, "导入的水印设置");
-                    list.add(st);
-                    added++;
-                    toApply = st;
-                }
+                org.json.JSONObject curObj = root.optJSONObject("current");
                 org.json.JSONArray arr = root.optJSONArray("styles");
+                // 先并样式方案（同名覆盖/新名新增），current 放最后处理，保证现场设置不被方案里的旧值冲掉
                 if (arr != null) {
                     for (int i = 0; i < arr.length(); i++) {
                         org.json.JSONObject o = arr.optJSONObject(i);
                         if (o == null) continue;
                         Style st = Style.fromJson(o);
                         if (st.name == null || st.name.trim().isEmpty()) st.name = "导入样式";
-                        st.name = uniqueName(list, st.name);
+                        Style old = find(list, st.name.trim());
+                        if (old != null) {
+                            copyInto(old, st);
+                            covered++;
+                        } else {
+                            st.name = uniqueName(list, st.name);
+                            list.add(st);
+                            added++;
+                            if (toApply == null) toApply = st;
+                        }
+                    }
+                }
+                if (curObj != null) {
+                    Style st = Style.fromJson(curObj);
+                    // 文件里的「当前设置」对应本地正在用的那套：有就原地覆盖，避免多出一条
+                    String localName = cfg != null && cfg.styleName != null ? cfg.styleName.trim() : "";
+                    Style old = localName.isEmpty() ? null : find(list, localName);
+                    if (old != null) {
+                        st.name = localName;
+                        copyInto(old, st);
+                        covered++;
+                        toApply = old;
+                    } else {
+                        st.name = uniqueName(list, "导入的水印设置");
                         list.add(st);
                         added++;
-                        if (toApply == null) toApply = st;
+                        toApply = st;
                     }
                 }
             } else {
@@ -494,20 +513,46 @@ public class WmStyleStore {
                     if (o == null) continue;
                     Style st = Style.fromJson(o);
                     if (st.name == null || st.name.trim().isEmpty()) st.name = "导入样式";
-                    st.name = uniqueName(list, st.name);
-                    list.add(st);
-                    added++;
-                    toApply = st;
+                    Style old = find(list, st.name.trim());
+                    if (old != null) {
+                        copyInto(old, st);
+                        covered++;
+                        toApply = old;
+                    } else {
+                        st.name = uniqueName(list, st.name);
+                        list.add(st);
+                        added++;
+                        toApply = st;
+                    }
                 }
             }
         } catch (Throwable t) {
-            return -1;
+            return fail;
         }
-        if (added > 0) {
+        if (added + covered > 0) {
             save(ctx, list);
             if (toApply != null && cfg != null) applyTo(toApply, cfg);
         }
-        return added;
+        return new int[]{added, covered};
+    }
+
+    /** 用 s 的内容覆盖 target，保留 target 原来的名字与序号 */
+    private static void copyInto(Style target, Style s) {
+        target.project = s.project;
+        target.area = s.area;
+        target.content = s.content;
+        target.unit = s.unit;
+        target.showLogo = s.showLogo;
+        target.showProject = s.showProject;
+        target.showUnit = s.showUnit;
+        target.rowsJson = s.rowsJson;
+        target.template = s.template;
+        target.widthRatio = s.widthRatio;
+        target.opacity = s.opacity;
+        target.colorPrimary = s.colorPrimary;
+        target.colorAccent = s.colorAccent;
+        target.posX = s.posX;
+        target.posY = s.posY;
     }
 
     public static Style find(List<Style> list, String name) {

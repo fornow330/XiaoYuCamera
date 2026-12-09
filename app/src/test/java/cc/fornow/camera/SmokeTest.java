@@ -332,20 +332,25 @@ public class SmokeTest {
         String text = WmStyleStore.exportText(ctx, c);
         assertTrue(text.startsWith("{"));
         assertTrue(text.contains("wm_settings"));
-        int added = WmStyleStore.importText(ctx, text, c);
-        assertTrue("导入条数 " + added, added > 0);
+        assertTrue(text.contains("colorPrimary"));
+        int[] r = WmStyleStore.importText(ctx, text, c);
+        assertTrue("导入条数 " + r[0] + "/" + r[1], r[0] + r[1] > 0);
         // 导入即生效：配色、透明度、宽度都回到导出的那份
         assertEquals(0xFF123456, c.colorPrimary);
         assertEquals(0xFF654321, c.colorAccent);
         assertEquals(0.52f, c.opacity, 0.01f);
         assertEquals(0.31f, c.widthRatio, 0.01f);
-        assertEquals(-1, WmStyleStore.importText(ctx, "not json", c));
+        assertEquals(-1, WmStyleStore.importText(ctx, "not json", c)[0]);
+        // 再导一次同一份：同名一律覆盖，不再新增重复条目
+        int[] again = WmStyleStore.importText(ctx, text, c);
+        assertEquals(0, again[0]);
+        assertTrue(again[1] > 0);
         // 旧格式（纯样式数组）仍然能吃
         org.json.JSONArray arr = new org.json.JSONArray();
         org.json.JSONObject o = new org.json.JSONObject();
         o.put("name", "老备份");
         arr.put(o);
-        assertTrue(WmStyleStore.importText(ctx, arr.toString(), c) > 0);
+        assertTrue(WmStyleStore.importText(ctx, arr.toString(), c)[0] > 0);
         assertTrue(WmStyleStore.find(WmStyleStore.load(ctx), "老备份") != null);
     }
 
