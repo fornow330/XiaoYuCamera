@@ -1,9 +1,9 @@
 {
-  "versionCode": 46,
-  "versionName": "1.0.45",
+  "versionCode": 47,
+  "versionName": "1.0.46",
   "appName": "小羽水印相机",
-  "notes": "1. 新增照片台账：每拍一张自动记一条（时间/项目/区域/内容/校验码），相册页点「台账」可导成 CSV，Excel 双击就能开，做监理日报台账直接可用\n2. 影像记录 PDF 改成每页用该张照片自己的拍摄信息，不再全用最后一组配置\n3. 拍照页新增「3s」定时拍照，架好手机倒数 3 秒自动拍\n4. 音量键也能当快门用，戴手套、单手拍高处都方便\n5. 相册里缩略图改为按内存字节数缓存，照片多也不容易卡\n6. 修了相册列表把照片显示成数字 id、删除照片后台账残留等问题",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.45.apk",
+  "notes": "1. 加水印页新增「时间胶囊」：选好照片后点一下底部的 ⏱ 时间，就能改水印上的拍摄时间（先选日期，再选时分），改完预览立刻跟着变；长按胶囊恢复成原拍摄时间\n2. 改过时间的照片，文件名也跟着新时间走，相册里排序对得上\n3. 加水印保存时补上了页脚校验码，跟现场拍的照片一致\n4. 去掉了上一版加的 3 秒定时拍照",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.46.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1141898
+  "size": 1145994
 }

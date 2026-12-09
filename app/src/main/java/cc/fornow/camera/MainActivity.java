@@ -38,6 +38,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -72,8 +73,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private ProcessCameraProvider cameraProvider;
     private ShutterButton shutter;
     private TextView camHint;
-    private TextView timerBtn;
-    private boolean timerPending;
+    private TextView timeChip;
+
 
     private PhotoPreviewView photoView;
     private TextView viewHint;
@@ -248,14 +249,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         topBar.addView(flashBtn, new LinearLayout.LayoutParams(d(38), d(38)));
         gridBtn = camToolButton("▦", v -> toggleGrid());
         comboBtn = camToolButton("拼3", v -> toggleCombo());
-        timerBtn = camToolButton("3s", v -> shootDelayed(3));
-        timerBtn.setTextSize(12);
         topBar.addView(gridBtn);
         topBar.addView(comboBtn);
-        topBar.addView(timerBtn);
         rotTargets.add(gridBtn);
         rotTargets.add(comboBtn);
-        rotTargets.add(timerBtn);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP);
         tp.gravity = Gravity.TOP;
         wrap.addView(topBar, tp);
@@ -374,6 +371,26 @@ public class MainActivity extends Activity implements LifecycleOwner {
         hl.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         hl.topMargin = d(8);
         content.addView(viewHint, hl);
+
+        // 时间胶囊：便宜地改水印上的拍摄时间（补拍、补录常用）
+        timeChip = UiKit.text(this, "", 12, Color.WHITE, true);
+        timeChip.setGravity(Gravity.CENTER);
+        timeChip.setBackground(UiKit.round(0xCC0E1418, d(16)));
+        timeChip.setPadding(d(12), d(6), d(12), d(6));
+        timeChip.setVisibility(View.GONE);
+        timeChip.setOnClickListener(v -> editShotTime());
+        timeChip.setOnLongClickListener(v -> {
+            if (originalShotTime == null) return false;
+            photoView.time = originalShotTime;
+            updateTimeChip();
+            photoView.invalidate();
+            toast("已恢复原拍摄时间");
+            return true;
+        });
+        FrameLayout.LayoutParams tclp = new FrameLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        tclp.bottomMargin = d(12);
+        content.addView(timeChip, tclp);
 
         LinearLayout empty = new LinearLayout(this);
         empty.setOrientation(LinearLayout.VERTICAL);
@@ -508,6 +525,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private Uri lastPhotoUri = null;
 
+    /** 原来的拍摄时间，用来「恢复」 */
+    private Date originalShotTime;
+
     private void loadPhotoForAdd(final Uri uri) {
         io.execute(() -> {
             Bitmap bmp = decodeUri(uri, 2560);
@@ -522,13 +542,56 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 if (drawLayer != null) { drawLayer.clearAll(); setInkMode(false); }
                 photoView.setBmp(bmp);
                 photoView.time = dt;
+                originalShotTime = dt;
+                updateTimeChip();
                 if (old != null && old != bmp) old.recycle();
                 photoView.setVisibility(View.VISIBLE);
                 viewHint.setVisibility(uiLandscape ? View.GONE : View.VISIBLE);
                 addEmpty.setVisibility(View.GONE);
                 addBottom.setVisibility(View.VISIBLE);
+                timeChip.setVisibility(View.VISIBLE);
             });
         });
+    }
+
+    private void updateTimeChip() {
+        if (timeChip == null) return;
+        if (photoView == null || photoView.bmp == null) {
+            timeChip.setVisibility(View.GONE);
+            return;
+        }
+        Date t = photoView.time != null ? photoView.time : new Date();
+        String s = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(t);
+        boolean changed = originalShotTime != null && Math.abs(t.getTime() - originalShotTime.getTime()) > 1000;
+        timeChip.setText((changed ? "⏱ " : "⏱ ") + s + (changed ? " · 已改" : " · 点一下改时间"));
+    }
+
+    /** 点时间胶囊：先选日期，再选时分，改完立刻刷新预览 */
+    private void editShotTime() {
+        if (photoView == null || photoView.bmp == null) {
+            toast("先选一张照片");
+            return;
+        }
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(photoView.time != null ? photoView.time : new Date());
+        android.app.DatePickerDialog dp = new android.app.DatePickerDialog(this,
+                (view, year, month, day) -> {
+                    cal.set(Calendar.YEAR, year);
+                    cal.set(Calendar.MONTH, month);
+                    cal.set(Calendar.DAY_OF_MONTH, day);
+                    new android.app.TimePickerDialog(this, (tv, hour, minute) -> {
+                        cal.set(Calendar.HOUR_OF_DAY, hour);
+                        cal.set(Calendar.MINUTE, minute);
+                        photoView.time = new Date(cal.getTimeInMillis());
+                        updateTimeChip();
+                        photoView.invalidate();
+                        toast("时间已改为 " + new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
+                                .format(photoView.time));
+                    }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), true).show();
+                },
+                cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH));
+        dp.setTitle("选择日期（水印上的时间是这张照片的）");
+        dp.show();
     }
 
     @Override
@@ -1277,29 +1340,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
         return super.dispatchKeyEvent(e);
     }
 
-    /** 定时拍照：3 秒倒计时后自动按快门，架子上一人拍多人、拍高处都方便 */
-    private void shootDelayed(int sec) {
-        if (imageCapture == null) {
-            toast("相机还没准备好，稍等一下");
-            return;
-        }
-        if (timerPending) return;          // 连点只算一次
-        timerPending = true;
-        final int[] left = {sec};
-        final Runnable[] tick = new Runnable[1];
-        tick[0] = () -> {
-            if (left[0] <= 0) {
-                timerPending = false;
-                if (shutter == null || shutter.btnEnabled()) shoot();
-                return;
-            }
-            toast("倒计时 " + left[0] + " 秒");
-            left[0]--;
-            main.postDelayed(tick[0], 1000);
-        };
-        tick[0].run();
-    }
-
     private void shoot() {
         if (imageCapture == null) {
             toast("相机还没准备好，稍等一下");
@@ -1538,7 +1578,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             return;
         }
         final Date t = photoView.time != null ? photoView.time : new Date();
-        final String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".jpg";
+        // 文件名跟着水印上的时间走，改了时间相册里排序才对得上
+        final String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(t) + ".jpg";
         toast("正在保存…");
         final WmConfig snap = cfg.copy();
         final Bitmap LogoS = LogoStore.load(this);
@@ -1546,6 +1587,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             Bitmap mutable = src.copy(Bitmap.Config.ARGB_8888, true);
             if (mutable == null) return;
             final int ow = mutable.getWidth(), oh = mutable.getHeight();
+            snap.verifyCode = verifyOf(ow, oh, fmt.format(t), snap);
             Canvas cv = new Canvas(mutable);
             // 先把标注烧上去，再压水印，水印始终清楚
             final java.util.List<DrawLayer.Stroke> ink = new java.util.ArrayList<>(drawLayer.strokes());
