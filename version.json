@@ -1,9 +1,9 @@
 {
-  "versionCode": 58,
-  "versionName": "1.0.57",
+  "versionCode": 59,
+  "versionName": "1.0.58",
   "appName": "小羽水印相机",
-  "notes": "1. 新增「文字补录」：现场漏拍、晚上没灯拍不了的时候，台账里直接登记一条（区域/内容/问题），不用非得有照片\n2. 补录的记录在列表里标「【补录】」和「无照片」，一眼能分清哪些是拍的、哪些是登记的文字\n3. 补录同样进 CSV 导出、进施工记录日报，项目部要的那份日报不会因为漏拍而少一条\n4. 点补录的记录会明确提示「这条是文字补录，没有照片」",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.57.apk",
+  "notes": "1. 生成影像记录报告不用再一张张勾了：点「报告」先选范围——全部照片 / 近 7 天 / 今天 / 手动挑选\n2. 选范围后会先告诉你「将生成 N 页」（每页一张照片），确认了再动笔，不会白等\n3. 手动挑选模式保留，默认前 20 张已勾上，想删哪张取消勾选就行\n4. 相册列表一次查询把入库时间也带回来，按日期切段不再重新查库",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.58.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1158358
 }

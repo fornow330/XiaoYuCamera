@@ -36,6 +36,8 @@ public class GalleryActivity extends Activity {
     private final List<Uri> items = new ArrayList<>();
     /** 与 items 对应的文件名，一次查询带出来，后面不再逐张查库 */
     private final List<String> names = new ArrayList<>();
+    /** 与 items 对应的入库时间，用「按日期整段选」时不重新查库 */
+    private final List<Long> times = new ArrayList<>();
     private TextView titleView;
     private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(24 * 1024) {
         @Override
@@ -164,14 +166,15 @@ public class GalleryActivity extends Activity {
     private void reload() {
         items.clear();
         names.clear();
+        times.clear();
         Cursor c = null;
         try {
             Uri q = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
             String[] proj = Build.VERSION.SDK_INT >= 29
                     ? new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH,
-                    MediaStore.Images.Media.DISPLAY_NAME}
+                    MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED}
                     : new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.DATA,
-                    MediaStore.Images.Media.DISPLAY_NAME};
+                    MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED};
             String where = Build.VERSION.SDK_INT >= 29
                     ? MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
                     : MediaStore.Images.Media.DATA + " LIKE ?";
@@ -184,6 +187,8 @@ public class GalleryActivity extends Activity {
                     items.add(ContentUris.withAppendedId(q, id));
                     String nm = c.getString(2);
                     names.add(nm == null ? "" : nm);
+                    // DATE_ADDED 是秒，转成毫秒，后面按今天/近7天切段
+                    times.add(c.getLong(3) * 1000L);
                 }
             }
         } catch (Throwable ignored) {
@@ -211,6 +216,39 @@ public class GalleryActivity extends Activity {
             toast("还没有照片");
             return;
         }
+        // 先按整段选，省得几十张一张张勾；想个别挑就进手动模式
+        final String[] scopes = {"全部照片", "近 7 天", "今天", "手动挑选（逐张勾）"};
+        new AlertDialog.Builder(this)
+                .setTitle("生成影像记录报告")
+                .setItems(scopes, (d, which) -> {
+                    if (which == 3) {
+                        pickManually();
+                        return;
+                    }
+                    long from = which == 0 ? 0L
+                            : which == 1 ? startOfToday() - 6L * 24 * 3600 * 1000
+                            : startOfToday();
+                    List<Uri> picked = new ArrayList<>();
+                    for (int i = 0; i < items.size(); i++) {
+                        if (times.size() > i && times.get(i) >= from) picked.add(items.get(i));
+                        if (picked.size() >= 40) break;
+                    }
+                    if (picked.isEmpty()) {
+                        toast("这个范围内没有照片");
+                        return;
+                    }
+                    new AlertDialog.Builder(this)
+                            .setTitle("将生成 " + picked.size() + " 页")
+                            .setMessage("每页一张照片，A4 竖版。范围外想加的照片可以用「手动挑选」。")
+                            .setPositiveButton("开始生成", (dd, ww) -> makeReport(picked))
+                            .setNegativeButton("取消", null)
+                            .show();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void pickManually() {
         final int max = Math.min(items.size(), 40);
         final boolean[] sel = new boolean[max];
         String[] names = new String[max];
