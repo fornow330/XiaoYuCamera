@@ -1,9 +1,9 @@
 {
-  "versionCode": 90,
-  "versionName": "1.0.89",
+  "versionCode": 91,
+  "versionName": "1.0.90",
   "appName": "小羽水印相机",
-  "notes": "1. 改：全 App 提示统一改成取景框最上面的透明文字（无底色、带描边阴影），两秒淡出；深色/浅色模式自动换字色\n2. 新：视频/批量处理时顶部常驻一行「正在视频加水印 37%」，点它弹出进度框（可取消、可转后台处理）\n3. 改：编辑页、台账、相册里的系统 Toast 也换成了同一条顶部提示",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.89.apk",
+  "notes": "1. 改：透明提示下移到灰条下面，不再和标题/按钮叠字；横屏时提示贴顶居中、留一点边距\n2. 改：顶部灰条更透（80% → 50%），更不挡取景\n3. 说明：上一版的透明提示、常驻「正在视频加水印 x%」点击弹框都保留",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.90.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1170678
 }

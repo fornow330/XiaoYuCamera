@@ -241,7 +241,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         tipBar.setVisibility(View.GONE);
         FrameLayout.LayoutParams tpp = new FrameLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        tpp.topMargin = d(10);
+        tpp.topMargin = desiredTipTop(d(48));
         shell.addView(tipBar, tpp);
 
         taskTip = UiKit.text(this, "", 14, UiKit.hintFg(), true);
@@ -252,7 +252,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         taskTip.setVisibility(View.GONE);
         FrameLayout.LayoutParams tkp = new FrameLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        tkp.topMargin = d(10);
+        tkp.topMargin = desiredTipTop(d(48));
         shell.addView(taskTip, tkp);
 
         setContentView(shell);
@@ -340,7 +340,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setBackgroundColor(0xCC0B0E12);
+        topBar.setBackgroundColor(0x800B0E12);
         topBar.setPadding(d(16), d(8), d(16), d(8));
         titleView = UiKit.text(this, "小羽水印\n相机", 12, 0xFFFFFFFF, true);
         TextView t1 = titleView;
@@ -372,6 +372,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP);
         tp.gravity = Gravity.TOP;
         wrap.addView(topBar, tp);
+        // 提示跟着灰条走，横竖屏都落在灰条下方，不再压字
+        topBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int h = b - t;
+            if (h > 0) applyTipTopMargin(desiredTipTop(h));
+        });
 
 
         holder.addView(wrap, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH, Gravity.CENTER));
@@ -2557,6 +2562,28 @@ public class MainActivity extends Activity implements LifecycleOwner {
         taskTip.setOnClickListener(v -> {
             if (taskTipAction != null) taskTipAction.run();
         });
+    }
+
+    /** 竖屏落在灰条下方，横屏贴顶只留一点空隙 */
+    private int desiredTipTop(int topBarHeight) {
+        boolean land = getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        return land ? d(12) : topBarHeight + d(8);
+    }
+
+    /** 提示条的上边距：灰条高度 + 一点空隙 */
+    private void applyTipTopMargin(int px) {
+        for (TextView t : new TextView[]{tipBar, taskTip}) {
+            if (t == null) continue;
+            android.view.ViewGroup.LayoutParams p = t.getLayoutParams();
+            if (p instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) p;
+                if (lp.topMargin != px) {
+                    lp.topMargin = px;
+                    t.setLayoutParams(lp);
+                }
+            }
+        }
     }
 
     private void hideTaskTip() {
