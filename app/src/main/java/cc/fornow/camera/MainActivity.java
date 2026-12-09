@@ -818,10 +818,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
         super.onResume();
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);
         appForeground = true;
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
-                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2009);
+        // 后台跑完的结果，等回到前台再弹出来
+        if (!pendingNotices.isEmpty()) {
+            java.util.ArrayList<Runnable> list = new java.util.ArrayList<>(pendingNotices);
+            pendingNotices.clear();
+            for (final Runnable r : list) main.postDelayed(r, 250);
         }
         if (orientListener != null) orientListener.enable();
         if (currentPage == PAGE_CAM) refreshWeatherIfNeeded();
@@ -881,34 +882,54 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private boolean previewPending;
     /** 应用是否在前台：切走了就用系统通知提醒结果 */
     private boolean appForeground;
-    private static final String CH_DONE = "wm_done";
-    private static final int NOTIFY_ID = 1001;
+    /** 在后台跑完的结果，攒着，回到 App 立刻弹窗提醒（不用通知权限） */
+    private final java.util.ArrayList<Runnable> pendingNotices = new java.util.ArrayList<>();
 
-    /** 处理完成时如果人在别的 App，就发一条通知，回来能看到 */
-    private void notifyDone(String title, String text) {
-        try {
-            android.app.NotificationManager nm =
-                    (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            if (nm == null) return;
-            if (Build.VERSION.SDK_INT >= 26) {
-                nm.createNotificationChannel(new android.app.NotificationChannel(
-                        CH_DONE, "处理完成提醒", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+    /** 处理完成提醒：人在这就当场弹，人切走了就等回来弹 */
+    private void noticeDone(String title, String text, Runnable onOpen) {
+        if (appForeground && !isFinishing() && !isDestroyed()) {
+            showDoneDialog(title, text, onOpen);
+        } else {
+            pendingNotices.add(() -> showDoneDialog(title, text, onOpen));
+        }
+    }
+
+    private void showDoneDialog(String title, String text, Runnable onOpen) {
+        if (isFinishing() || isDestroyed()) return;
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(text)
+                .setPositiveButton("知道了", null);
+        if (onOpen != null) b.setNeutralButton("打开看看", (d, w) -> {
+            d.dismiss();
+            try {
+                onOpen.run();
+            } catch (Throwable ignored) {
             }
-            Intent open = new Intent(this, MainActivity.class);
-            open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, 0, open,
-                    Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0);
-            android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26
-                    ? new android.app.Notification.Builder(this, CH_DONE)
-                    : new android.app.Notification.Builder(this);
-            b.setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(title)
-                    .setContentText(text)
-                    .setAutoCancel(true)
-                    .setContentIntent(pi);
-            nm.notify(NOTIFY_ID, b.build());
+        });
+        b.show();
+    }
+
+    private android.os.PowerManager.WakeLock taskWake;
+
+    /** 允许后台跑：拿一把不灭屏的锁，切走或被锁屏也不至于被冻住 */
+    private void holdTaskWake(String tag) {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            if (pm == null) return;
+            taskWake = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, tag);
+            taskWake.setReferenceCounted(false);
+            taskWake.acquire(20 * 60 * 1000L);
         } catch (Throwable ignored) {
         }
+    }
+
+    private void releaseTaskWake() {
+        try {
+            if (taskWake != null && taskWake.isHeld()) taskWake.release();
+        } catch (Throwable ignored) {
+        }
+        taskWake = null;
     }
 
     private final Runnable previewRefresh = () -> {
@@ -1912,18 +1933,23 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 new java.util.concurrent.atomic.AtomicBoolean(false);
         final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
                 .setTitle("视频加水印")
-                .setMessage("正在处理 0%\n请别切到后台或锁屏，切走可能被系统中断；完成会通知你")
+                .setMessage("正在处理 0%")
                 .setNegativeButton("取消", (d, w) -> cancel.set(true))
+                .setNeutralButton("后台处理", (d, w) -> {
+                    d.dismiss();
+                    toast("已转入后台处理，可以切走了，回来会弹结果");
+                })
                 .setCancelable(false)
                 .create();
         dlg.show();
+        holdTaskWake("小羽水印:视频");
         final WmConfig snap = cfg.copy();
         new Thread(() -> VideoWatermark.run(this, uri, snap, cancel, new VideoWatermark.Callback() {
             @Override public void onProgress(int percent, String msg) {
                 main.post(() -> {
                     // 用户中途退出页面时对话框早没了，再动它会抛 BadToken 崩掉
                     if (isFinishing() || isDestroyed() || !dlg.isShowing()) return;
-                    dlg.setMessage(msg + "\n请别切后台或锁屏，完成会通知你");
+                    dlg.setMessage(msg);
                 });
             }
 
@@ -1932,16 +1958,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     if (isFinishing() || isDestroyed()) return;
                     if (dlg.isShowing()) dlg.dismiss();
                     toast(msg);
-                    if (!appForeground) notifyDone(ok ? "视频加水印完成" : "视频加水印失败", msg);
-                    if (ok && out != null) {
+                    releaseTaskWake();
+                    final Uri open = ok ? out : null;
+                    noticeDone(ok ? "视频加水印完成" : "视频加水印失败", msg, open == null ? null : () -> {
                         try {
                             Intent v = new Intent(Intent.ACTION_VIEW);
-                            v.setDataAndType(out, "video/mp4");
+                            v.setDataAndType(open, "video/mp4");
                             v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                             startActivity(v);
                         } catch (Throwable ignored) {
                         }
-                    }
+                    });
                 });
             }
         }), "video-wm").start();
@@ -1988,11 +2015,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
         final boolean[] stop = {false};
         final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
                 .setTitle("批量加水印")
-                .setMessage("准备中…（共 " + uris.size() + " 张）\n处理时请别切后台、别锁屏，完成会通知你")
+                .setMessage("准备中…（共 " + uris.size() + " 张）")
                 .setNegativeButton("取消", (d, w) -> stop[0] = true)
+                .setNeutralButton("后台处理", (d, w) -> {
+                    d.dismiss();
+                    toast("已转入后台处理，可以切走了，回来会弹结果");
+                })
                 .setCancelable(false)
                 .create();
         dlg.show();
+        holdTaskWake("小羽水印:批量");
         bulkExec.execute(() -> {
             int ok = 0, fail = 0;
             for (int i = 0; i < uris.size(); i++) {
@@ -2045,7 +2077,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 String msg = stopped ? ("已取消，已完成 " + o + " 张")
                         : ("批量完成：成功 " + o + " 张，失败 " + f + " 张");
                 toast(msg);
-                if (!appForeground) notifyDone("批量加水印完成", msg);
+                releaseTaskWake();
+                noticeDone("批量加水印", msg, null);
             });
         });
     }

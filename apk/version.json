@@ -1,9 +1,9 @@
 {
-  "versionCode": 88,
-  "versionName": "1.0.87",
+  "versionCode": 89,
+  "versionName": "1.0.88",
   "appName": "小羽水印相机",
-  "notes": "1. 修：视频加水印出来是 0 秒黑屏——喂给编码器的每帧写成了 0 字节空缓冲，编码器当成空帧；现在按真实字节数提交，并补上不支持 Image 的机型的手工 YUV 通道\n2. 修：竖拍视频加水印后画面被压扁（旋转 90 度时没交换输出宽高），顺带修掉每帧旋转后旧位图没回收导致的吃内存\n3. 改：批量加水印不再点一张就开跑，先告诉你选了几张，可以「继续添加」再选一批，确认后才一起处理\n4. 新：处理期间提示「请别切后台、别锁屏」，切走后完成会用系统通知提醒你回来收图",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.87.apk",
+  "notes": "1. 新：视频/批量处理框加了「后台处理」按钮，点了就能切走，处理在后台继续跑（带唤醒锁，锁屏也不中断）\n2. 改：完成提醒改成弹窗——人在 App 里当场弹，切走了就等你回到 App 立刻弹，不再依赖通知权限（这版已移除通知权限申请）\n3. 说明：上一版修的 0 秒黑屏、竖拍压扁、批量确认仍在",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.88.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1171970
+  "size": 1166582
 }
