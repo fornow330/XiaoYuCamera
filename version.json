@@ -1,9 +1,9 @@
 {
-  "versionCode": 64,
-  "versionName": "1.0.63",
+  "versionCode": 65,
+  "versionName": "1.0.64",
   "appName": "小羽水印相机",
-  "notes": "1. 栏目排序沿用原来的长按拖动，没加箭头按钮：长按任意一行拿起来，拖到目标行上松手即可换位\n2. 长按拿起时加了一次触感反馈，不用盯着屏幕也知道已经开始拖了\n3. 落位后直接告诉你「某某栏目已排到第 N 位」，不用自己数顺序\n4. 位次只按当前模板真正显示出来的栏目计数，跟屏幕上看到的一致",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.63.apk",
+  "notes": "1. 连拍不再丢张：相机拍完立刻放开快门，烧水印和写盘在后台排队，不再因为保存慢把连拍节流掉\n2. 增加 6 秒兜底：相机回调万一没回来，快门会自动恢复并提示，不会卡在按不动的状态\n3. 连拍时不再逐张弹「已保存」，松手才统一报张数，画面不被提示遮住\n4. 后台同时存盘超过 3 张会提示稍等半秒，避免连拍把内存堆爆",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.64.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1158362
+  "size": 1158358
 }

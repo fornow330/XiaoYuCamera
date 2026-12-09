@@ -53,6 +53,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private LifecycleRegistry lifecycleRegistry;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    /** 正在烧水印+写盘的张数：超过 3 张就先不让拍，免得连拍把内存堆爆 */
+    private final java.util.concurrent.atomic.AtomicInteger savingCount =
+            new java.util.concurrent.atomic.AtomicInteger();
+    /** 单次拍照的兜底定时器：相机回调没回来也不会把快门永久锁死 */
+    private Runnable shotGuard;
     /** 更新检查单独一条线程，避免 6 秒超时卡住拍照保存 */
     private final ExecutorService updExec = Executors.newSingleThreadExecutor();
 
@@ -1571,8 +1576,20 @@ public class MainActivity extends Activity implements LifecycleOwner {
             toast("相机还没准备好，稍等一下");
             return;
         }
+        if (savingCount.get() >= 3) {
+            toast("上一张还在存，稍等半秒");
+            return;
+        }
         vibrateTap();
         shutter.setBtnEnabled(false);
+        if (shotGuard != null) main.removeCallbacks(shotGuard);
+        shotGuard = () -> {
+            if (shutter != null && !shutter.btnEnabled()) {
+                shutter.setBtnEnabled(true);
+                toast("这次拍照没应答，快门已恢复，可以再按");
+            }
+        };
+        main.postDelayed(shotGuard, 6000);
         // 拍前刷一次经纬度，写进「经纬度」栏
         String g = WeatherFetcher.geoText(this);
         if (!g.isEmpty() && cfg.hasRow(WmConfig.ID_LOC)) {
@@ -1586,10 +1603,18 @@ public class MainActivity extends Activity implements LifecycleOwner {
         imageCapture.takePicture(opts, io, new ImageCapture.OnImageSavedCallback() {
             @Override
             public void onImageSaved(@NonNull ImageCapture.OutputFileResults outputFileResults) {
+                if (shotGuard != null) main.removeCallbacks(shotGuard);
+                // 相机已经把这张写进临时文件，快门立刻放开：后面的烧印和存盘在后台排队，
+                // 不再因为"保存慢"把连拍节流掉
+                main.post(() -> {
+                    if (shutter != null) shutter.setBtnEnabled(true);
+                });
                 if (comboMode) {
+                    // 拼图模式单独走，不动 savingCount，否则计数只增不减
                     handleComboShot(f);
                     return;
                 }
+                savingCount.incrementAndGet();
                 final String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
                         .format(new Date()) + ".jpg";
                 burnAndSave(f, name, true);
@@ -1597,9 +1622,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
             @Override
             public void onError(@NonNull ImageCaptureException exception) {
+                if (shotGuard != null) main.removeCallbacks(shotGuard);
                 main.post(() -> {
-                    shutter.setBtnEnabled(true);
-                    toast("拍照失败：" + exception.getMessage());
+                    if (shutter != null) shutter.setBtnEnabled(true);
+                    // 连拍时别一句话刷十遍
+                    if (!burstHeld) toast("拍照失败：" + exception.getMessage());
                 });
             }
         });
@@ -1863,6 +1890,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (bmp == null) {
                 //noinspection ResultOfMethodCallIgnored
                 srcFile.delete();
+                savingCount.decrementAndGet();
                 main.post(() -> {
                     shutter.setBtnEnabled(true);
                     toast("照片读取失败");
@@ -1918,10 +1946,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
             }
 
             final boolean success = ok;
+            savingCount.decrementAndGet();
             main.post(() -> {
-                shutter.setBtnEnabled(true);
+                if (shutter != null) shutter.setBtnEnabled(true);
                 if (success) {
-                    toast("已保存到相册 · 我的图片/小羽水印相机");
+                    // 连拍时每张都弹一句就看不见画面了，等松手统一报张数
+                    if (!burstHeld) toast("已保存到相册 · 我的图片/小羽水印相机");
                     loadLatestThumb();
                 }
             });
