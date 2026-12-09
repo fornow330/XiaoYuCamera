@@ -55,6 +55,48 @@ public class VideoWatermark {
         }
     }
 
+    /** 能读出时长和宽高才算成品正常，坏的视频就别塞进相册 */
+    private static boolean playable(File f) {
+        android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+        try {
+            r.setDataSource(f.getAbsolutePath());
+            String dur = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+            String w = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+            if (dur == null || w == null) return false;
+            return Long.parseLong(dur) > 0;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            try {
+                r.release();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /** 只保留封装真正需要的字段，源格式里多余的键会让 muxer 生成的 esds 不合法 */
+    private static MediaFormat cleanAudioFormat(MediaFormat src) {
+        try {
+            String mime = src.getString(MediaFormat.KEY_MIME);
+            int sr = src.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+            int ch = src.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+            MediaFormat out = MediaFormat.createAudioFormat(mime, sr, ch);
+            if (src.containsKey("csd-0")) {
+                ByteBuffer csd = src.getByteBuffer("csd-0");
+                if (csd != null) out.setByteBuffer("csd-0", csd);
+            }
+            if (src.containsKey(MediaFormat.KEY_AAC_PROFILE)) {
+                out.setInteger(MediaFormat.KEY_AAC_PROFILE, src.getInteger(MediaFormat.KEY_AAC_PROFILE));
+            }
+            if (src.containsKey(MediaFormat.KEY_BIT_RATE)) {
+                out.setInteger(MediaFormat.KEY_BIT_RATE, src.getInteger(MediaFormat.KEY_BIT_RATE));
+            }
+            return out;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /** 清掉上次失败留下的临时视频（超过 6 小时的） */
     public static void cleanCache(Context c) {
         try {
@@ -127,7 +169,16 @@ public class VideoWatermark {
                 break;
             }
         }
-        if (aTrack >= 0) aEx.selectTrack(aTrack);
+        if (aTrack >= 0) {
+            aEx.selectTrack(aTrack);
+            MediaFormat clean = cleanAudioFormat(aFmt);
+            if (clean == null) {
+                aTrack = -1;
+                aFmt = null;
+            } else {
+                aFmt = clean;
+            }
+        }
 
         MediaCodec dec = null, enc = null;
         MediaMuxer mux = null;
@@ -153,7 +204,15 @@ public class VideoWatermark {
                 MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
 
         int aTrackOut = -1;
-        if (aFmt != null) aTrackOut = mux.addTrack(aFmt);
+        if (aFmt != null) {
+            try {
+                aTrackOut = mux.addTrack(aFmt);
+            } catch (Throwable t) {
+                // 音频塞不进去就干脆不要音轨，先保证视频能打开
+                aTrackOut = -1;
+                aFmt = null;
+            }
+        }
         int vTrackOut = -1;
         boolean muxStarted = false;
 
@@ -164,6 +223,8 @@ public class VideoWatermark {
 
         boolean decEos = false, encEos = false, encEosSent = false;
         int frames = 0;
+        long lastPts = -1;
+        long basePts = -1;
 
         // 同一尺寸的输出位图和画布整段复用；时间文本按秒缓存，格式化器只建一次
         out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
@@ -242,20 +303,26 @@ public class VideoWatermark {
             // ---------- 取编码输出 ----------
             int eIdx = enc.dequeueOutputBuffer(info, 0);
             while (eIdx >= 0) {
-                if (info.size > 0 || (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+                boolean isCfg = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
+                // 配置样本（SPS/PPS）已经随 addTrack 的 csd 写进轨道，再当帧写会导致播放器解析失败
+                if (!isCfg && info.size > 0) {
                     if (vTrackOut < 0) {
                         MediaFormat ef = enc.getOutputFormat();
                         vTrackOut = mux.addTrack(ef);
                         mux.start();
                         muxStarted = true;
                     }
-                    if (info.size > 0) {
-                        ByteBuffer bb = enc.getOutputBuffer(eIdx);
-                        if (bb != null) {
-                            bb.position(info.offset);
-                            bb.limit(info.offset + info.size);
-                            mux.writeSampleData(vTrackOut, bb, info);
-                        }
+                    // 有些视频起点时间戳不是 0，直接写进去会让封装时长错乱，先归零
+                    if (basePts < 0) basePts = info.presentationTimeUs;
+                    long pts = info.presentationTimeUs - basePts;
+                    if (pts <= lastPts) pts = lastPts + 1_000;
+                    lastPts = pts;
+                    info.presentationTimeUs = pts;
+                    ByteBuffer bb = enc.getOutputBuffer(eIdx);
+                    if (bb != null) {
+                        bb.position(info.offset);
+                        bb.limit(info.offset + info.size);
+                        mux.writeSampleData(vTrackOut, bb, info);
                     }
                 }
                 enc.releaseOutputBuffer(eIdx, false);
@@ -269,6 +336,7 @@ public class VideoWatermark {
 
         // ---------- 搬运音频 ----------
         if (aFmt != null && muxStarted) {
+            long baseA = -1;
             ByteBuffer aBuf = ByteBuffer.allocate(256 * 1024);
             while (true) {
                 int size = aEx.readSampleData(aBuf, 0);
@@ -276,11 +344,17 @@ public class VideoWatermark {
                 MediaCodec.BufferInfo ai = new MediaCodec.BufferInfo();
                 ai.offset = 0;
                 ai.size = size;
-                ai.presentationTimeUs = aEx.getSampleTime();
+                if (baseA < 0) baseA = aEx.getSampleTime();
+                ai.presentationTimeUs = Math.max(0, aEx.getSampleTime() - baseA);
                 ai.flags = aEx.getSampleFlags();
-                mux.writeSampleData(aTrackOut, aBuf, ai);
+                if (aTrackOut >= 0) mux.writeSampleData(aTrackOut, aBuf, ai);
                 aEx.advance();
             }
+        }
+
+        // ---------- 自检 ----------
+        if (!playable(cacheFile)) {
+            throw new Exception("这台机器的编码器输出异常，生成的视频打不开");
         }
 
         // ---------- 落盘到相册/视频 ----------
@@ -403,6 +477,9 @@ public class VideoWatermark {
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
             v.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
             v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/小羽水印相机");
+            if (Build.VERSION.SDK_INT >= 29) {
+                v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            }
             ContentResolver cr = ctx.getContentResolver();
             Uri out = cr.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
             if (out == null) throw new Exception("创建视频文件失败");
@@ -412,6 +489,11 @@ public class VideoWatermark {
                 int n;
                 while ((n = is.read(buf)) > 0) os.write(buf, 0, n);
                 os.flush();
+            }
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues done = new ContentValues();
+                done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                cr.update(out, done, null, null);
             }
             return out;
         } else {

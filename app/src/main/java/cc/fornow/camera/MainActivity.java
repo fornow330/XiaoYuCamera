@@ -883,6 +883,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
         tipBar = null;
         taskTip = null;
         taskTipAction = null;
+        tipShowing = false;
+        tipQueue.clear();
         io.shutdown();
         bulkExec.shutdownNow();
         updExec.shutdownNow();
@@ -2568,23 +2570,60 @@ public class MainActivity extends Activity implements LifecycleOwner {
      * 全 App 统一提示：取景框顶部居中、透明底、两秒淡出。
      * 原来底部 Toast 会盖住快门，现在一律走这一条。
      */
+    /** 普通提示排队用：同时最多两条（任务提示 + 一条临时提示），多的等着 */
+    private final java.util.ArrayDeque<String> tipQueue = new java.util.ArrayDeque<>();
+    private boolean tipShowing;
+    private int tipBaseTop = -1;
+
     private void tip(String msg) {
         if (msg == null || msg.isEmpty()) return;
         if (tipBar == null) {
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
             return;
         }
-        tipBar.setVisibility(View.VISIBLE);
+        if (tipShowing) {
+            // 已经有一条在显示，先排队，等它淡出再顶上
+            if (tipQueue.size() < 4 && !tipQueue.contains(msg)) tipQueue.add(msg);
+            return;
+        }
+        showTipNow(msg);
+    }
+
+    private void showTipNow(String msg) {
+        if (tipBar == null || isFinishing() || isDestroyed()) return;
+        tipShowing = true;
         tipBar.setText(msg);
         tipBar.setVisibility(View.VISIBLE);
+        placeTipBar();
+        tipBar.animate().cancel();
         tipBar.setAlpha(0f);
         tipBar.animate().alpha(1f).setDuration(120).start();
         if (tipHide != null) main.removeCallbacks(tipHide);
         tipHide = () -> tipBar.animate().alpha(0f).setDuration(220)
                 .withEndAction(() -> {
+                    tipShowing = false;
                     if (tipBar != null) tipBar.setVisibility(View.GONE);
+                    drainTipQueue();
                 }).start();
         main.postDelayed(tipHide, 1900);
+    }
+
+    private void drainTipQueue() {
+        if (isFinishing() || isDestroyed() || tipBar == null) return;
+        String next = tipQueue.poll();
+        if (next != null) main.postDelayed(() -> showTipNow(next), 80);
+    }
+
+    /** 任务提示占第一行时，普通提示往下让一行 */
+    private void placeTipBar() {
+        if (tipBar == null) return;
+        int base = tipBaseTop >= 0 ? tipBaseTop : d(58);
+        int off = 0;
+        if (taskTip != null && taskTip.getVisibility() == View.VISIBLE) {
+            taskTip.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            off = taskTip.getMeasuredHeight() + d(4);
+        }
+        setTopMargin(tipBar, base + off);
     }
 
     private void toast(String msg) {
@@ -2604,6 +2643,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         taskTipAction = onClick;
         taskTip.setText(text);
         taskTip.setVisibility(View.VISIBLE);
+        if (tipShowing) placeTipBar();
         taskTip.setOnClickListener(v -> {
             if (taskTipAction != null) taskTipAction.run();
         });
@@ -2618,8 +2658,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /** 提示条的上边距：灰条高度 + 一点空隙 */
     private void applyTipTopMargin(int px) {
-        setTopMargin(tipBar, px);
+        tipBaseTop = px;
         setTopMargin(taskTip, px);
+        if (tipShowing) placeTipBar();
+        else setTopMargin(tipBar, px);
     }
 
     private void setTopMargin(TextView t, int px) {
@@ -2640,6 +2682,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             taskTip.setVisibility(View.GONE);
             taskTip.setOnClickListener(null);
         }
+        if (tipShowing) placeTipBar();
     }
 
     @Override

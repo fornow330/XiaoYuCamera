@@ -1,9 +1,9 @@
 {
-  "versionCode": 96,
-  "versionName": "1.0.95",
+  "versionCode": 98,
+  "versionName": "1.0.96",
   "appName": "小羽水印相机",
-  "notes": "1. 修：切走再回来时如果同时有几条处理结果，原来会叠成一摞弹窗；现在排队弹，关掉一个再弹下一个\n2. 修：深色模式切换导致界面重建期间完成的视频/批量任务，提醒不再丢——重新拿到焦点时会补弹\n3. 修：视频处理失败时复用的输出位图原来会漏掉，现在异常路径也回收\n4. 修：连续快速提示会卡在半透明字，现在先取消上一条动画再显示",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.95.apk",
+  "notes": "1. 修：视频加水印的成品「无法播放」——三个原因一起处理：编码器的 SPS/PPS 配置帧被当成普通帧写进了视频轨、音轨直接沿用源文件格式导致 esds 不合法、源视频起始时间戳不是 0 导致封装时长错乱\n2. 修：保存前先用系统解码器自检一遍，成品打不开就直接报错，不再把坏视频塞进相册\n3. 改：顶部提示同一时间最多两条（任务进度占第一行、临时提示让到第二行），多条提示自动排队，不会叠字、不会互相盖住",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.96.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1170678
 }
