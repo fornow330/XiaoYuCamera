@@ -304,6 +304,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         shutter = new ShutterButton(this);
         shutter.setLayoutParams(new LinearLayout.LayoutParams(d(74), d(74)));
         shutter.setOnClickListener(v -> shoot());
+        shutter.setOnHold(new ShutterButton.OnHold() {
+            @Override public void onHoldStart() { startBurst(); }
+            @Override public void onHoldEnd() { stopBurst(); }
+        });
         ctl.addView(shutter);
 
         TextView flip = UiKit.text(this, "前后摄", 15, 0xFFFFFFFF, false);
@@ -1455,6 +1459,39 @@ public class MainActivity extends Activity implements LifecycleOwner {
         return super.dispatchKeyEvent(e);
     }
 
+    /** 连拍：按住快门连续拍，松手停 */
+    private boolean burstHeld;
+    private int burstCount;
+    private final Runnable burstTick = new Runnable() {
+        @Override public void run() {
+            if (!burstHeld) return;
+            if (shutter != null && shutter.btnEnabled()) shoot();
+            main.postDelayed(this, 850);
+        }
+    };
+
+    private void startBurst() {
+        if (comboMode) {
+            toast("拼图模式下不能连拍，先关掉「拼3」");
+            return;
+        }
+        burstHeld = true;
+        burstCount = 0;
+        if (camHint != null) camHint.setText("连拍中…");
+        main.removeCallbacks(burstTick);
+        if (shutter != null && shutter.btnEnabled()) shoot();
+        main.postDelayed(burstTick, 850);
+    }
+
+    private void stopBurst() {
+        if (!burstHeld) return;
+        burstHeld = false;
+        main.removeCallbacks(burstTick);
+        if (camHint != null) camHint.setText(cfg.styleName);
+        if (burstCount > 1) toast("已连拍 " + burstCount + " 张");
+        else if (burstCount == 1) toast("已拍 1 张");
+    }
+
     private void shoot() {
         if (imageCapture == null) {
             toast("相机还没准备好，稍等一下");
@@ -1736,7 +1773,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             final boolean success = ok;
             main.post(() -> {
                 if (success) {
-                    toast("已保存到相册 · 我的图片/小羽水印相机");
+                    if (burstHeld) burstCount++;
+                    else toast("已保存到相册 · 我的图片/小羽水印相机");
                     loadLatestThumb();
                 }
             });

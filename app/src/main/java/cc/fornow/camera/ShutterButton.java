@@ -16,6 +16,24 @@ public class ShutterButton extends View {
     private boolean pressed = false;
     private boolean enabledState = true;
 
+    /** 长按连拍：按住超过 420ms 开始连续拍，松手结束 */
+    public interface OnHold {
+        void onHoldStart();
+        void onHoldEnd();
+    }
+
+    private OnHold hold;
+    private boolean holdFired = false;
+    private final Runnable holdTrigger = () -> {
+        if (!enabledState) return;
+        holdFired = true;
+        if (hold != null) hold.onHoldStart();
+    };
+
+    public void setOnHold(OnHold h) {
+        hold = h;
+    }
+
     public ShutterButton(Context c) {
         super(c);
         ring.setStyle(Paint.Style.STROKE);
@@ -37,14 +55,45 @@ public class ShutterButton extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        switch (e.getAction()) {
+        switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                pressed = true; invalidate(); break;
+                pressed = true;
+                holdFired = false;
+                invalidate();
+                removeCallbacks(holdTrigger);
+                postDelayed(holdTrigger, 420);
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                // 手指滑出按钮就不再算长按
+                if (!holdFired && (e.getX() < 0 || e.getY() < 0
+                        || e.getX() > getWidth() || e.getY() > getHeight())) {
+                    removeCallbacks(holdTrigger);
+                    pressed = false;
+                    invalidate();
+                }
+                return true;
             case MotionEvent.ACTION_UP:
+                pressed = false;
+                invalidate();
+                removeCallbacks(holdTrigger);
+                if (holdFired) {
+                    holdFired = false;
+                    if (hold != null) hold.onHoldEnd();
+                    return true;      // 长按已经拍过，抬手别再补一张
+                }
+                performClick();
+                return true;
             case MotionEvent.ACTION_CANCEL:
-                pressed = false; invalidate(); break;
+                pressed = false;
+                invalidate();
+                removeCallbacks(holdTrigger);
+                if (holdFired) {
+                    holdFired = false;
+                    if (hold != null) hold.onHoldEnd();
+                }
+                return true;
         }
-        return super.onTouchEvent(e);
+        return true;
     }
 
     @Override

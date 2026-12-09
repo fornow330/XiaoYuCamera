@@ -1,9 +1,9 @@
 {
-  "versionCode": 48,
-  "versionName": "1.0.47",
+  "versionCode": 49,
+  "versionName": "1.0.48",
   "appName": "小羽水印相机",
-  "notes": "1. 拍照页可以点屏对焦：点哪儿对哪儿，黄色方框给反馈（拍近处钢筋编号、文字说明时好用）\n2. 快门按下会轻震一下，戴手套也知道拍到了\n3. 左下角「相册」换成最近一张照片的缩略图，单击选图加水印，长按看我的照片\n4. 修了相册页每次打开都漏线程的问题（退出时回收线程池与缩略图缓存），照片多时更稳\n5. 退出应用时把预览大图一起回收，减少内存占用",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.47.apk",
+  "notes": "1. 快门支持长按连拍：按住不放就一张接一张拍，松手停，顶部显示「连拍中…」，结束时告诉一共拍了几张\n2. 连拍间隔约 0.85 秒，上一张存完才拍下一张，不会把相机打爆\n3. 拼图模式下长按快门会直接提示不连拍，避免和拼3打架\n4. 单击快门行为完全不变，短按仍是拍一张",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.48.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1146022
 }
