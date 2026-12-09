@@ -92,7 +92,7 @@ public class WmConfig {
     }
 
     /** 当前使用的样式方案名 */
-    public String styleName = "常规巡检";
+    public String styleName = "工程记录";
 
     public boolean showLogo = true;
     public boolean showProject = true;
@@ -383,7 +383,7 @@ public class WmConfig {
         if (c.area == null) c.area = "";
         if (c.content == null) c.content = "";
         if (c.unit == null || c.unit.trim().isEmpty()) c.unit = DEF_UNIT;
-        c.styleName = sp.getString("styleName", "常规巡检");
+        c.styleName = sp.getString("styleName", "工程记录");
         c.template = sp.getString("template", TPL_ENGINEERING);
         c.showLogo = sp.getBoolean("showLogo", true);
         c.showProject = sp.getBoolean("showProject", true);

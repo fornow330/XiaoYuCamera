@@ -920,7 +920,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private void askTextAt(float x, float y) {
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this);
         EditText et = new EditText(this);
-        et.setHint("如：扫地杆缺失，立即补齐");
+        et.setHint("如：未佩戴有效的安全防护用具");
         et.setTextSize(15);
         et.setSingleLine(false);
         et.setPadding(d(16), d(12), d(16), d(12));

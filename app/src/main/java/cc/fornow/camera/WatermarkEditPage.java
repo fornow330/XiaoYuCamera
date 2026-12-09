@@ -88,7 +88,8 @@ public class WatermarkEditPage extends LinearLayout {
     private boolean paletteOpen = true;
     /** 配色行的即时更新用：点色卡只换色标与勾选，不重建整页（重建会把页面滚回顶部） */
     private final java.util.List<TextView> paletteChecks = new java.util.ArrayList<>();
-    private TextView paletteNameView;
+    private TextView paletteNameView, paletteArrow;
+    private TextView styleArrow, stylesArrow;
     private View palettePrimBlock, paletteAccBlock;
 
     /** 列表滚动位置：重建列表后要回到原处，否则点一下配色整页跳回顶部 */
@@ -249,6 +250,7 @@ public class WatermarkEditPage extends LinearLayout {
         TextView st = UiKit.text(ctx, "水印样式设置", 16, 0xFF17181A, true);
         styleHead.addView(st, new LayoutParams(0, UiKit.WRAP, 1f));
         TextView arrow = UiKit.text(ctx, styleOpen ? "收起 ▴" : "展开 ▾", 14, 0xFF8A919E, false);
+        styleArrow = arrow;
         styleHead.addView(arrow);
         styleHead.setOnClickListener(v -> {
             styleOpen = !styleOpen;
@@ -321,6 +323,7 @@ public class WatermarkEditPage extends LinearLayout {
         colorRow.addView(bAcc, g1);
         paletteAccBlock = bAcc;
         TextView cArrow = UiKit.text(ctx, paletteOpen ? "收起 ▴" : "展开 ▾", 14, 0xFF8A919E, false);
+        paletteArrow = cArrow;
         cArrow.setPadding(d(6), 0, 0, 0);
         colorRow.addView(cArrow);
         colorRow.setTag("paletteRow");
@@ -350,6 +353,11 @@ public class WatermarkEditPage extends LinearLayout {
         paletteBox.setTag("paletteBox");
         paletteBox.setPadding(d(14), d(2), d(14), d(10));
         fillPaletteItems(paletteBox);
+        paletteBox.addView(collapseBtn("收起 ▴", () -> {
+            paletteOpen = false;
+            paletteBox.setVisibility(GONE);
+            if (paletteArrow != null) paletteArrow.setText("展开 ▾");
+        }));
         styleBox.addView(paletteBox);
 
         TextView posReset = UiKit.text(ctx, "水印位置复位", 14, 0xFF1677FF, false);
@@ -377,6 +385,11 @@ public class WatermarkEditPage extends LinearLayout {
         imp.setOnClickListener(v -> host.onImportStyles());
         ioRow.addView(imp, new LayoutParams(0, UiKit.WRAP, 1f));
         styleBox.addView(ioRow);
+        styleBox.addView(collapseBtn("收起 ▴", () -> {
+            styleOpen = false;
+            styleBox.setVisibility(GONE);
+            if (styleArrow != null) styleArrow.setText("展开 ▾");
+        }));
 
         list.addView(styleBox);
     }
@@ -393,6 +406,7 @@ public class WatermarkEditPage extends LinearLayout {
         TextView cur = UiKit.text(ctx, "当前：" + curStyleName(styles), 13, 0xFF1677FF, false);
         head.addView(cur);
         TextView arrow = UiKit.text(ctx, stylesOpen ? " ▴" : " ▾", 14, 0xFF8A919E, false);
+        stylesArrow = arrow;
         head.addView(arrow);
         head.setOnClickListener(v -> {
             stylesOpen = !stylesOpen;
@@ -476,6 +490,11 @@ public class WatermarkEditPage extends LinearLayout {
                 12, 0xFFAAB1BB, false);
         tip.setPadding(d(24), 0, d(24), d(12));
         stylePanel.addView(tip);
+        stylePanel.addView(collapseBtn("收起 ▴", () -> {
+            stylesOpen = false;
+            stylePanel.setVisibility(GONE);
+            if (stylesArrow != null) stylesArrow.setText(" ▾");
+        }));
 
         list.addView(stylePanel);
     }
@@ -1311,10 +1330,19 @@ public class WatermarkEditPage extends LinearLayout {
     private String hintOf(WmConfig.Row r) {
         if (WmConfig.ID_AREA.equals(r.id)) return "如 3号楼2层 18轴 G轴";
         if (WmConfig.ID_CONTENT.equals(r.id)) return "如 屋面防水卷材铺贴";
-        if (WmConfig.ID_PROBLEM.equals(r.id)) return "如 扫地杆缺失";
+        if (WmConfig.ID_PROBLEM.equals(r.id)) return "如 未佩戴有效的安全防护用具";
         if (WmConfig.ID_WEATHER.equals(r.id)) return "如 小雨 6℃";
         if (WmConfig.ID_LOC.equals(r.id)) return "点右侧 ⟳ 自动取经纬度";
         return "填这一栏的内容";
+    }
+
+    /** 展开区底部的「收起」按钮 */
+    private View collapseBtn(String label, Runnable onClick) {
+        TextView v = UiKit.text(ctx, label, 13, 0xFF8A919E, false);
+        v.setGravity(Gravity.CENTER);
+        v.setPadding(d(4), d(12), d(4), d(10));
+        v.setOnClickListener(x -> onClick.run());
+        return v;
     }
 
     /** 栏目表变了：立即刷新预览 + 记进当前样式 + 重建列表 */
