@@ -74,6 +74,10 @@ public class WmLayerView extends View {
     private final Paint tipBg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tipText = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    /** 拖动中的吸附提示：0 无、1 居中、2 贴左边/上边、3 贴右边/下边 */
+    private int snapX = 0, snapY = 0;
+    private final Paint guidePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
     private final String TIP = "拖动移动 · 拖四角缩放 · 单击编辑 · 长按摆位";
     private float tipW = -1f;
 
@@ -96,6 +100,10 @@ public class WmLayerView extends View {
         tipText.setColor(Color.WHITE);
         tipText.setTextSize(UiKit.dp(c, 10));
         tipText.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        guidePaint.setColor(0xFF1677FF);
+        guidePaint.setStyle(Paint.Style.STROKE);
+        guidePaint.setStrokeWidth(Math.max(1f, UiKit.dp(c, 1f)));
+        guidePaint.setAlpha(200);
     }
 
     /** 横握取景：水印按横屏坐标系绘制（宽高互换），触摸坐标同步换算 */
@@ -149,6 +157,7 @@ public class WmLayerView extends View {
         }
         drawContent(canvas);
         if (selected && cfg != null) drawFrame(canvas);
+        drawSnapGuides(canvas);
         if (landscape) canvas.restore();
     }
 
@@ -305,6 +314,7 @@ public class WmLayerView extends View {
                     cfg.posY = clampCenter(anchorY + dirY * hN / 2f, hN);
                 }
                 invalidateWm(dirty);
+                updateSnapHints(r);
                 break;
             }
             case MotionEvent.ACTION_UP:
@@ -321,6 +331,13 @@ public class WmLayerView extends View {
                 if ((mode == MOVE || mode == SCALE) && dragged) {
                     // 拖动/缩放后按实际显示位置回写，下次再拖不会跳
                     RectF now = wmRect();
+                    if (mode == MOVE && (snapX != 0 || snapY != 0)) {
+                        applySnap(now);
+                        snapX = 0;
+                        snapY = 0;
+                        wmRect();   // 让 now 跟着新的 pos 重算，下面的回写才不会把吸附结果盖掉
+                        invalidate();
+                    }
                     RectF ir = imageRect();
                     if (ir.width() > 1 && ir.height() > 1) {
                         cfg.posX = (now.centerX() - ir.left) / ir.width();
@@ -336,12 +353,73 @@ public class WmLayerView extends View {
                     }
                     invalidate();
                 }
+                if (snapX != 0 || snapY != 0) {
+                    snapX = 0;
+                    snapY = 0;
+                    invalidate();
+                }
                 mode = NONE;
                 dragged = false;
                 break;
             }
         }
         return true;
+    }
+
+    /** 拖动中判断是否要吸附：中线 8dp、边缘 10dp 内都给辅助线 */
+    private void updateSnapHints(RectF now) {
+        RectF ir = imageRect();
+        int nx = snapAxis(now.left, now.right, now.centerX(), ir.left, ir.right, ir.centerX(),
+                UiKit.dp(getContext(), 8));
+        int ny = snapAxis(now.top, now.bottom, now.centerY(), ir.top, ir.bottom, ir.centerY(),
+                UiKit.dp(getContext(), 8));
+        if (nx != snapX || ny != snapY) {
+            snapX = nx;
+            snapY = ny;
+            // 辅助线画在整屏上，这里只能整层重绘（只在状态切换时发生，不影响每帧）
+            invalidate();
+        }
+    }
+
+    /**
+     * @return 0 不吸附、1 居中、2 贴起始边、3 贴结束边
+     */
+    private int snapAxis(float lo, float hi, float mid, float iLo, float iHi, float iMid,
+                         float tol) {
+        if (Math.abs(mid - iMid) <= tol) return 1;
+        if (Math.abs(lo - iLo) <= tol) return 2;
+        if (Math.abs(hi - iHi) <= tol) return 3;
+        return 0;
+    }
+
+    /** 松手时真正贴上去 */
+    private void applySnap(RectF now) {
+        RectF ir = imageRect();
+        if (ir.width() <= 1 || ir.height() <= 1) return;
+        float cx = now.centerX();
+        float cy = now.centerY();
+        if (snapX == 1) cx = ir.centerX();
+        else if (snapX == 2) cx = ir.left + now.width() / 2f;
+        else if (snapX == 3) cx = ir.right - now.width() / 2f;
+        if (snapY == 1) cy = ir.centerY();
+        else if (snapY == 2) cy = ir.top + now.height() / 2f;
+        else if (snapY == 3) cy = ir.bottom - now.height() / 2f;
+        cfg.posX = clampCenter((cx - ir.left) / ir.width(), now.width() / ir.width());
+        cfg.posY = clampCenter((cy - ir.top) / ir.height(), now.height() / ir.height());
+    }
+
+    private void drawSnapGuides(Canvas canvas) {
+        if (snapX == 0 && snapY == 0) return;
+        RectF ir = imageRect();
+        if (ir.width() <= 1) return;
+        if (snapX != 0) {
+            float x = snapX == 1 ? ir.centerX() : (snapX == 2 ? ir.left : ir.right);
+            canvas.drawLine(x, 0, x, lh(), guidePaint);
+        }
+        if (snapY != 0) {
+            float y = snapY == 1 ? ir.centerY() : (snapY == 2 ? ir.top : ir.bottom);
+            canvas.drawLine(0, y, lw(), y, guidePaint);
+        }
     }
 
     private static float clampCenter(float c, float sizeN) {

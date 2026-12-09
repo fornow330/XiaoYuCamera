@@ -1,9 +1,9 @@
 {
-  "versionCode": 53,
-  "versionName": "1.0.52",
+  "versionCode": 54,
+  "versionName": "1.0.53",
   "appName": "小羽水印相机",
-  "notes": "1. 相册支持多选删除：长按任意一张进入选择模式，点选多张后一次删掉，台账记录同步清除，比一张张长按删快得多\n2. 连拍时先锁定对焦，不再每张都重新拉风箱，走动中连拍糊片明显减少；连拍期间点屏幕也不会打断\n3. 批量删除时台账只重写一次文件，删 20 张也不卡\n4. 相册头部加了「选择」按钮，选择模式下日报/台账/报告自动收起，只留删除和取消",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.52.apk",
+  "notes": "1. 拖动水印时自动吸附：靠近画面左右边、上下边或正中线（8dp 内）会弹出蓝色辅助线，松手自动贴齐，手抖也能把水印摆得笔直\n2. 吸附提示线只在中线/边缘出现，不挡画面；松开立刻消失\n3. 吸附后位置会同步写进当前样式，下次拍还是这个位置",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.53.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1154214
 }
