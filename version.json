@@ -1,9 +1,9 @@
 {
-  "versionCode": 91,
-  "versionName": "1.0.90",
+  "versionCode": 92,
+  "versionName": "1.0.91",
   "appName": "小羽水印相机",
-  "notes": "1. 改：透明提示下移到灰条下面，不再和标题/按钮叠字；横屏时提示贴顶居中、留一点边距\n2. 改：顶部灰条更透（80% → 50%），更不挡取景\n3. 说明：上一版的透明提示、常驻「正在视频加水印 x%」点击弹框都保留",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.90.apk",
+  "notes": "1. 修：拍摄页反方向横握（手机顶部朝右）时界面整个颠倒——现在按方向分别用 +90° / -90° 排版，顶栏、底栏、水印、网格全都正过来了\n2. 修：横屏中把手机翻到另一侧，界面原来不跟着换向，现在会立即翻正",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.91.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1170678
 }

@@ -108,10 +108,17 @@ public class WmLayerView extends View {
 
     /** 横握取景：水印按横屏坐标系绘制（宽高互换），触摸坐标同步换算 */
     private boolean landscape = false;
+    /** 反方向横握（手机顶部朝右）时按 -90° 画，否则左上角会整个颠倒 */
+    private boolean landNeg = false;
 
     public void setLandscape(boolean l) {
-        if (landscape == l) return;
+        setLandscape(l, false);
+    }
+
+    public void setLandscape(boolean l, boolean neg) {
+        if (landscape == l && landNeg == neg) return;
         landscape = l;
+        landNeg = neg;
         selected = false;
         mode = NONE;
         invalidate();
@@ -123,10 +130,17 @@ public class WmLayerView extends View {
     /** 逻辑高度（横握时等于 View 的实际宽度） */
     protected int lh() { return landscape ? getWidth() : getHeight(); }
 
-    // 绘制：screen = (vw - Y, X)，所以反算 X = screenY、Y = vw - screenX
-    private float lx(MotionEvent e) { return landscape ? e.getY() : e.getX(); }
+    // +90°：screen = (vw - Y, X) → X = screenY, Y = vw - screenX
+    // -90°：screen = (Y, vh - X) → X = vh - screenY, Y = screenX
+    private float lx(MotionEvent e) {
+        if (!landscape) return e.getX();
+        return landNeg ? getHeight() - e.getY() : e.getY();
+    }
 
-    private float ly(MotionEvent e) { return landscape ? getWidth() - e.getX() : e.getY(); }
+    private float ly(MotionEvent e) {
+        if (!landscape) return e.getY();
+        return landNeg ? e.getX() : getWidth() - e.getX();
+    }
 
     public void setOnWmAction(OnWmAction a) {
         action = a;
@@ -161,8 +175,13 @@ public class WmLayerView extends View {
     protected void onDraw(Canvas canvas) {
         if (landscape) {
             canvas.save();
-            canvas.translate(getWidth(), 0);
-            canvas.rotate(90);
+            if (landNeg) {
+                canvas.translate(0, getHeight());
+                canvas.rotate(-90);
+            } else {
+                canvas.translate(getWidth(), 0);
+                canvas.rotate(90);
+            }
         }
         drawContent(canvas);
         if (selected && cfg != null) drawFrame(canvas);
@@ -444,9 +463,15 @@ public class WmLayerView extends View {
         float pad = handleR * 2f + tipH + UiKit.dp(getContext(), 12);
         if (landscape) {
             // 逻辑坐标 → 屏幕坐标（旋转 90° 的反变换），否则重绘区域错位，拖动看起来没反应
-            float vw = getWidth();
-            invalidate((int) (vw - dirty.bottom - pad), (int) (dirty.left - pad),
-                    (int) (vw - dirty.top + pad), (int) (dirty.right + pad));
+            if (landNeg) {
+                float vh = getHeight();
+                invalidate((int) (dirty.top - pad), (int) (vh - dirty.right - pad),
+                        (int) (dirty.bottom + pad), (int) (vh - dirty.left + pad));
+            } else {
+                float vw = getWidth();
+                invalidate((int) (vw - dirty.bottom - pad), (int) (dirty.left - pad),
+                        (int) (vw - dirty.top + pad), (int) (dirty.right + pad));
+            }
         } else {
             invalidate((int) (dirty.left - pad), (int) (dirty.top - pad),
                     (int) (dirty.right + pad), (int) (dirty.bottom + pad));

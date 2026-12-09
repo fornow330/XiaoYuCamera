@@ -1422,8 +1422,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 lastDeg = deg;
                 int rot = rotFromDeg();
                 boolean land = wantLandscape();
-                if (land != uiLandscape) {
+                boolean neg = land && rot == android.view.Surface.ROTATION_270;
+                if (land != uiLandscape || (land && neg != uiLandNeg)) {
                     uiLandscape = land;
+                    uiLandNeg = neg;
                     applyUiRotation(land, rot);
                 } else if (rot != deviceRotation) {
                     applyRotation(rot);
@@ -1435,13 +1437,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /** 横握时界面文字转 90 度，取景框内容按横屏输出；竖握还原 */
     private void applyUiRotation(boolean land, int rot) {
+        boolean neg = land && rot == android.view.Surface.ROTATION_270;
+        float uiAngle = land ? (neg ? -90f : 90f) : 0f;
         for (View v : rotTargets) {
             if (v == null) continue;
-            v.animate().rotation(land ? 90f : 0f).setDuration(160).start();
+            v.animate().rotation(uiAngle).setDuration(160).start();
         }
-        if (camOverlay != null) camOverlay.setLandscape(land);
-        if (photoView != null) photoView.setLandscape(land);
-        if (camGrid != null) camGrid.setRotation(land ? 90f : 0f);
+        if (camOverlay != null) camOverlay.setLandscape(land, neg);
+        if (photoView != null) photoView.setLandscape(land, neg);
+        if (camGrid != null) camGrid.setRotation(uiAngle);
         adjustTextForLandscape(land);
         int target = land ? (rot == android.view.Surface.ROTATION_270
                 ? android.view.Surface.ROTATION_270 : android.view.Surface.ROTATION_90) : rot;
@@ -1449,6 +1453,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private boolean uiLandscape = false;
+    private boolean uiLandNeg = false;
     private int lastDeg = -1;
 
     /** 只有拍摄页才跟着横竖转，加水印/水印编辑页固定竖屏 */
