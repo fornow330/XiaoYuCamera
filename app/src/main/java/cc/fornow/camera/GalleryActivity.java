@@ -218,7 +218,7 @@ public class GalleryActivity extends Activity {
         }
         // 先按整段选，省得几十张一张张勾；想个别挑就进手动模式
         final String[] scopes = {"全部照片", "近 7 天", "今天", "手动挑选（逐张勾）",
-                "填写封面单位信息"};
+                "填写单位与编制人"};
         new AlertDialog.Builder(this)
                 .setTitle("生成影像记录报告")
                 .setItems(scopes, (d, which) -> {
@@ -277,11 +277,11 @@ public class GalleryActivity extends Activity {
                 .show();
     }
 
-    /** 施工记录日报：选今天还是昨天，纯表格一页 A4 */
+    /** 工作记录日报：选今天还是昨天，纯表格一页 A4 */
     private void pickDayForReport() {
         String[] items = {"今天", "昨天"};
         new AlertDialog.Builder(this)
-                .setTitle("生成施工记录日报")
+                .setTitle("生成工作记录日报")
                 .setItems(items, (d, which) -> {
                     long dayStart = startOfToday() - (which == 1 ? 24L * 3600 * 1000 : 0);
                     genDaily(dayStart, dayStart + 24L * 3600 * 1000 - 1);
@@ -305,7 +305,7 @@ public class GalleryActivity extends Activity {
                 DailyReport.Result r = DailyReport.generate(this, cfg, from, to);
                 msg = r.rows == 0
                         ? "今日还没拍照片，仍生成了空白日报 · 下载/小羽水印相机"
-                        : "日报已生成：" + r.rows + " 条 · 下载/小羽水印相机/施工记录日报_*.pdf";
+                        : "日报已生成：" + r.rows + " 条 · 下载/小羽水印相机/工作记录日报_*.pdf";
                 ok = true;
             } catch (Throwable t) {
                 msg = "生成失败：" + t.getMessage();
@@ -398,16 +398,17 @@ public class GalleryActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(d(20), d(8), d(20), 0);
-        final android.widget.EditText eSup = metaField(box, "监理单位", meta.supervisor);
+        final android.widget.EditText eSup = metaField(box, "单位名称", meta.unit);
         final android.widget.EditText eWho = metaField(box, "编制人", meta.author);
-        TextView note = UiKit.text(this, "这两项只印在报告封面上，留空则封面不显示。", 11, 0xFF8A919E, false);
+        TextView note = UiKit.text(this, "只印在报告封面，任何行业都适用；单位名称留空则用照片里记录的单位。",
+                11, 0xFF8A919E, false);
         note.setPadding(0, d(8), 0, 0);
         box.addView(note);
         new AlertDialog.Builder(this)
-                .setTitle("报告封面信息")
+                .setTitle("单位与编制人")
                 .setView(box)
                 .setPositiveButton("保存", (d, w) -> {
-                    meta.supervisor = eSup.getText().toString().trim();
+                    meta.unit = eSup.getText().toString().trim();
                     meta.author = eWho.getText().toString().trim();
                     meta.save(this);
                     toast("已保存，下次生成报告会自动带上");

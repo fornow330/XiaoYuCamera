@@ -66,12 +66,12 @@ public class PdfReport {
         p.setColor(0xFF17181A);
         p.setTextSize(22);
         p.setFakeBoldText(true);
-        cv.drawText("施工影像记录报告", 56, 120, p);
+        cv.drawText("影像记录报告", 56, 120, p);
 
         p.setFakeBoldText(false);
         p.setColor(0xFF3C79D6);
         p.setTextSize(11);
-        cv.drawText("XIAOYU WATERMARK CAMERA LEAF RECORD", 56, 142, p);
+        cv.drawText("XIAOYU WATERMARK CAMERA · IMAGE RECORD REPORT", 56, 142, p);
 
         // 封面项目名：以选中的照片记录里出现最多的项目为准，避免和当前配置对不上
         String coverProj = cfg.project;
@@ -105,9 +105,8 @@ public class PdfReport {
         p.setColor(0xFF17181A);
         label(cv, p, "项目名称", coverProj, y);
         y += 32;
-        label(cv, p, "施工单位", coverUnit, y);
-        y += 32;
-        label(cv, p, "监理单位", meta == null ? "" : meta.supervisor, y);
+        label(cv, p, "单位名称", meta == null || meta.unit.trim().isEmpty()
+                ? coverUnit : meta.unit, y);
         y += 32;
         label(cv, p, "编制人", meta == null ? "" : meta.author, y);
         y += 32;

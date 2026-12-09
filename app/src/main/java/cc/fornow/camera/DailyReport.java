@@ -20,7 +20,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** 施工记录日报：把某一天的台账排成一页 A4 表格，打印或发群里都能用 */
+/** 工作记录日报：把某一天的台账排成一页 A4 表格，打印或发群里都能用 */
 public class DailyReport {
 
     private static final int W = 595, H = 842;
@@ -70,7 +70,7 @@ public class DailyReport {
             p.setColor(0xFF17181A);
             p.setTextSize(19);
             p.setFakeBoldText(true);
-            c.drawText("施工记录日报", LEFT, 54, p);
+            c.drawText("工作记录日报", LEFT, 54, p);
             p.setFakeBoldText(false);
             p.setTextSize(11);
             p.setColor(0xFF5A6270);
@@ -139,7 +139,7 @@ public class DailyReport {
         }
 
         res.pages = pdf.pages();
-        String name = "施工记录日报_" + new SimpleDateFormat("yyyyMMdd", Locale.US)
+        String name = "工作记录日报_" + new SimpleDateFormat("yyyyMMdd", Locale.US)
                 .format(new Date(fromTs)) + ".pdf";
         res.uri = pdf.write(ctx, name);
         return res;
