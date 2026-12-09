@@ -785,6 +785,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     @Override
     protected void onDestroy() {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY);
+        if (tipHide != null) main.removeCallbacks(tipHide);
+        tipBar = null;
         io.shutdown();
         updExec.shutdownNow();
         if (photoView != null) {
@@ -1772,7 +1774,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             for (int i = 0; i < uris.size(); i++) {
                 if (stop[0]) break;
                 Uri u = uris.get(i);
-                Bitmap b = decodeUri(u, 2560);
+                Bitmap raw = decodeUri(u, 2560);
+                Bitmap b = raw == null ? null : orient(raw, exifOrientation(u));
                 if (b == null) {
                     fail++;
                     continue;
@@ -1801,6 +1804,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 }
                 if (m != b) m.recycle();
                 b.recycle();
+                if (raw != b && !raw.isRecycled()) raw.recycle();
                 final int done = i + 1;
                 final int total = uris.size();
                 final int okNow = ok;
@@ -2112,28 +2116,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             Bitmap bmp = BitmapFactory.decodeStream(is2, null, o2);
             is2.close();
 
-            // 按 EXIF 方向旋转
-            InputStream is3 = getContentResolver().openInputStream(uri);
-            int rot = 0;
-            if (is3 != null) {
-                try {
-                    android.media.ExifInterface ex = new android.media.ExifInterface(is3);
-                    int o = ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
-                            android.media.ExifInterface.ORIENTATION_NORMAL);
-                    if (o == android.media.ExifInterface.ORIENTATION_ROTATE_90) rot = 90;
-                    else if (o == android.media.ExifInterface.ORIENTATION_ROTATE_180) rot = 180;
-                    else if (o == android.media.ExifInterface.ORIENTATION_ROTATE_270) rot = 270;
-                } catch (Throwable ignored) {
-                }
-                is3.close();
-            }
-            if (rot != 0 && bmp != null) {
-                Matrix m = new Matrix();
-                m.postRotate(rot);
-                Bitmap r = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
-                if (r != bmp) bmp.recycle();
-                return r;
-            }
+            // 方向统一交给调用方的 orient(exifOrientation(uri)) 处理：
+            // 这里再转一遍会和它叠加，竖拍照片被转两次（90° 变 180°），镜像方向也漏处理
             return bmp;
         } catch (Throwable t) {
             return null;

@@ -46,6 +46,10 @@ public class GalleryActivity extends Activity {
         }
     };
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
+    /** 正在解码的 key，滚动时同一个格子被反复 getView 也只排一次队 */
+    private final java.util.Set<String> pending = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** 读不出来的（文件被删、格式坏了），别再反复解码 */
+    private final java.util.Set<String> failed = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private GridView grid;
     private TextView empty;
     private Adapter adapter;
@@ -113,7 +117,7 @@ public class GalleryActivity extends Activity {
 
         root.addView(head, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
-        empty = UiKit.text(this, "还没有拍过照片", 15, UiKit.SUB, false);
+        empty = UiKit.text(this, "正在读取照片…", 15, UiKit.SUB, false);
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(0, d(40), 0, 0);
 
@@ -163,39 +167,54 @@ public class GalleryActivity extends Activity {
         reload();
     }
 
+    /** 查询放后台：照片上千张时 MediaStore 查询要几十到上百毫秒，之前卡在首帧上 */
     private void reload() {
-        items.clear();
-        names.clear();
-        times.clear();
-        Cursor c = null;
-        try {
-            Uri q = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-            String[] proj = Build.VERSION.SDK_INT >= 29
-                    ? new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH,
-                    MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED}
-                    : new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.DATA,
-                    MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED};
-            String where = Build.VERSION.SDK_INT >= 29
-                    ? MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
-                    : MediaStore.Images.Media.DATA + " LIKE ?";
-            String[] arg = new String[]{"%" + ImageSaver.ALBUM + "%"};
-            c = getContentResolver().query(q, proj, where, arg,
-                    MediaStore.Images.Media.DATE_ADDED + " DESC");
-            if (c != null) {
-                while (c.moveToNext()) {
-                    long id = c.getLong(0);
-                    items.add(ContentUris.withAppendedId(q, id));
-                    String nm = c.getString(2);
-                    names.add(nm == null ? "" : nm);
-                    // DATE_ADDED 是秒，转成毫秒，后面按今天/近7天切段
-                    times.add(c.getLong(3) * 1000L);
+        pool.execute(() -> {
+            final List<Uri> li = new ArrayList<>();
+            final List<String> nm = new ArrayList<>();
+            final List<Long> tm = new ArrayList<>();
+            Cursor c = null;
+            try {
+                Uri q = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                String[] proj = Build.VERSION.SDK_INT >= 29
+                        ? new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH,
+                        MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED}
+                        : new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.DATA,
+                        MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED};
+                String where = Build.VERSION.SDK_INT >= 29
+                        ? MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
+                        : MediaStore.Images.Media.DATA + " LIKE ?";
+                String[] arg = new String[]{"%" + ImageSaver.ALBUM + "%"};
+                c = getContentResolver().query(q, proj, where, arg,
+                        MediaStore.Images.Media.DATE_ADDED + " DESC");
+                if (c != null) {
+                    while (c.moveToNext()) {
+                        long id = c.getLong(0);
+                        li.add(ContentUris.withAppendedId(q, id));
+                        String n = c.getString(2);
+                        nm.add(n == null ? "" : n);
+                        // DATE_ADDED 是秒，转成毫秒，后面按今天/近7天切段
+                        tm.add(c.getLong(3) * 1000L);
+                    }
                 }
+            } catch (Throwable ignored) {
+            } finally {
+                if (c != null) c.close();
             }
-        } catch (Throwable ignored) {
-        } finally {
-            if (c != null) c.close();
-        }
+            runOnUiThread(() -> applyData(li, nm, tm));
+        });
+    }
+
+    private void applyData(List<Uri> li, List<String> nm, List<Long> tm) {
+        if (isFinishing() || isDestroyed()) return;
+        items.clear();
+        items.addAll(li);
+        names.clear();
+        names.addAll(nm);
+        times.clear();
+        times.addAll(tm);
         adapter.notifyDataSetChanged();
+        empty.setText(items.isEmpty() ? "还没有拍过照片，在相机页拍一张就行" : "");
         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
         // 列表变了（可能是删了照片），退出多选并清空越界的下标
         if (selectMode) {
@@ -560,6 +579,7 @@ public class GalleryActivity extends Activity {
                 .setPositiveButton("删除", (d, w) -> {
                     final android.app.Activity act = this;
                     pool.execute(() -> {
+                        if (isFinishing()) return;
                         for (Uri u : picked) {
                             try {
                                 act.getContentResolver().delete(u, null, null);
@@ -627,31 +647,48 @@ public class GalleryActivity extends Activity {
             } else if (iv.getForeground() != null) {
                 iv.setForeground(null);
             }
+            iv.setTag(key);
             Bitmap b = cache.get(key);
             if (b != null) {
                 iv.setImageBitmap(b);
+            } else if (failed.contains(key)) {
+                iv.setImageBitmap(null);
             } else {
                 iv.setImageBitmap(null);
                 final ImageView target = iv;
-                pool.execute(() -> {
-                    Bitmap t = thumb(uri);
-                    if (t != null) {
-                        cache.put(key, t);
-                        runOnUiThread(() -> {
-                            if (key.equals(String.valueOf(target.getTag()))) target.setImageBitmap(t);
-                        });
-                    }
-                });
+                // 已经在排队解码的格子不重复提交，快速滑动时不会堆一串任务
+                if (pending.add(key)) {
+                    pool.execute(() -> {
+                        try {
+                            Bitmap t = thumb(uri);
+                            if (t == null) {
+                                failed.add(key);
+                                return;
+                            }
+                            cache.put(key, t);
+                            runOnUiThread(() -> {
+                                if (isFinishing() || isDestroyed()) return;
+                                if (key.equals(String.valueOf(target.getTag()))) {
+                                    target.setImageBitmap(t);
+                                }
+                            });
+                        } finally {
+                            pending.remove(key);
+                        }
+                    });
+                }
             }
-            iv.setTag(key);
             return iv;
         }
     }
 
+    private android.util.Size thumbSize;
+
     private Bitmap thumb(Uri uri) {
         try {
+            if (thumbSize == null) thumbSize = new android.util.Size(d(180), d(180));
             if (Build.VERSION.SDK_INT >= 29) {
-                return getContentResolver().loadThumbnail(uri, new android.util.Size(d(160), d(160)), null);
+                return getContentResolver().loadThumbnail(uri, thumbSize, null);
             }
             String path = uri.getPath();
             if (path != null && new File(path).exists()) {

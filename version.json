@@ -1,9 +1,9 @@
 {
-  "versionCode": 69,
-  "versionName": "1.0.68",
+  "versionCode": 70,
+  "versionName": "1.0.69",
   "appName": "小羽水印相机",
-  "notes": "1. 相机页提示改成顶部轻提示条，2 秒自己消失，不再从底部弹出挡住快门和连拍计数\n2. 提示条是半透明深色圆角，压在取景画面之上但不遮水印位置，横竖屏都居中\n3. 保存成功、抽检警告、连拍汇总、快门恢复等提示统一走这条；其它页面仍用原来的 Toast\n4. 连续操作时提示条就地更新文字，不会堆一串",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.68.apk",
+  "notes": "1. 修好竖拍照片转向被处理两次的 bug：以前从相册选竖拍照片加水印，方向会多转一次（90° 变 180°），现在按 EXIF 只转一次\n2. 批量加水印也给每张补上了方向处理，镜像拍的照片不会再躺着\n3. 相册打开不再卡白屏：照片查询挪到后台，几千张也是一点就进去，先显示「正在读取照片…」\n4. 相册缩略图快速滑动不再重复解码同一张，读不出来的照片记下来不再反复重试\n5. 退出相机页时清掉提示条的延时任务，不再在销毁后再去动界面",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.69.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1162454
 }
