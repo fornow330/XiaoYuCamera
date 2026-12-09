@@ -96,9 +96,12 @@ public class VideoWatermark {
         int rot = vFmt.containsKey(MediaFormat.KEY_ROTATION)
                 ? vFmt.getInteger(MediaFormat.KEY_ROTATION) : 0;
 
-        float scale = Math.min(1f, MAX_SIDE / (float) Math.max(srcW, srcH));
-        int outW = even((int) (srcW * scale));
-        int outH = even((int) (srcH * scale));
+        boolean swapped = rot == 90 || rot == 270;
+        int dw = swapped ? srcH : srcW;
+        int dh = swapped ? srcW : srcH;
+        float scale = Math.min(1f, MAX_SIDE / (float) Math.max(dw, dh));
+        int outW = Math.max(2, even((int) (dw * scale)));
+        int outH = Math.max(2, even((int) (dh * scale)));
         int fps = 30;
         try {
             if (vFmt.containsKey(MediaFormat.KEY_FRAME_RATE)) {
@@ -186,7 +189,11 @@ public class VideoWatermark {
                 dec.releaseOutputBuffer(dIdx, false);
 
                 if (frame != null) {
-                    if (rot != 0) frame = rotate(frame, rot);
+                    if (rot != 0) {
+                        Bitmap before = frame;
+                        frame = rotate(frame, rot);
+                        if (before != frame && !before.isRecycled()) before.recycle();
+                    }
                     Bitmap out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
                     Canvas cv = new Canvas(out);
                     cv.drawBitmap(frame, new Rect(0, 0, frame.getWidth(), frame.getHeight()),
@@ -290,10 +297,67 @@ public class VideoWatermark {
     private static void feedEncoder(MediaCodec enc, Bitmap bmp, long pts) throws Exception {
         int idx = enc.dequeueInputBuffer(TIMEOUT);
         if (idx < 0) throw new Exception("编码器没给输入槽");
+        ByteBuffer buf = enc.getInputBuffer(idx);
+        if (buf == null) throw new Exception("编码器没给输入缓冲");
+        buf.clear();
         Image img = enc.getInputImage(idx);
-        if (img == null) throw new Exception("编码器不支持软输入，这台机器暂不支持");
-        bitmapToYuv(bmp, img);
-        enc.queueInputBuffer(idx, 0, 0, pts, 0);
+        int size;
+        if (img != null && img.getPlanes() != null && img.getPlanes().length >= 3) {
+            bitmapToYuv(bmp, img);
+            size = buf.capacity();
+        } else {
+            // 有些编码器不提供 Image，就自己按 I420 写进 ByteBuffer
+            I420 i420 = rgbToI420(bmp);
+            buf.put(i420.y).put(i420.u).put(i420.v);
+            size = i420.size();
+        }
+        if (size <= 0 || size > buf.capacity()) size = buf.capacity();
+        // 关键：以前这里塞了 size=0 的空缓冲，编码器当成空帧，出来的就是 0 秒黑屏
+        enc.queueInputBuffer(idx, 0, size, pts, 0);
+    }
+
+    private static final class I420 {
+        byte[] y, u, v;
+
+        int size() { return y.length + u.length + v.length; }
+    }
+
+    /** ARGB → I420（w/h 都是偶数，调用方已保证） */
+    private static I420 rgbToI420(Bitmap bmp) {
+        int w = bmp.getWidth(), h = bmp.getHeight();
+        int[] argb = new int[w * h];
+        bmp.getPixels(argb, 0, w, 0, 0, w, h);
+        I420 out = new I420();
+        out.y = new byte[w * h];
+        out.u = new byte[w * h / 4];
+        out.v = new byte[w * h / 4];
+        for (int j = 0; j < h; j++) {
+            for (int i = 0; i < w; i++) {
+                int c = argb[j * w + i];
+                int R = (c >> 16) & 0xFF, G = (c >> 8) & 0xFF, B = c & 0xFF;
+                int Y = ((66 * R + 129 * G + 25 * B + 128) >> 8) + 16;
+                out.y[j * w + i] = (byte) (Y > 255 ? 255 : (Y < 0 ? 0 : Y));
+            }
+        }
+        int half = w / 2;
+        for (int j = 0; j < h / 2; j++) {
+            for (int i = 0; i < half; i++) {
+                int c00 = argb[(j * 2) * w + i * 2];
+                int c01 = argb[(j * 2) * w + i * 2 + 1];
+                int c10 = argb[(j * 2 + 1) * w + i * 2];
+                int c11 = argb[(j * 2 + 1) * w + i * 2 + 1];
+                int R = (((c00 >> 16) & 0xFF) + ((c01 >> 16) & 0xFF)
+                        + ((c10 >> 16) & 0xFF) + ((c11 >> 16) & 0xFF)) / 4;
+                int G = (((c00 >> 8) & 0xFF) + ((c01 >> 8) & 0xFF)
+                        + ((c10 >> 8) & 0xFF) + ((c11 >> 8) & 0xFF)) / 4;
+                int B = ((c00 & 0xFF) + (c01 & 0xFF) + (c10 & 0xFF) + (c11 & 0xFF)) / 4;
+                int U = ((-38 * R - 74 * G + 112 * B + 128) >> 8) + 128;
+                int V = ((112 * R - 94 * G - 18 * B + 128) >> 8) + 128;
+                out.u[j * half + i] = (byte) clamp(U);
+                out.v[j * half + i] = (byte) clamp(V);
+            }
+        }
+        return out;
     }
 
     private static Uri publish(Context ctx, File f, String name) throws Exception {

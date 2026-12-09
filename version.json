@@ -1,9 +1,9 @@
 {
-  "versionCode": 87,
-  "versionName": "1.0.86",
+  "versionCode": 88,
+  "versionName": "1.0.87",
   "appName": "小羽水印相机",
-  "notes": "1. 修：方向传感器的监听以前一直开着，退到后台还在回调（费电），Activity 重建还会残留一份；现在后台自动关、回前台再开、退出彻底释放\n2. 修：退出主界面时主线程里排队的延时任务（查更新、缩略图刷新、快门保护等）没清，可能在页面已销毁后回调，现在一次性丢弃\n3. 说明：上一轮已做的输入建议去抖、预览合帧、删除历史刷新都在这版里",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.86.apk",
+  "notes": "1. 修：视频加水印出来是 0 秒黑屏——喂给编码器的每帧写成了 0 字节空缓冲，编码器当成空帧；现在按真实字节数提交，并补上不支持 Image 的机型的手工 YUV 通道\n2. 修：竖拍视频加水印后画面被压扁（旋转 90 度时没交换输出宽高），顺带修掉每帧旋转后旧位图没回收导致的吃内存\n3. 改：批量加水印不再点一张就开跑，先告诉你选了几张，可以「继续添加」再选一批，确认后才一起处理\n4. 新：处理期间提示「请别切后台、别锁屏」，切走后完成会用系统通知提醒你回来收图",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.87.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1166550
+  "size": 1171970
 }

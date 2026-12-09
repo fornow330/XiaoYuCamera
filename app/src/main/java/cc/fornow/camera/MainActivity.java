@@ -817,6 +817,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
     protected void onResume() {
         super.onResume();
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);
+        appForeground = true;
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2009);
+        }
         if (orientListener != null) orientListener.enable();
         if (currentPage == PAGE_CAM) refreshWeatherIfNeeded();
         if (currentPage == PAGE_CAM) loadLatestThumb();
@@ -824,6 +830,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     @Override
     protected void onPause() {
+        appForeground = false;
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE);
         super.onPause();
     }
@@ -872,6 +879,37 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private boolean previewPending;
+    /** 应用是否在前台：切走了就用系统通知提醒结果 */
+    private boolean appForeground;
+    private static final String CH_DONE = "wm_done";
+    private static final int NOTIFY_ID = 1001;
+
+    /** 处理完成时如果人在别的 App，就发一条通知，回来能看到 */
+    private void notifyDone(String title, String text) {
+        try {
+            android.app.NotificationManager nm =
+                    (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(new android.app.NotificationChannel(
+                        CH_DONE, "处理完成提醒", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+            }
+            Intent open = new Intent(this, MainActivity.class);
+            open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, 0, open,
+                    Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0);
+            android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                    ? new android.app.Notification.Builder(this, CH_DONE)
+                    : new android.app.Notification.Builder(this);
+            b.setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setAutoCancel(true)
+                    .setContentIntent(pi);
+            nm.notify(NOTIFY_ID, b.build());
+        } catch (Throwable ignored) {
+        }
+    }
 
     private final Runnable previewRefresh = () -> {
         previewPending = false;
@@ -1874,7 +1912,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 new java.util.concurrent.atomic.AtomicBoolean(false);
         final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
                 .setTitle("视频加水印")
-                .setMessage("正在处理 0%，视频越长越慢，别退出")
+                .setMessage("正在处理 0%\n请别切到后台或锁屏，切走可能被系统中断；完成会通知你")
                 .setNegativeButton("取消", (d, w) -> cancel.set(true))
                 .setCancelable(false)
                 .create();
@@ -1885,7 +1923,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 main.post(() -> {
                     // 用户中途退出页面时对话框早没了，再动它会抛 BadToken 崩掉
                     if (isFinishing() || isDestroyed() || !dlg.isShowing()) return;
-                    dlg.setMessage(msg + "\n视频越长越慢，别退出");
+                    dlg.setMessage(msg + "\n请别切后台或锁屏，完成会通知你");
                 });
             }
 
@@ -1894,6 +1932,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     if (isFinishing() || isDestroyed()) return;
                     if (dlg.isShowing()) dlg.dismiss();
                     toast(msg);
+                    if (!appForeground) notifyDone(ok ? "视频加水印完成" : "视频加水印失败", msg);
                     if (ok && out != null) {
                         try {
                             Intent v = new Intent(Intent.ACTION_VIEW);
@@ -1908,14 +1947,40 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }), "video-wm").start();
     }
 
-    private void batchWatermark(Intent data) {
-        final java.util.ArrayList<Uri> uris = new java.util.ArrayList<>();
+    /** 批量候选：选择器可以再点一次继续往里加 */
+    private final java.util.ArrayList<Uri> batchPicked = new java.util.ArrayList<>();
+
+    /** 收集这次选中的照片（多选走 clipData，单选走 data） */
+    private void batchCollect(Intent data) {
         android.content.ClipData cd = data.getClipData();
         if (cd != null) {
-            for (int i = 0; i < cd.getItemCount(); i++) uris.add(cd.getItemAt(i).getUri());
-        } else if (data.getData() != null) {
-            uris.add(data.getData());
+            for (int i = 0; i < cd.getItemCount(); i++) {
+                Uri u = cd.getItemAt(i).getUri();
+                if (u != null && !batchPicked.contains(u)) batchPicked.add(u);
+            }
+        } else if (data.getData() != null && !batchPicked.contains(data.getData())) {
+            batchPicked.add(data.getData());
         }
+    }
+
+    /** 选完不直接开跑：先确认张数，能继续加照片 */
+    private void askBatchConfirm() {
+        if (batchPicked.isEmpty()) {
+            toast("没选到照片");
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("批量加水印")
+                .setMessage("已选 " + batchPicked.size() + " 张，套用当前水印一起出图。\n处理时请别切到后台或锁屏。")
+                .setPositiveButton("开始", (d, w) -> batchWatermark(batchPicked))
+                .setNeutralButton("继续添加", (d, w) -> pickPhotosForBatch())
+                .setNegativeButton("取消", (d, w) -> batchPicked.clear())
+                .show();
+    }
+
+    private void batchWatermark(java.util.List<Uri> picked) {
+        final java.util.ArrayList<Uri> uris = new java.util.ArrayList<>(picked);
+        batchPicked.clear();
         if (uris.isEmpty()) {
             toast("没选到照片");
             return;
@@ -1923,7 +1988,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         final boolean[] stop = {false};
         final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
                 .setTitle("批量加水印")
-                .setMessage("准备中…（共 " + uris.size() + " 张）")
+                .setMessage("准备中…（共 " + uris.size() + " 张）\n处理时请别切后台、别锁屏，完成会通知你")
                 .setNegativeButton("取消", (d, w) -> stop[0] = true)
                 .setCancelable(false)
                 .create();
@@ -1977,8 +2042,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (dlg.isShowing()) dlg.dismiss();
-                toast(stopped ? "已取消，已完成 " + o + " 张"
-                        : "批量完成：成功 " + o + " 张，失败 " + f + " 张");
+                String msg = stopped ? ("已取消，已完成 " + o + " 张")
+                        : ("批量完成：成功 " + o + " 张，失败 " + f + " 张");
+                toast(msg);
+                if (!appForeground) notifyDone("批量加水印完成", msg);
             });
         });
     }
@@ -1993,9 +2060,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode != RESULT_OK || data == null) return;
+        if (resultCode != RESULT_OK || data == null) {
+            // 「继续添加」时又按了返回：手上的照片还在，把确认框叫回来
+            if (requestCode == REQ_BATCH && !batchPicked.isEmpty()) askBatchConfirm();
+            return;
+        }
         if (requestCode == REQ_BATCH) {
-            batchWatermark(data);
+            batchCollect(data);
+            askBatchConfirm();
             return;
         }
         if (requestCode == REQ_VIDEO) {
