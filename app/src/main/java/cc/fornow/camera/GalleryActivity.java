@@ -79,7 +79,8 @@ public class GalleryActivity extends Activity {
 
         TextView ledger = UiKit.text(this, "台账", 13, 0xFF1677FF, false);
         ledger.setPadding(d(10), d(4), d(6), d(4));
-        ledger.setOnClickListener(v -> exportLedger());
+        ledger.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, RecordListActivity.class)));
         head.addView(ledger);
 
         TextView report = UiKit.text(this, "报告", 13, 0xFF1677FF, false);
