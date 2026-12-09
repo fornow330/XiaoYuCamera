@@ -1237,6 +1237,8 @@ public class WatermarkEditPage extends LinearLayout {
             draggingRow = r;
             draggingView = v;
             v.setAlpha(0.35f);
+            // 起了拖动给一下触感，手指按着也能知道"已经拿起来了"
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
             android.view.View.DragShadowBuilder sb = new android.view.View.DragShadowBuilder(v);
             // 不能带文字：EditText 收到带文本的拖放会把它插进去（"天气"变成"天气problem"就是这么来的）
             android.content.ClipData cd = android.content.ClipData.newPlainText("row", "");
@@ -1274,6 +1276,15 @@ public class WatermarkEditPage extends LinearLayout {
         cfg.rows.add(to, mv);
         draggingRow = null;   // 同一次松手只会移动一次
         rowsChanged();
+        // 落位给个明确回执，不用自己数现在排第几
+        String nm = (mv.label == null || mv.label.trim().isEmpty()) ? "栏目" : mv.label.trim();
+        int shown = 0;
+        for (int i = 0; i <= to && i < cfg.rows.size(); i++) {
+            if (WmConfig.TPL_ENGINEERING.equals(cfg.template)
+                    || WmConfig.usedRows(cfg.template).contains(cfg.rows.get(i).id)) shown++;
+        }
+        Toast.makeText(ctx, "「" + nm + "」已排到第 " + Math.max(1, shown) + " 位",
+                Toast.LENGTH_SHORT).show();
     }
 
     private float nameSize(int len) {

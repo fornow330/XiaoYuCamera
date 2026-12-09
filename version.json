@@ -1,9 +1,9 @@
 {
-  "versionCode": 63,
-  "versionName": "1.0.62",
+  "versionCode": 64,
+  "versionName": "1.0.63",
   "appName": "小羽水印相机",
-  "notes": "1. 水印编辑页顶部加了一行模板说明：切到工程模板显示「单位栏按施工单位填写」，切到其它模板显示「单位栏按单位名称填写」\n2. 切换模板时这行说明自动跟着变，看一眼就知道当前该填什么，不会填错栏\n3. 说明只占一行小灰字，切换模板时滚动位置保持不动",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.62.apk",
+  "notes": "1. 栏目排序沿用原来的长按拖动，没加箭头按钮：长按任意一行拿起来，拖到目标行上松手即可换位\n2. 长按拿起时加了一次触感反馈，不用盯着屏幕也知道已经开始拖了\n3. 落位后直接告诉你「某某栏目已排到第 N 位」，不用自己数顺序\n4. 位次只按当前模板真正显示出来的栏目计数，跟屏幕上看到的一致",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.63.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1158358
+  "size": 1158362
 }
