@@ -1,9 +1,9 @@
 {
-  "versionCode": 85,
-  "versionName": "1.0.84",
+  "versionCode": 86,
+  "versionName": "1.0.85",
   "appName": "小羽水印相机",
-  "notes": "1. 性能：样式表现在带缓存，同一份数据 5 秒内只解析一次（编辑页重建、切样式、导入都会读它），点样式切换明显更跟手\n2. 修：相册里保存完报告信息会延时 260ms 续弹「选择报告范围」，如果这期间退出了相册会闪退，现在先判断页面还在才弹\n3. 台账后台读记录的回调补了 Activity 已销毁的拦截，退出瞬间不会再出现空指针\n4. 水印预览的时钟本来就只在秒数变化时重绘、切页停止刷新，这版继续保持",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.84.apk",
+  "notes": "1. 性能：输入框的历史建议改成停手 140ms 再弹，连续打字不再每个字符都解析偏好、重建弹层，打字明显顺\n2. 性能：内容没变时不重复重建历史弹层；同一个栏位重复聚焦还能正常弹出\n3. 性能：改配置时相机水印与加水印页预览的刷新合并到下一帧，一次改动只重绘一遍，拖大小/透明度不再反复刷三块画面\n4. 修：历史记录里删掉一条后列表不刷新（被「同内容不重建」拦住）",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.85.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1166550
 }

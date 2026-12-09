@@ -39,6 +39,12 @@ public class WatermarkEditPage extends LinearLayout {
     private final WmConfig cfg;
     private final Host host;
     private LinearLayout list;
+    /** 输入历史建议的去抖计时器：每敲一个字都重排一遍太费，停手 140ms 再弹 */
+    private android.os.Handler histHandler;
+    private Runnable histRunnable;
+    private String histKey;
+    private String histQuery;
+
     private final android.os.Handler saveHandler =
             new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable persistRunnable;
@@ -564,6 +570,7 @@ public class WatermarkEditPage extends LinearLayout {
             }
         }
         saveHandler.removeCallbacks(persistRunnable);
+        if (histHandler != null && histRunnable != null) histHandler.removeCallbacks(histRunnable);
         if (cfg != null) cfg.save(getContext());
         super.onDetachedFromWindow();
     }
@@ -929,13 +936,27 @@ public class WatermarkEditPage extends LinearLayout {
         et.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
-                if (et.hasFocus()) showHistory(et, key, label);
+                if (et.hasFocus()) scheduleHistory(et, key, label);
             }
             @Override public void afterTextChanged(Editable s) {}
         });
     }
 
+    /** 去抖：连续输入时只弹一次，避免每个字符都解析偏好、重建弹层 */
+    private void scheduleHistory(final EditText et, final String key, final String label) {
+        if (histHandler == null) histHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        if (histRunnable != null) histHandler.removeCallbacks(histRunnable);
+        histRunnable = () -> {
+            if (et.getParent() == null || !et.hasFocus()) return;
+            showHistory(et, key, label);
+        };
+        histHandler.postDelayed(histRunnable, 140);
+    }
+
     private void hideHistory() {
+        // 弹层收起来后清掉「上次弹过什么」，下次同样内容还能再弹
+        histKey = null;
+        histQuery = null;
         if (histPop != null && histPop.isShowing()) {
             try {
                 histPop.dismiss();
@@ -946,6 +967,10 @@ public class WatermarkEditPage extends LinearLayout {
 
     private void showHistory(final EditText et, final String key, final String label) {
         String q = et.getText() == null ? "" : et.getText().toString();
+        // 同一栏位、同样的输入内容，弹层已经在显示就不再重建
+        if (histPop != null && histPop.isShowing() && key.equals(histKey) && q.equals(histQuery)) return;
+        histKey = key;
+        histQuery = q;
         final java.util.List<String> list = ValueHistoryStore.suggest(ctx, key, q, 3);
         if (list.isEmpty()) {
             hideHistory();
@@ -972,6 +997,9 @@ public class WatermarkEditPage extends LinearLayout {
             x.setPadding(d(10), d(2), d(8), d(2));
             x.setOnClickListener(vv -> {
                 ValueHistoryStore.remove(ctx, key, v);
+                // 删掉一条要重排，否则会被「同内容不重建」拦住
+                histKey = null;
+                histQuery = null;
                 showHistory(et, key, label);
             });
             r1.addView(x);

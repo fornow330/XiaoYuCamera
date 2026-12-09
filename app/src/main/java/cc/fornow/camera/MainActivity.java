@@ -613,14 +613,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         editPageView = new WatermarkEditPage(this, cfg, new WatermarkEditPage.Host() {
             @Override
             public void onCfgChanged() {
-                // logo 已经在内存里，不用每敲一个字都去解码一次
-                camOverlay.logo = logo;
-                camOverlay.cfg = cfg;
-                camOverlay.invalidate();
-                photoView.logo = logo;
-                photoView.cfg = cfg;
-                photoView.invalidate();
-                refreshCamHint();
+                schedulePreviewRefresh();
             }
 
             @Override
@@ -866,6 +859,31 @@ public class MainActivity extends Activity implements LifecycleOwner {
             photoView.bmp = null;
         }
         super.onDestroy();
+    }
+
+    private boolean previewPending;
+
+    private final Runnable previewRefresh = () -> {
+        previewPending = false;
+        // logo 已经在内存里，不用每敲一个字都去解码一次
+        if (camOverlay != null) {
+            camOverlay.logo = logo;
+            camOverlay.cfg = cfg;
+            camOverlay.invalidate();
+        }
+        if (photoView != null) {
+            photoView.logo = logo;
+            photoView.cfg = cfg;
+            photoView.invalidate();
+        }
+        refreshCamHint();
+    };
+
+    /** 合并到下一帧再刷预览 */
+    private void schedulePreviewRefresh() {
+        if (previewPending) return;
+        previewPending = true;
+        main.post(previewRefresh);
     }
 
     /* ======================= 相机 ======================= */
