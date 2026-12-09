@@ -111,7 +111,9 @@ public class RecordListActivity extends Activity {
             @Override public void afterTextChanged(android.text.Editable e) {
                 query = e.toString().trim();
                 clear.setVisibility(query.isEmpty() ? TextView.GONE : TextView.VISIBLE);
-                applyFilter();
+                // 记录多时每敲一个字都全量筛会跟不上手速，停手 180ms 再筛
+                ui.removeCallbacks(filterTask);
+                ui.postDelayed(filterTask, 180);
             }
         });
 
@@ -178,11 +180,23 @@ public class RecordListActivity extends Activity {
                 .show();
     }
 
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable filterTask = this::applyFilter;
+
     /** 台账可能有上千条，解析和统计放后台，主线程只贴结果 */
     private final java.util.concurrent.ExecutorService exec =
             java.util.concurrent.Executors.newSingleThreadExecutor();
 
+    /** 首帧先别喊「还没有记录」，异步读盘回来前显示读取中 */
+    private boolean loaded;
+
     private void load() {
+        loaded = false;
+        if (empty != null) {
+            empty.setText("正在读取台账…");
+            empty.setVisibility(View.VISIBLE);
+        }
+        if (list != null) list.setVisibility(View.GONE);
         exec.execute(() -> {
             final java.util.List<RecordStore.Rec> got = RecordStore.list(this);
             final long start = startOfToday();
@@ -191,6 +205,7 @@ public class RecordListActivity extends Activity {
             final int todayN = today;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
+                loaded = true;
                 all.clear();
                 all.addAll(got);
                 titleView.setText(got.isEmpty() ? "照片台账"
@@ -203,10 +218,12 @@ public class RecordListActivity extends Activity {
     @Override
     protected void onDestroy() {
         exec.shutdownNow();
+        ui.removeCallbacks(filterTask);
         super.onDestroy();
     }
 
     private void applyFilter() {
+        if (!loaded) return;
         rows.clear();
         long start = startOfToday();
         String q = query == null ? "" : query.toLowerCase(Locale.US);

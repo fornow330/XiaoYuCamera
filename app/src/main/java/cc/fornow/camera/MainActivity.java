@@ -672,6 +672,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
             final Bitmap fixed = orient(bmp, exifOrientation(uri));
             final Date dt = shotDate != null ? shotDate : new Date();
             main.post(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    if (fixed != null && !fixed.isRecycled()) fixed.recycle();
+                    return;
+                }
                 Bitmap old = photoView.bmp;
                 if (drawLayer != null) { drawLayer.clearAll(); setInkMode(false); }
                 photoView.setBmp(fixed);

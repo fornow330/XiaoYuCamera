@@ -35,9 +35,16 @@ public class WatermarkView extends WmLayerView {
         super(c);
     }
 
+    private String timeTextCache;
+    private long timeTextStamp = Long.MIN_VALUE;
+
     @Override
     protected String timeText() {
-        return fmt.format(fixedTime != null ? fixedTime : new Date());
+        long stamp = fixedTime != null ? fixedTime.getTime() : System.currentTimeMillis() / 1000L;
+        if (timeTextCache != null && stamp == timeTextStamp) return timeTextCache;
+        timeTextStamp = stamp;
+        timeTextCache = fmt.format(fixedTime != null ? fixedTime : new Date());
+        return timeTextCache;
     }
 
     @Override

@@ -121,10 +121,19 @@ public class PhotoPreviewView extends WmLayerView {
         return imgBuf;
     }
 
+    /** 格式化器很贵，曾经每帧 new 一个，拖动水印时白烧 CPU；这里复用并按秒缓存结果 */
+    private static final java.text.SimpleDateFormat TIME_FMT =
+            new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US);
+    private String timeTextCache;
+    private long timeTextStamp = Long.MIN_VALUE;
+
     @Override
     protected String timeText() {
-        return new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US)
-                .format(time != null ? time : new java.util.Date());
+        long stamp = time != null ? time.getTime() : (System.currentTimeMillis() / 1000L);
+        if (timeTextCache != null && stamp == timeTextStamp) return timeTextCache;
+        timeTextStamp = stamp;
+        timeTextCache = TIME_FMT.format(time != null ? time : new java.util.Date());
+        return timeTextCache;
     }
 
     /** 按视图大小预缩放一张预览位图，拖动水印时不必每帧重采样原图（大图明显省 GPU） */

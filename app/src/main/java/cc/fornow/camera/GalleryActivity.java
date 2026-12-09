@@ -39,7 +39,7 @@ public class GalleryActivity extends Activity {
     /** 与 items 对应的入库时间，用「按日期整段选」时不重新查库 */
     private final List<Long> times = new ArrayList<>();
     private TextView titleView;
-    private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(24 * 1024) {
+    private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(32 * 1024) {
         @Override
         protected int sizeOf(String key, Bitmap b) {
             return Math.max(1, b.getByteCount() / 1024);
@@ -694,7 +694,12 @@ public class GalleryActivity extends Activity {
 
     private Bitmap thumb(Uri uri) {
         try {
-            if (thumbSize == null) thumbSize = new android.util.Size(d(180), d(180));
+            if (thumbSize == null) {
+                // 格子高度 118dp，按屏宽三分之一取够用的尺寸就行，太大会白占缓存
+                int px = Math.max(d(120), Math.min(d(200),
+                        getResources().getDisplayMetrics().widthPixels / 3));
+                thumbSize = new android.util.Size(px, px);
+            }
             if (Build.VERSION.SDK_INT >= 29) {
                 return getContentResolver().loadThumbnail(uri, thumbSize, null);
             }

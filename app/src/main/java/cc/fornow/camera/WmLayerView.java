@@ -138,10 +138,19 @@ public class WmLayerView extends View {
         return imgBuf;
     }
 
+    /** 复用格式化器，按秒缓存，拖动时不再每帧新建一个 SimpleDateFormat */
+    private static final java.text.SimpleDateFormat TIME_FMT =
+            new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US);
+    private String timeTextCache;
+    private long timeTextStamp = Long.MIN_VALUE;
+
     /** 子类提供的图片内时间文本 */
     protected String timeText() {
-        return new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US)
-                .format(new java.util.Date());
+        long stamp = System.currentTimeMillis() / 1000L;
+        if (timeTextCache != null && stamp == timeTextStamp) return timeTextCache;
+        timeTextStamp = stamp;
+        timeTextCache = TIME_FMT.format(new java.util.Date());
+        return timeTextCache;
     }
 
     /** 实际绘制内容，子类覆盖 */

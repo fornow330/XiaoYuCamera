@@ -1,9 +1,9 @@
 {
-  "versionCode": 73,
-  "versionName": "1.0.72",
+  "versionCode": 74,
+  "versionName": "1.0.73",
   "appName": "小羽水印相机",
-  "notes": "1. 单位栏统一叫「单位名称」，工程模板也不再用「施工单位」，各行业都能直接填\n2. 去掉样式区那行「单位栏按施工单位填写」的灰色说明，页面清爽\n3. 台账打开更快：上千条记录的解析挪到后台，主界面立刻出来\n4. 启动先出相机页，空闲时在后台把编辑页建好，第一次点「水印编辑」不再顿一下\n5. 大图处理按手机内存自动降档（256MB 以下堆用 2048 长边），小内存机拍照更不容易被内存打爆",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.72.apk",
+  "notes": "1. 拖动水印时更顺：时间格式化器以前每帧新建一个，现在复用并按秒缓存，编辑页拖动手感更跟手\n2. 台账搜索更快：输入不再每敲一个字就全量筛一遍，停手约 0.18 秒才筛，长列表打字不卡\n3. 台账打开先显示「正在读取台账…」，不再先闪一句「还没有记录」\n4. 相册缩略图缓存提到 32MB、尺寸按屏幕宽度取，快速滑动更少重加载\n5. 选照片后如果中途退出页面，解码出来的大图会被回收，不吃内存\n6. 补了 apk/version.json 第二份版本清单，应用内的新版检查多一条不被 CDN 长缓存卡住的线路",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.73.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1162454
 }
