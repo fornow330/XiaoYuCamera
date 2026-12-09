@@ -226,6 +226,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
         setContentView(root);
         showPage(PAGE_CAM);
+
+        // 首屏先出来，等手空下来再把编辑页建好，第一次点「水印编辑」就不用等
+        main.postDelayed(this::warmUpEditPage, 1800);
+    }
+
+    /** 空闲时预建编辑页；用户中途已经在编辑页就什么都不做 */
+    private void warmUpEditPage() {
+        if (isFinishing() || isDestroyed() || editPageView != null) return;
+        if (currentPage == PAGE_EDIT) return;
+        ensureEditPage();
+        if (pages[PAGE_EDIT] != null) pages[PAGE_EDIT].setVisibility(View.GONE);
     }
 
     private void buildCamPage() {
@@ -651,7 +662,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void loadPhotoForAdd(final Uri uri) {
         io.execute(() -> {
-            Bitmap bmp = decodeUri(uri, 2560);
+            Bitmap bmp = decodeUri(uri, photoMaxSide());
             Date shotDate = readDateFromUri(uri);
             if (bmp == null) {
                 main.post(() -> toast("这张照片读不出来，换一张试试"));
@@ -1823,7 +1834,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             for (int i = 0; i < uris.size(); i++) {
                 if (stop[0]) break;
                 Uri u = uris.get(i);
-                Bitmap raw = decodeUri(u, 2560);
+                Bitmap raw = decodeUri(u, photoMaxSide());
                 Bitmap b = raw == null ? null : orient(raw, exifOrientation(u));
                 if (b == null) {
                     fail++;
@@ -1977,7 +1988,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void burnAndSave(File srcFile, String outName, boolean fromCamera) {
         io.execute(() -> {
-            Bitmap bmp = decodeFile(srcFile.getAbsolutePath(), 2560);
+            Bitmap bmp = decodeFile(srcFile.getAbsolutePath(), photoMaxSide());
             if (bmp == null) {
                 //noinspection ResultOfMethodCallIgnored
                 srcFile.delete();
@@ -2126,6 +2137,19 @@ public class MainActivity extends Activity implements LifecycleOwner {
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    /**
+     * 处理大图的长边上限。这版解码到 2560 时，一张图约 20MB，画水印前后同时存在两三份，
+     * 小内存机型容易被打爆；按堆大小降档，视觉上几乎看不出差别。
+     */
+    private int maxSideCache;
+
+    private int photoMaxSide() {
+        if (maxSideCache > 0) return maxSideCache;
+        long heapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L);
+        maxSideCache = heapMb >= 256 ? 2560 : (heapMb >= 160 ? 2048 : 1600);
+        return maxSideCache;
     }
 
     private static Bitmap decodeFile(String path, int maxSide) {

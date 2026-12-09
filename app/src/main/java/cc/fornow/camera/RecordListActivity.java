@@ -178,15 +178,32 @@ public class RecordListActivity extends Activity {
                 .show();
     }
 
+    /** 台账可能有上千条，解析和统计放后台，主线程只贴结果 */
+    private final java.util.concurrent.ExecutorService exec =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
     private void load() {
-        all.clear();
-        all.addAll(RecordStore.list(this));
-        int today = 0;
-        long start = startOfToday();
-        for (RecordStore.Rec r : all) if (r.ts >= start) today++;
-        titleView.setText(all.isEmpty() ? "照片台账"
-                : "照片台账 " + all.size() + "（今日 " + today + "）");
-        applyFilter();
+        exec.execute(() -> {
+            final java.util.List<RecordStore.Rec> got = RecordStore.list(this);
+            final long start = startOfToday();
+            int today = 0;
+            for (RecordStore.Rec r : got) if (r.ts >= start) today++;
+            final int todayN = today;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                all.clear();
+                all.addAll(got);
+                titleView.setText(got.isEmpty() ? "照片台账"
+                        : "照片台账 " + got.size() + "（今日 " + todayN + "）");
+                applyFilter();
+            });
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        exec.shutdownNow();
+        super.onDestroy();
     }
 
     private void applyFilter() {
@@ -454,6 +471,7 @@ public class RecordListActivity extends Activity {
             }
             final String m = msg;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 if (dlg.isShowing()) dlg.dismiss();
                 toast(m);
                 load();
