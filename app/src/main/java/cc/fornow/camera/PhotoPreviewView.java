@@ -28,6 +28,34 @@ public class PhotoPreviewView extends WmLayerView {
      */
     public void transform(int kind) {
         if (bmp == null) return;
+        final int iw = bmp.getWidth(), ih = bmp.getHeight();
+        // 工程模板的水印位置是相对坐标系，宽高一转就会跳；先记下到四条边的距离，转完按新边重算
+        boolean keepPos = cfg != null && cfg.hasPos()
+                && (cfg.template == null || WmConfig.TPL_ENGINEERING.equals(cfg.template));
+        float l = 0, t = 0, r = 0, b = 0, nW = iw, nH = ih;
+        if (keepPos) {
+            RectF card = Watermark.cardRect(iw, ih, cfg);
+            float ml = card.left, mt = card.top, mr = iw - card.right, mb = ih - card.bottom;
+            switch (kind) {
+                case 0:   // 左转 90（逆时针）
+                    l = mt; t = mr; r = mb; b = ml;
+                    nW = ih; nH = iw;
+                    break;
+                case 1:   // 右转 90（顺时针）
+                    l = mb; t = ml; r = mt; b = mr;
+                    nW = ih; nH = iw;
+                    break;
+                case 2:   // 水平翻转
+                    l = mr; t = mt; r = ml; b = mb;
+                    break;
+                case 3:   // 垂直翻转
+                    l = ml; t = mb; r = mr; b = mt;
+                    break;
+                default:
+                    break;
+            }
+        }
+
         android.graphics.Matrix m = new android.graphics.Matrix();
         switch (kind) {
             case 0: m.setRotate(-90); break;
@@ -37,12 +65,25 @@ public class PhotoPreviewView extends WmLayerView {
             default: return;
         }
         try {
-            Bitmap out = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+            Bitmap out = Bitmap.createBitmap(bmp, 0, 0, iw, ih, m, true);
             if (out == bmp) return;
             Bitmap old = bmp;
             setBmp(out);
             if (old != null && !old.isRecycled()) old.recycle();
-        } catch (Throwable ignored) {
+        } catch (Throwable t2) {
+            return;
+        }
+
+        if (keepPos && cfg != null) {
+            float cw = nW - l - r;
+            float ch = nH - t - b;
+            if (cw > 4 && ch > 4) {
+                float ratio = Math.max(WmConfig.MIN_RATIO, Math.min(WmConfig.MAX_RATIO, cw / nW));
+                cfg.widthRatio = ratio;
+                cfg.posX = (l + cw / 2f) / nW;
+                cfg.posY = (t + ch / 2f) / nH;
+                invalidate();
+            }
         }
     }
 
