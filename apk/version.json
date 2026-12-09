@@ -1,9 +1,9 @@
 {
-  "versionCode": 89,
-  "versionName": "1.0.88",
+  "versionCode": 90,
+  "versionName": "1.0.89",
   "appName": "小羽水印相机",
-  "notes": "1. 新：视频/批量处理框加了「后台处理」按钮，点了就能切走，处理在后台继续跑（带唤醒锁，锁屏也不中断）\n2. 改：完成提醒改成弹窗——人在 App 里当场弹，切走了就等你回到 App 立刻弹，不再依赖通知权限（这版已移除通知权限申请）\n3. 说明：上一版修的 0 秒黑屏、竖拍压扁、批量确认仍在",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.88.apk",
+  "notes": "1. 改：全 App 提示统一改成取景框最上面的透明文字（无底色、带描边阴影），两秒淡出；深色/浅色模式自动换字色\n2. 新：视频/批量处理时顶部常驻一行「正在视频加水印 37%」，点它弹出进度框（可取消、可转后台处理）\n3. 改：编辑页、台账、相册里的系统 Toast 也换成了同一条顶部提示",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.89.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1166582
+  "size": 1170678
 }

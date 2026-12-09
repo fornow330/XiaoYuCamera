@@ -145,7 +145,13 @@ public class RecordListActivity extends Activity {
         root.addView(list, new LinearLayout.LayoutParams(UiKit.MATCH, 0, 1f));
         root.addView(empty, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
-        setContentView(root);
+        // 页面最上层加一条透明提示，跟主界面保持一致
+        android.widget.FrameLayout shell = new android.widget.FrameLayout(this);
+        shell.addView(root, new android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+        hint = UiKit.topHint(this, shell);
+        setContentView(shell);
         load();
     }
 
@@ -501,8 +507,23 @@ public class RecordListActivity extends Activity {
         return s == null || s.trim().isEmpty() ? "—" : s.trim();
     }
 
+    private TextView hint;
+    private Runnable hintHide;
+
     private void toast(String s) {
-        android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show();
+        if (s == null || s.isEmpty()) return;
+        if (hint == null) {
+            android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        hint.setText(s);
+        hint.setVisibility(android.view.View.VISIBLE);
+        hint.setAlpha(0f);
+        hint.animate().alpha(1f).setDuration(120).start();
+        if (hintHide != null) hint.removeCallbacks(hintHide);
+        hintHide = () -> hint.animate().alpha(0f).setDuration(220)
+                .withEndAction(() -> hint.setVisibility(android.view.View.GONE)).start();
+        hint.postDelayed(hintHide, 1900);
     }
 
     private int d(float dp) {

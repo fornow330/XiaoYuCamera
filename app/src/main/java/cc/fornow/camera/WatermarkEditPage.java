@@ -226,7 +226,7 @@ public class WatermarkEditPage extends LinearLayout {
                 android.content.ClipboardManager cm = (android.content.ClipboardManager)
                         ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
                 cm.setPrimaryClip(android.content.ClipData.newPlainText("QQ群", "728403008"));
-                android.widget.Toast.makeText(ctx, "群号已复制", android.widget.Toast.LENGTH_SHORT).show();
+                UiKit.hint(ctx, "群号已复制" );
             } catch (Throwable ignored) { }
             return true;
         });
@@ -462,14 +462,14 @@ public class WatermarkEditPage extends LinearLayout {
 
             row.setOnClickListener(v -> {
                 if (st.name.equals(cfg.styleName)) {
-                    Toast.makeText(ctx, "已经在使用「" + st.name + "」", Toast.LENGTH_SHORT).show();
+                    UiKit.hint(ctx, "已经在使用「" + st.name + "」" );
                     return;
                 }
                 WmStyleStore.applyTo(st, cfg);
                 cfg.save(ctx);
                 host.onCfgChanged();
                 rebuildList();
-                Toast.makeText(ctx, "已切换到「" + st.name + "」", Toast.LENGTH_SHORT).show();
+                UiKit.hint(ctx, "已切换到「" + st.name + "」" );
             });
             row.setOnLongClickListener(v -> {
                 confirmDeleteStyle(st.name);
@@ -530,14 +530,14 @@ public class WatermarkEditPage extends LinearLayout {
                     stylesOpen = true;
                     host.onCfgChanged();
                     rebuildList();
-                    Toast.makeText(ctx, "已保存样式「" + name + "」", Toast.LENGTH_SHORT).show();
+                    UiKit.hint(ctx, "已保存样式「" + name + "」" );
                 })
                 .show();
     }
 
     private void confirmDeleteStyle(final String name) {
         if (WmStyleStore.load(ctx).size() <= 1) {
-            Toast.makeText(ctx, "至少保留一个样式", Toast.LENGTH_SHORT).show();
+            UiKit.hint(ctx, "至少保留一个样式" );
             return;
         }
         new AlertDialog.Builder(ctx)
@@ -549,7 +549,7 @@ public class WatermarkEditPage extends LinearLayout {
                     if (name.equals(cfg.styleName)) cfg.styleName = "自定义";
                     cfg.save(ctx);
                     rebuildList();
-                    Toast.makeText(ctx, "已删除「" + name + "」", Toast.LENGTH_SHORT).show();
+                    UiKit.hint(ctx, "已删除「" + name + "」" );
                 })
                 .show();
     }
@@ -765,7 +765,7 @@ public class WatermarkEditPage extends LinearLayout {
             auto.setPadding(d(6), 0, d(6), 0);
             auto.setOnClickListener(v -> {
                 if (!WeatherFetcher.hasPermission(ctx)) {
-                    Toast.makeText(ctx, "请先给本应用定位权限（系统设置-应用-权限）", Toast.LENGTH_LONG).show();
+                    UiKit.hint(ctx, "请先给本应用定位权限（系统设置-应用-权限）" );
                     return;
                 }
                 et.setText("获取中…");
@@ -776,7 +776,7 @@ public class WatermarkEditPage extends LinearLayout {
                         WeatherFetcher.markFetched(ctx);
                     } else {
                         et.setText("");
-                        Toast.makeText(ctx, "这次没取到天气，先手动填吧", Toast.LENGTH_SHORT).show();
+                        UiKit.hint(ctx, "这次没取到天气，先手动填吧" );
                     }
                 });
             });
@@ -853,8 +853,7 @@ public class WatermarkEditPage extends LinearLayout {
                 .setPositiveButton("保存当前配置", (dg, w) -> {
                     String name = et.getText().toString().trim();
                     if (name.isEmpty()) {
-                        android.widget.Toast.makeText(ctx, "项目名不能为空",
-                                android.widget.Toast.LENGTH_SHORT).show();
+                        UiKit.hint(ctx, "项目名不能为空" );
                         return;
                     }
                     java.util.List<ProjectStore.P> list = ProjectStore.load(ctx);
@@ -908,7 +907,7 @@ public class WatermarkEditPage extends LinearLayout {
             cfg.save(ctx);
             rebuildList();
             host.onCfgChanged();
-            Toast.makeText(ctx, "内容已清空", Toast.LENGTH_SHORT).show();
+            UiKit.hint(ctx, "内容已清空" );
         });
         return box;
     }
@@ -1191,8 +1190,7 @@ public class WatermarkEditPage extends LinearLayout {
             TextView val = UiKit.text(ctx, "拍照时刻 · 不可改", 13, UiKit.fgSub(), false);
             val.setSingleLine(true);
             row.addView(val, new LayoutParams(0, UiKit.WRAP, 1f));
-            row.setOnClickListener(v -> Toast.makeText(ctx, "拍摄时间取拍照那一刻，不可修改（留痕要求）",
-                    Toast.LENGTH_SHORT).show());
+            row.setOnClickListener(v -> UiKit.hint(ctx, "拍摄时间取拍照那一刻，不可修改（留痕要求）"));
         } else {
             final EditText et = new EditText(ctx);
             et.setText(cfg.valueOf(r, ""));
@@ -1232,7 +1230,7 @@ public class WatermarkEditPage extends LinearLayout {
                 rf.setOnClickListener(v -> {
                     String g = WeatherFetcher.geoText(ctx);
                     if (g.isEmpty()) {
-                        Toast.makeText(ctx, "取不到位置，先到外面等定位", Toast.LENGTH_SHORT).show();
+                        UiKit.hint(ctx, "取不到位置，先到外面等定位" );
                         return;
                     }
                     et.setText(g);
@@ -1246,7 +1244,7 @@ public class WatermarkEditPage extends LinearLayout {
                 auto.setGravity(Gravity.CENTER);
                 auto.setOnClickListener(v -> {
                     if (!WeatherFetcher.hasPermission(ctx)) {
-                        Toast.makeText(ctx, "请先给本应用定位权限（系统设置-应用-权限）", Toast.LENGTH_LONG).show();
+                        UiKit.hint(ctx, "请先给本应用定位权限（系统设置-应用-权限）" );
                         return;
                     }
                     et.setText("获取中…");
@@ -1257,7 +1255,7 @@ public class WatermarkEditPage extends LinearLayout {
                             WeatherFetcher.markFetched(ctx);
                         } else {
                             et.setText("");
-                            Toast.makeText(ctx, "这次没取到天气，先手动填吧", Toast.LENGTH_SHORT).show();
+                            UiKit.hint(ctx, "这次没取到天气，先手动填吧" );
                         }
                     });
                 });
@@ -1305,7 +1303,7 @@ public class WatermarkEditPage extends LinearLayout {
             // 不能带文字：EditText 收到带文本的拖放会把它插进去（"天气"变成"天气problem"就是这么来的）
             android.content.ClipData cd = android.content.ClipData.newPlainText("row", "");
             v.startDragAndDrop(cd, sb, null, 0);
-            Toast.makeText(ctx, "拖到目标栏目上松手即可换位置", Toast.LENGTH_SHORT).show();
+            UiKit.hint(ctx, "拖到目标栏目上松手即可换位置" );
             return true;
         });
         // 长按的可能是行本身，也可能是行里的输入框；输入框必须自己消费掉拖放，
@@ -1345,8 +1343,7 @@ public class WatermarkEditPage extends LinearLayout {
             if (WmConfig.TPL_ENGINEERING.equals(cfg.template)
                     || WmConfig.usedRows(cfg.template).contains(cfg.rows.get(i).id)) shown++;
         }
-        Toast.makeText(ctx, "「" + nm + "」已排到第 " + Math.max(1, shown) + " 位",
-                Toast.LENGTH_SHORT).show();
+        UiKit.hint(ctx, "「" + nm + "」已排到第 " + Math.max(1, shown) + " 位" );
     }
 
     private float nameSize(int len) {

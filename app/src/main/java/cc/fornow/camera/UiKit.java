@@ -57,6 +57,12 @@ public class UiKit {
     /** 可点击链接蓝 */
     public static int link() { return night ? 0xFF6FB0FF : 0xFF1677FF; }
 
+    /** 提示文字色：深色底用白字，浅色底用深字 */
+    public static int hintFg() { return night ? 0xFFFFFFFF : 0xFF14171B; }
+
+    /** 提示文字描边阴影，保证压在照片上也看得清 */
+    public static int hintShadow() { return night ? 0xCC000000 : 0x99FFFFFF; }
+
     public static float dp(Context c, float v) {
         return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics());
     }
@@ -125,4 +131,32 @@ public class UiKit {
         return t;
     }
 
+
+    /** 全 App 统一提示：主界面走顶部透明提示，其它页面退回系统 Toast */
+    public static void hint(android.content.Context ctx, String msg) {
+        if (msg == null || msg.isEmpty()) return;
+        if (ctx instanceof MainActivity) {
+            ((MainActivity) ctx).showHint(msg);
+            return;
+        }
+        android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    /** 顶部居中透明提示条（相册、台账这类二级页面用），返回可复用的 TextView */
+    public static TextView topHint(android.app.Activity a, android.view.ViewGroup host) {
+        TextView t = text(a, "", 14, hintFg(), true);
+        t.setGravity(Gravity.CENTER);
+        float den = a.getResources().getDisplayMetrics().density;
+        t.setPadding((int) (14 * den), (int) (6 * den), (int) (14 * den), (int) (6 * den));
+        t.setBackground(null);
+        t.setShadowLayer(3 * den, 0, den, hintShadow());
+        t.setVisibility(View.GONE);
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = (int) (10 * den);
+        host.addView(t, lp);
+        return t;
+    }
 }

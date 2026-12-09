@@ -91,7 +91,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private PhotoPreviewView photoView;
     private TextView viewHint;
     private TextView tipBar;
+    private TextView taskTip;
     private Runnable tipHide;
+    private Runnable taskTipAction;
     private View addEmpty;
     private LinearLayout addBottom;
 
@@ -226,7 +228,34 @@ public class MainActivity extends Activity implements LifecycleOwner {
         root.addView(topLine, new LinearLayout.LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f))));
         root.addView(bar, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
-        setContentView(root);
+        // 提示层盖在整页最上面：取景框顶部居中、透明底、只留带阴影的白字
+        FrameLayout shell = new FrameLayout(this);
+        shell.setBackgroundColor(UiKit.BG);
+        shell.addView(root, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+
+        tipBar = UiKit.text(this, "", 14, UiKit.hintFg(), true);
+        tipBar.setGravity(Gravity.CENTER);
+        tipBar.setBackground(null);
+        tipBar.setPadding(d(14), d(6), d(14), d(6));
+        tipBar.setShadowLayer(d(3), 0, d(1), UiKit.hintShadow());
+        tipBar.setVisibility(View.GONE);
+        FrameLayout.LayoutParams tpp = new FrameLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        tpp.topMargin = d(10);
+        shell.addView(tipBar, tpp);
+
+        taskTip = UiKit.text(this, "", 14, UiKit.hintFg(), true);
+        taskTip.setGravity(Gravity.CENTER);
+        taskTip.setBackground(null);
+        taskTip.setPadding(d(14), d(6), d(14), d(6));
+        taskTip.setShadowLayer(d(3), 0, d(1), UiKit.hintShadow());
+        taskTip.setVisibility(View.GONE);
+        FrameLayout.LayoutParams tkp = new FrameLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        tkp.topMargin = d(10);
+        shell.addView(taskTip, tkp);
+
+        setContentView(shell);
         showPage(PAGE_CAM);
 
         // 首屏先出来，等手空下来再把编辑页建好，第一次点「水印编辑」就不用等
@@ -344,23 +373,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
         tp.gravity = Gravity.TOP;
         wrap.addView(topBar, tp);
 
-        // 轻提示条：替掉底部 Toast，不遮快门，也不挡水印
-        tipBar = UiKit.text(this, "", 13, 0xFFFFFFFF, false);
-        tipBar.setGravity(Gravity.CENTER);
-        tipBar.setBackground(UiKit.round(0xDD111820, d(18)));
-        tipBar.setPadding(d(14), d(8), d(14), d(8));
-        tipBar.setVisibility(View.GONE);
-        FrameLayout.LayoutParams tpp = new FrameLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP,
-                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        tpp.topMargin = d(52);
-        wrap.addView(tipBar, tpp);
-        topBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int want = (b - t) + d(8);
-            if (tpp.topMargin != want) {
-                tpp.topMargin = want;
-                if (tipBar != null) tipBar.setLayoutParams(tpp);
-            }
-        });
 
         holder.addView(wrap, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH, Gravity.CENTER));
         holder.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updatePreviewAspect());
@@ -868,6 +880,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             orientListener = null;
         }
         tipBar = null;
+        taskTip = null;
+        taskTipAction = null;
         io.shutdown();
         bulkExec.shutdownNow();
         updExec.shutdownNow();
@@ -1941,15 +1955,19 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 })
                 .setCancelable(false)
                 .create();
-        dlg.show();
         holdTaskWake("小羽水印:视频");
+        showTaskTip("正在视频加水印 0%", () -> {
+            if (!isFinishing() && !isDestroyed() && !dlg.isShowing()) dlg.show();
+        });
         final WmConfig snap = cfg.copy();
         new Thread(() -> VideoWatermark.run(this, uri, snap, cancel, new VideoWatermark.Callback() {
             @Override public void onProgress(int percent, String msg) {
                 main.post(() -> {
-                    // 用户中途退出页面时对话框早没了，再动它会抛 BadToken 崩掉
-                    if (isFinishing() || isDestroyed() || !dlg.isShowing()) return;
-                    dlg.setMessage(msg);
+                    if (isFinishing() || isDestroyed()) return;
+                    showTaskTip("正在视频加水印 " + percent + "%", () -> {
+                        if (!isFinishing() && !isDestroyed() && !dlg.isShowing()) dlg.show();
+                    });
+                    if (dlg.isShowing()) dlg.setMessage(msg);
                 });
             }
 
@@ -1957,6 +1975,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 main.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     if (dlg.isShowing()) dlg.dismiss();
+                    hideTaskTip();
                     toast(msg);
                     releaseTaskWake();
                     final Uri open = ok ? out : null;
@@ -2023,8 +2042,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 })
                 .setCancelable(false)
                 .create();
-        dlg.show();
         holdTaskWake("小羽水印:批量");
+        showTaskTip("正在批量加水印 0/" + uris.size(), () -> {
+            if (!isFinishing() && !isDestroyed() && !dlg.isShowing()) dlg.show();
+        });
         bulkExec.execute(() -> {
             int ok = 0, fail = 0;
             for (int i = 0; i < uris.size(); i++) {
@@ -2065,8 +2086,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 final int total = uris.size();
                 final int okNow = ok;
                 main.post(() -> {
-                    if (!dlg.isShowing()) return;
-                    dlg.setMessage(done + "/" + total + "  成功 " + okNow + " 张");
+                    if (isFinishing() || isDestroyed()) return;
+                    showTaskTip("正在批量加水印 " + done + "/" + total, () -> {
+                        if (!isFinishing() && !isDestroyed() && !dlg.isShowing()) dlg.show();
+                    });
+                    if (dlg.isShowing()) dlg.setMessage(done + "/" + total + "  成功 " + okNow + " 张");
                 });
             }
             final int o = ok, f = fail;
@@ -2491,15 +2515,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     /**
-     * 相机页用顶部轻提示，2 秒自动消失；其它页仍走 Toast。
-     * 底部 Toast 在连拍和抽检提示时会盖住快门按钮。
+     * 全 App 统一提示：取景框顶部居中、透明底、两秒淡出。
+     * 原来底部 Toast 会盖住快门，现在一律走这一条。
      */
     private void tip(String msg) {
         if (msg == null || msg.isEmpty()) return;
-        if (currentPage != PAGE_CAM || tipBar == null) {
-            toast(msg);
+        if (tipBar == null) {
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
             return;
         }
+        tipBar.setVisibility(View.VISIBLE);
         tipBar.setText(msg);
         tipBar.setVisibility(View.VISIBLE);
         tipBar.setAlpha(0f);
@@ -2513,7 +2538,33 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void toast(String msg) {
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+        tip(msg);
+    }
+
+    /** 给编辑页用的入口：提示统一走顶部透明条 */
+    public void showHint(String msg) {
+        if (isFinishing() || isDestroyed()) return;
+        tip(msg);
+    }
+
+    /** 长任务提示：常驻在顶部，点一下弹出明细框 */
+    private void showTaskTip(String text, Runnable onClick) {
+        if (isFinishing() || isDestroyed()) return;
+        if (taskTip == null) return;
+        taskTipAction = onClick;
+        taskTip.setText(text);
+        taskTip.setVisibility(View.VISIBLE);
+        taskTip.setOnClickListener(v -> {
+            if (taskTipAction != null) taskTipAction.run();
+        });
+    }
+
+    private void hideTaskTip() {
+        taskTipAction = null;
+        if (taskTip != null) {
+            taskTip.setVisibility(View.GONE);
+            taskTip.setOnClickListener(null);
+        }
     }
 
     @Override
