@@ -772,6 +772,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
         if (idx == PAGE_EDIT && editPageView == null) ensureEditPage();
         if (idx == PAGE_CAM) ensureCamera();
+        else releaseCameraForOtherPage();
         boolean land = wantLandscape();
         if (land != uiLandscape) {
             uiLandscape = land;
@@ -1391,6 +1392,21 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 && cur.height == FrameLayout.LayoutParams.MATCH_PARENT) return;
         previewWrap.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    /**
+     * 离开拍照页就把相机放掉：预览在看不见的页面上还在持续出帧，白白耗电发热，
+     * 回来后 ensureCamera 会重新绑上。
+     */
+    private void releaseCameraForOtherPage() {
+        if (cameraProvider == null && camera == null) return;
+        try {
+            if (cameraProvider != null) cameraProvider.unbindAll();
+        } catch (Throwable ignored) {
+        }
+        camera = null;
+        imageCapture = null;
+        previewUseCase = null;
     }
 
     private void startCamera() {

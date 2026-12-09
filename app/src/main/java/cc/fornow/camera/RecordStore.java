@@ -263,7 +263,8 @@ public class RecordStore {
                     .append(csv(r.file)).append(',')
                     .append(r.w).append(',')
                     .append(r.h).append(',')
-                    .append("cam".equals(r.src) ? "现场拍摄" : "相册加水印")
+                    .append("cam".equals(r.src) ? "现场拍摄"
+                            : ("manual".equals(r.src) ? "文字补录" : "相册加水印"))
                     .append("\r\n");
         }
         String safe = fileName == null ? "照片台账" : fileName.replaceAll("[\\\\/:*?\"<>|]", "").trim();
