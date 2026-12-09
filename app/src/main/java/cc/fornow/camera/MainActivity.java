@@ -836,16 +836,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);
         appForeground = true;
         // 后台跑完的结果，等回到前台再弹出来
-        if (pendingDoneGlobal != null) {
-            String[] d = pendingDoneGlobal;
-            pendingDoneGlobal = null;
-            pendingNotices.clear();
-            main.postDelayed(() -> showDoneDialog(d[0], d[1], null), 250);
-        } else if (!pendingNotices.isEmpty()) {
-            java.util.ArrayList<Runnable> list = new java.util.ArrayList<>(pendingNotices);
-            pendingNotices.clear();
-            for (final Runnable r : list) main.postDelayed(r, 250);
-        }
+        main.postDelayed(this::checkPendingDone, 60);
         if (orientListener != null) orientListener.enable();
         if (currentPage == PAGE_CAM) refreshWeatherIfNeeded();
         if (currentPage == PAGE_CAM) loadLatestThumb();
@@ -913,6 +904,26 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 处理结果：Activity 万一被系统回收，新实例也能补弹 */
     private static volatile String[] pendingDoneGlobal;
 
+    private void checkPendingDone() {
+        if (isFinishing() || isDestroyed()) return;
+        if (pendingDoneGlobal != null) {
+            String[] d = pendingDoneGlobal;
+            pendingDoneGlobal = null;
+            pendingNotices.clear();
+            main.postDelayed(() -> showDoneDialog(d[0], d[1], null), 250);
+        } else if (!pendingNotices.isEmpty() && !doneDialogShowing) {
+            java.util.ArrayList<Runnable> list = new java.util.ArrayList<>(pendingNotices);
+            pendingNotices.clear();
+            for (final Runnable r : list) main.postDelayed(r, 250);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) main.postDelayed(this::checkPendingDone, 120);
+    }
+
     private void noticeDone(String title, String text, Runnable onOpen) {
         if (appForeground && !isFinishing() && !isDestroyed()) {
             showDoneDialog(title, text, onOpen);
@@ -922,12 +933,23 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (!isDestroyed()) pendingNotices.add(() -> showDoneDialog(title, text, onOpen));
     }
 
+    private boolean doneDialogShowing;
+
     private void showDoneDialog(String title, String text, Runnable onOpen) {
         if (isFinishing() || isDestroyed()) return;
+        if (doneDialogShowing) {
+            // 上一条结果还没确认，先别叠窗，攒着等关掉再弹
+            pendingNotices.add(() -> showDoneDialog(title, text, onOpen));
+            return;
+        }
+        doneDialogShowing = true;
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(text)
-                .setPositiveButton("知道了", null);
+                .setPositiveButton("知道了", (d, w) -> fireNextDone())
+                .setOnDismissListener(d -> {
+                    if (doneDialogShowing) fireNextDone();
+                });
         if (onOpen != null) b.setNeutralButton("打开看看", (d, w) -> {
             d.dismiss();
             try {
@@ -936,6 +958,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
             }
         });
         b.show();
+    }
+
+    private void fireNextDone() {
+        doneDialogShowing = false;
+        if (isFinishing() || isDestroyed()) return;
+        if (!pendingNotices.isEmpty()) {
+            Runnable r = pendingNotices.remove(0);
+            main.postDelayed(r, 200);
+        }
     }
 
     private android.os.PowerManager.WakeLock taskWake;

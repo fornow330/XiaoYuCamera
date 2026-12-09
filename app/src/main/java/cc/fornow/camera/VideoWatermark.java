@@ -131,6 +131,7 @@ public class VideoWatermark {
 
         MediaCodec dec = null, enc = null;
         MediaMuxer mux = null;
+        Bitmap out = null;
         try {
         dec = MediaCodec.createDecoderByType(mime);
         dec.configure(vFmt, null, null, 0);
@@ -165,7 +166,7 @@ public class VideoWatermark {
         int frames = 0;
 
         // 同一尺寸的输出位图和画布整段复用；时间文本按秒缓存，格式化器只建一次
-        Bitmap out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
+        out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(out);
         long lastStamp = Long.MIN_VALUE;
         String tText = "";
@@ -264,8 +265,6 @@ public class VideoWatermark {
 
         }
 
-        out.recycle();
-
         if (frames == 0) throw new Exception("这段视频没解出画面，换一段试试");
 
         // ---------- 搬运音频 ----------
@@ -328,6 +327,7 @@ public class VideoWatermark {
                 aEx.release();
             } catch (Throwable ignored) {
             }
+            if (out != null && !out.isRecycled()) out.recycle();
         }
     }
 
