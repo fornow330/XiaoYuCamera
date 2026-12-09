@@ -30,6 +30,9 @@ import java.util.Locale;
  */
 public class VideoWatermark {
 
+    private static final SimpleDateFormat VIDEO_FMT =
+            new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA);
+
     public interface Callback {
         void onProgress(int percent, String msg);
 
@@ -155,8 +158,14 @@ public class VideoWatermark {
         long durationUs = vFmt.containsKey(MediaFormat.KEY_DURATION)
                 ? vFmt.getLong(MediaFormat.KEY_DURATION) : 0;
 
-        boolean decEos = false, encEos = false;
+        boolean decEos = false, encEos = false, encEosSent = false;
         int frames = 0;
+
+        // 同一尺寸的输出位图和画布整段复用；时间文本按秒缓存，格式化器只建一次
+        Bitmap out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        long lastStamp = Long.MIN_VALUE;
+        String tText = "";
 
         while (!encEos) {
             if (cancel != null && cancel.get()) throw new Exception("已取消");
@@ -194,16 +203,17 @@ public class VideoWatermark {
                         frame = rotate(frame, rot);
                         if (before != frame && !before.isRecycled()) before.recycle();
                     }
-                    Bitmap out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
-                    Canvas cv = new Canvas(out);
+                    cv.drawColor(0xFF000000);
                     cv.drawBitmap(frame, new Rect(0, 0, frame.getWidth(), frame.getHeight()),
                             new Rect(0, 0, outW, outH), null);
-                    String tText = new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA)
-                            .format(new Date());
+                    long stamp = info.presentationTimeUs / 1_000_000L;
+                    if (stamp != lastStamp) {
+                        lastStamp = stamp;
+                        tText = VIDEO_FMT.format(new Date());
+                    }
                     Watermark.draw(cv, outW, outH, cfg, logo, tText);
 
                     feedEncoder(enc, out, info.presentationTimeUs);
-                    out.recycle();
                     if (frame != null && !frame.isRecycled()) frame.recycle();
                     frames++;
 
@@ -211,11 +221,14 @@ public class VideoWatermark {
                         int pct = (int) Math.min(99, info.presentationTimeUs * 100 / durationUs);
                         cb.onProgress(pct, "已处理 " + pct + "%");
                     }
-                } else if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                    // 结束：给编码器发 EOS
-                    int inIdx = enc.dequeueInputBuffer(TIMEOUT);
-                    if (inIdx >= 0) {
-                        enc.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                } else if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 && !encEosSent) {
+                    // 结束信号要保证送达：编码器一时没空就再等，不然会一直空转、出不来结尾
+                    for (int k = 0; k < 40 && !encEosSent; k++) {
+                        int inIdx = enc.dequeueInputBuffer(TIMEOUT);
+                        if (inIdx >= 0) {
+                            enc.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                            encEosSent = true;
+                        }
                     }
                 }
             } else if (dIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
@@ -246,11 +259,11 @@ public class VideoWatermark {
                 eIdx = enc.dequeueOutputBuffer(info, 0);
             }
 
-            if (decEos && !encEos && eIdx == MediaCodec.INFO_TRY_AGAIN_LATER) {
-                // 继续循环把编码器里的帧抽干
-                continue;
-            }
         }
+
+        out.recycle();
+
+        if (frames == 0) throw new Exception("这段视频没解出画面，换一段试试");
 
         // ---------- 搬运音频 ----------
         if (aFmt != null && muxStarted) {
@@ -325,7 +338,7 @@ public class VideoWatermark {
     /** ARGB → I420（w/h 都是偶数，调用方已保证） */
     private static I420 rgbToI420(Bitmap bmp) {
         int w = bmp.getWidth(), h = bmp.getHeight();
-        int[] argb = new int[w * h];
+        int[] argb = argbBuf(w * h);
         bmp.getPixels(argb, 0, w, 0, 0, w, h);
         I420 out = new I420();
         out.y = new byte[w * h];
@@ -391,14 +404,31 @@ public class VideoWatermark {
             os.flush();
             os.close();
             is.close();
+            try {
+                ctx.sendBroadcast(new android.content.Intent(
+                        android.content.Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, Uri.fromFile(dst)));
+            } catch (Throwable ignored) {
+            }
             return Uri.fromFile(dst);
         }
     }
 
     /* ---------------- YUV 与 Bitmap ---------------- */
 
+    /** 逐像素转换的 int 缓冲整段复用，别每帧丢一块几 MB 的垃圾给 GC */
+    private static final ThreadLocal<int[]> ARGB_BUF = new ThreadLocal<>();
+
+    private static int[] argbBuf(int n) {
+        int[] a = ARGB_BUF.get();
+        if (a == null || a.length < n) {
+            a = new int[n];
+            ARGB_BUF.set(a);
+        }
+        return a;
+    }
+
     static Bitmap yuvToBitmap(Image img, int w, int h) {
-        int[] argb = new int[w * h];
+        int[] argb = argbBuf(w * h);
         Image.Plane[] planes = img.getPlanes();
         ByteBuffer yb = planes[0].getBuffer();
         ByteBuffer ub = planes[1].getBuffer();
@@ -436,7 +466,7 @@ public class VideoWatermark {
     static void bitmapToYuv(Bitmap bmp, Image img) {
         int w = Math.min(bmp.getWidth(), img.getWidth());
         int h = Math.min(bmp.getHeight(), img.getHeight());
-        int[] argb = new int[bmp.getWidth() * bmp.getHeight()];
+        int[] argb = argbBuf(bmp.getWidth() * bmp.getHeight());
         bmp.getPixels(argb, 0, bmp.getWidth(), 0, 0, bmp.getWidth(), bmp.getHeight());
 
         Image.Plane[] planes = img.getPlanes();

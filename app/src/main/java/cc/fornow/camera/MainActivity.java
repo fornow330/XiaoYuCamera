@@ -2578,15 +2578,18 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /** 提示条的上边距：灰条高度 + 一点空隙 */
     private void applyTipTopMargin(int px) {
-        for (TextView t : new TextView[]{tipBar, taskTip}) {
-            if (t == null) continue;
-            android.view.ViewGroup.LayoutParams p = t.getLayoutParams();
-            if (p instanceof FrameLayout.LayoutParams) {
-                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) p;
-                if (lp.topMargin != px) {
-                    lp.topMargin = px;
-                    t.setLayoutParams(lp);
-                }
+        setTopMargin(tipBar, px);
+        setTopMargin(taskTip, px);
+    }
+
+    private void setTopMargin(TextView t, int px) {
+        if (t == null) return;
+        android.view.ViewGroup.LayoutParams p = t.getLayoutParams();
+        if (p instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) p;
+            if (lp.topMargin != px) {
+                lp.topMargin = px;
+                t.setLayoutParams(lp);
             }
         }
     }

@@ -1,9 +1,9 @@
 {
-  "versionCode": 93,
-  "versionName": "1.0.92",
+  "versionCode": 94,
+  "versionName": "1.0.93",
   "appName": "小羽水印相机",
-  "notes": "1. 修：横屏两个方向的角度对调回来了（上一个版本把左右搞反了），现在正握、反握都能正立\n2. 修：预览的旋转值改用系统标准映射（角度值反取），取景画面方向也跟着一起校正",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.92.apk",
+  "notes": "1. 修：视频加水印结尾信号只发一次，编码器忙时会收不到，结果卡在 99% 或出不来完整的视频；现在反复重试直到送达\n2. 修：视频解不出任何画面时直接报错，不再输出一个空文件\n3. 修：安卓 9 及以下保存到相册后不刷新媒体库、相册里看不到的问题\n4. 性能：视频逐帧转换不再每帧新建位图、时间格式化器和几 MB 的像素数组，长时间视频内存和卡顿明显下降",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.93.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1170678
 }
