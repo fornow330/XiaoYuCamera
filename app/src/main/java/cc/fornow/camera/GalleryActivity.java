@@ -34,7 +34,12 @@ import java.util.concurrent.Executors;
 public class GalleryActivity extends Activity {
 
     private final List<Uri> items = new ArrayList<>();
-    private final LruCache<String, Bitmap> cache = new LruCache<>(40);
+    private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(24 * 1024) {
+        @Override
+        protected int sizeOf(String key, Bitmap b) {
+            return Math.max(1, b.getByteCount() / 1024);
+        }
+    };
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
     private GridView grid;
     private TextView empty;
@@ -58,6 +63,11 @@ public class GalleryActivity extends Activity {
         head.addView(back);
         TextView title = UiKit.text(this, "我的照片", 17, UiKit.TEXT, true);
         head.addView(title, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
+
+        TextView ledger = UiKit.text(this, "台账", 13, 0xFF1677FF, false);
+        ledger.setPadding(d(10), d(4), d(6), d(4));
+        ledger.setOnClickListener(v -> exportLedger());
+        head.addView(ledger);
 
         TextView report = UiKit.text(this, "生成报告", 13, 0xFF1677FF, false);
         report.setPadding(d(10), d(4), d(4), d(4));
@@ -156,6 +166,33 @@ public class GalleryActivity extends Activity {
                 .show();
     }
 
+    /** 导出台账 CSV（拍摄时间/项目/区域/内容/校验码），Excel 双击就能开 */
+    private void exportLedger() {
+        final List<RecordStore.Rec> recs = RecordStore.list(this);
+        if (recs.isEmpty()) {
+            toast("还没有台账记录，先拍几张照片");
+            return;
+        }
+        final String first = recs.get(recs.size() - 1).ts > 0
+                ? new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.CHINA)
+                    .format(new java.util.Date(recs.get(recs.size() - 1).ts)) : "—";
+        final String last = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.CHINA)
+                .format(new java.util.Date(recs.get(0).ts > 0 ? recs.get(0).ts : System.currentTimeMillis()));
+        new AlertDialog.Builder(this)
+                .setTitle("导出台账")
+                .setMessage("共 " + recs.size() + " 条记录\n" + first + " ~ " + last
+                        + "\n导成 CSV 存到 下载/小羽水印相机，Excel 可直接打开")
+                .setPositiveButton("导出", (d, w) -> pool.execute(() -> {
+                    final int n = RecordStore.exportCsv(this);
+                    runOnUiThread(() -> {
+                        if (n > 0) toast("已导出 " + n + " 条 · 下载/小羽水印相机/照片台账_*.csv");
+                        else toast(n == 0 ? "没有记录可导出" : "导出失败，检查存储权限");
+                    });
+                }))
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     private void makeReport(final List<Uri> picked) {
         final WmConfig cfg = WmConfig.load(this);
         final AlertDialog dlg = new AlertDialog.Builder(this)
@@ -195,7 +232,20 @@ public class GalleryActivity extends Activity {
         }
     }
 
+    /** 真实文件名：content uri 的末段是 id，得查 DISPLAY_NAME，否则列表里显示一串数字 */
     private String nameOf(Uri u) {
+        android.database.Cursor c = null;
+        try {
+            c = getContentResolver().query(u,
+                    new String[]{MediaStore.Images.Media.DISPLAY_NAME}, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                String n = c.getString(0);
+                if (n != null && !n.isEmpty()) return n;
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
         try {
             String n = u.getLastPathSegment();
             if (n == null) return "";
@@ -222,8 +272,10 @@ public class GalleryActivity extends Activity {
                 .setTitle("删除这张照片？")
                 .setMessage("只从手机相册里删掉，不影响已经归档到电脑上的。")
                 .setPositiveButton("删除", (d, w) -> {
+                    String nm = nameOf(uri);
                     try {
                         getContentResolver().delete(uri, null, null);
+                        RecordStore.removeByName(this, nm);
                     } catch (Throwable ignored) { }
                     reload();
                 })

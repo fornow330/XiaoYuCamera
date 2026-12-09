@@ -30,6 +30,11 @@ public class ShutterButton extends View {
         invalidate();
     }
 
+    /** 当前是否允许拍照（音量键、定时拍照要据此避免重入） */
+    public boolean btnEnabled() {
+        return enabledState;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         switch (e.getAction()) {

@@ -1,0 +1,234 @@
+package cc.fornow.camera;
+
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * 照片台账：每拍一张就往本地追加一条记录，之后可以导成 CSV（Excel 直接打开），
+ * 也能让 PDF 报告按每张照片自己的拍摄信息出页，而不是全用最后一组配置。
+ */
+public class RecordStore {
+
+    private static final String FILE = "records.jsonl";
+
+    /** 一条留痕记录 */
+    public static class Rec {
+        public long ts;
+        public String project = "";
+        public String unit = "";
+        public String area = "";
+        public String content = "";
+        public String problem = "";
+        public String loc = "";
+        public String weather = "";
+        public String verify = "";
+        public String file = "";
+        public int w, h;
+        /** cam 现场拍 / add 相册补加水印 */
+        public String src = "cam";
+
+        JSONObject toJson() {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("ts", ts);
+                o.put("project", project);
+                o.put("unit", unit);
+                o.put("area", area);
+                o.put("content", content);
+                o.put("problem", problem);
+                o.put("loc", loc);
+                o.put("weather", weather);
+                o.put("verify", verify);
+                o.put("file", file);
+                o.put("w", w);
+                o.put("h", h);
+                o.put("src", src);
+            } catch (Throwable ignored) {
+            }
+            return o;
+        }
+
+        static Rec from(JSONObject o) {
+            Rec r = new Rec();
+            r.ts = o.optLong("ts", 0);
+            r.project = o.optString("project", "");
+            r.unit = o.optString("unit", "");
+            r.area = o.optString("area", "");
+            r.content = o.optString("content", "");
+            r.problem = o.optString("problem", "");
+            r.loc = o.optString("loc", "");
+            r.weather = o.optString("weather", "");
+            r.verify = o.optString("verify", "");
+            r.file = o.optString("file", "");
+            r.w = o.optInt("w", 0);
+            r.h = o.optInt("h", 0);
+            r.src = o.optString("src", "cam");
+            return r;
+        }
+    }
+
+    private static File file(Context c) {
+        return new File(c.getFilesDir(), FILE);
+    }
+
+    /** 追加一条；失败只记日志不打断拍照流程 */
+    public static synchronized void add(Context ctx, Rec r) {
+        if (r == null || r.file.isEmpty()) return;
+        try (FileOutputStream fos = new FileOutputStream(file(ctx), true)) {
+            fos.write((r.toJson().toString() + "\n").getBytes(StandardCharsets.UTF_8));
+            fos.flush();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 全部记录，按时间倒序 */
+    public static synchronized List<Rec> list(Context ctx) {
+        List<Rec> out = new ArrayList<>();
+        File f = file(ctx);
+        if (!f.exists()) return out;
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (line.trim().isEmpty()) continue;
+                try {
+                    out.add(Rec.from(new JSONObject(line)));
+                } catch (Throwable ignored) {
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        out.sort((a, b) -> Long.compare(b.ts, a.ts));
+        return out;
+    }
+
+    /** 按文件名找一条，给 PDF 报告用 */
+    public static Rec find(Context ctx, String fileName) {
+        if (fileName == null || fileName.isEmpty()) return null;
+        for (Rec r : list(ctx)) {
+            if (fileName.equals(r.file)) return r;
+        }
+        return null;
+    }
+
+    /** 照片被删掉时把台账里对应的那条也去掉 */
+    public static synchronized void removeByName(Context ctx, String fileName) {
+        if (fileName == null || fileName.isEmpty()) return;
+        List<Rec> all = list(ctx);
+        boolean changed = false;
+        java.util.Iterator<Rec> it = all.iterator();
+        while (it.hasNext()) {
+            if (fileName.equals(it.next().file)) {
+                it.remove();
+                changed = true;
+            }
+        }
+        if (!changed) return;
+        rewrite(ctx, all);
+    }
+
+    public static synchronized void clear(Context ctx) {
+        rewrite(ctx, new ArrayList<>());
+    }
+
+    private static void rewrite(Context ctx, List<Rec> list) {
+        File f = file(ctx);
+        try (FileOutputStream fos = new FileOutputStream(f, false)) {
+            for (Rec r : list) {
+                fos.write((r.toJson().toString() + "\n").getBytes(StandardCharsets.UTF_8));
+            }
+            fos.flush();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 导出台账 CSV，返回写入的条数；-1 表示失败 */
+    public static int exportCsv(Context ctx) {
+        List<Rec> all = list(ctx);
+        if (all.isEmpty()) return 0;
+        StringBuilder sb = new StringBuilder();
+        // 带 BOM，Excel 双击打开中文不乱码
+        sb.append('\uFEFF');
+        sb.append("序号,拍摄时间,项目名称,施工单位,施工区域,施工内容,检查问题,地点,天气,校验码,文件名,宽,高,来源\r\n");
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA);
+        int i = 1;
+        for (Rec r : all) {
+            sb.append(i++).append(',')
+                    .append(csv(f.format(new Date(r.ts > 0 ? r.ts : System.currentTimeMillis())))).append(',')
+                    .append(csv(r.project)).append(',')
+                    .append(csv(r.unit)).append(',')
+                    .append(csv(r.area)).append(',')
+                    .append(csv(r.content)).append(',')
+                    .append(csv(r.problem)).append(',')
+                    .append(csv(r.loc)).append(',')
+                    .append(csv(r.weather)).append(',')
+                    .append(csv(r.verify)).append(',')
+                    .append(csv(r.file)).append(',')
+                    .append(r.w).append(',')
+                    .append(r.h).append(',')
+                    .append("cam".equals(r.src) ? "现场拍摄" : "相册加水印")
+                    .append("\r\n");
+        }
+        String name = "照片台账_" + new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)
+                .format(new Date()) + ".csv";
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "text/csv");
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/小羽水印相机");
+                ContentResolver cr = ctx.getContentResolver();
+                Uri out = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (out == null) return -1;
+                try (OutputStream os = cr.openOutputStream(out)) {
+                    if (os == null) return -1;
+                    os.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+                    os.flush();
+                }
+            } else {
+                File dir = new File(Environment.getExternalStoragePublicDirectory(
+                        Environment.DIRECTORY_DOWNLOADS), "小羽水印相机");
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                try (FileOutputStream os = new FileOutputStream(new File(dir, name))) {
+                    os.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+                    os.flush();
+                }
+            }
+            return all.size();
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    /** CSV 字段转义：逗号、引号、换行都要包起来 */
+    private static String csv(String s) {
+        String v = s == null ? "" : s;
+        if (v.indexOf(',') >= 0 || v.indexOf('"') >= 0
+                || v.indexOf('\n') >= 0 || v.indexOf('\r') >= 0) {
+            return "\"" + v.replace("\"", "\"\"") + "\"";
+        }
+        return v;
+    }
+}

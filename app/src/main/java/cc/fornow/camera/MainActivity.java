@@ -72,6 +72,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private ProcessCameraProvider cameraProvider;
     private ShutterButton shutter;
     private TextView camHint;
+    private TextView timerBtn;
+    private boolean timerPending;
 
     private PhotoPreviewView photoView;
     private TextView viewHint;
@@ -246,10 +248,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
         topBar.addView(flashBtn, new LinearLayout.LayoutParams(d(38), d(38)));
         gridBtn = camToolButton("▦", v -> toggleGrid());
         comboBtn = camToolButton("拼3", v -> toggleCombo());
+        timerBtn = camToolButton("3s", v -> shootDelayed(3));
+        timerBtn.setTextSize(12);
         topBar.addView(gridBtn);
         topBar.addView(comboBtn);
+        topBar.addView(timerBtn);
         rotTargets.add(gridBtn);
         rotTargets.add(comboBtn);
+        rotTargets.add(timerBtn);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP);
         tp.gravity = Gravity.TOP;
         wrap.addView(topBar, tp);
@@ -1231,6 +1237,19 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
     }
 
+    /** 台账记录共用的字段填充 */
+    private static void fillRec(RecordStore.Rec r, WmConfig c, String fileName) {
+        if (r == null || c == null) return;
+        r.project = c.project == null ? "" : c.project;
+        r.unit = c.unit == null ? "" : c.unit;
+        r.area = c.area == null ? "" : c.area;
+        r.content = c.content == null ? "" : c.content;
+        r.problem = c.problem == null ? "" : c.problem;
+        r.loc = c.loc == null ? "" : c.loc;
+        r.weather = c.weather == null ? "" : c.weather;
+        r.file = fileName == null ? "" : fileName;
+    }
+
     private String albumSubDir() {
         String p = cfg.project == null ? "" : cfg.project;
         int cut = p.indexOf('（');
@@ -1241,6 +1260,45 @@ public class MainActivity extends Activity implements LifecycleOwner {
         return shortName;
     }
 
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int kc = e.getKeyCode();
+        if ((kc == android.view.KeyEvent.KEYCODE_VOLUME_UP
+                || kc == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)
+                && currentPage == PAGE_CAM) {
+            // 只在拍照页拦截音量键：按下拍一张，抬手吃掉事件免得系统调音量
+            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && !e.isLongPress()
+                    && shutter != null && shutter.btnEnabled()) {
+                shoot();
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    /** 定时拍照：3 秒倒计时后自动按快门，架子上一人拍多人、拍高处都方便 */
+    private void shootDelayed(int sec) {
+        if (imageCapture == null) {
+            toast("相机还没准备好，稍等一下");
+            return;
+        }
+        if (timerPending) return;          // 连点只算一次
+        timerPending = true;
+        final int[] left = {sec};
+        final Runnable[] tick = new Runnable[1];
+        tick[0] = () -> {
+            if (left[0] <= 0) {
+                timerPending = false;
+                if (shutter == null || shutter.btnEnabled()) shoot();
+                return;
+            }
+            toast("倒计时 " + left[0] + " 秒");
+            left[0]--;
+            main.postDelayed(tick[0], 1000);
+        };
+        tick[0].run();
+    }
 
     private void shoot() {
         if (imageCapture == null) {
@@ -1487,6 +1545,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         io.execute(() -> {
             Bitmap mutable = src.copy(Bitmap.Config.ARGB_8888, true);
             if (mutable == null) return;
+            final int ow = mutable.getWidth(), oh = mutable.getHeight();
             Canvas cv = new Canvas(mutable);
             // 先把标注烧上去，再压水印，水印始终清楚
             final java.util.List<DrawLayer.Stroke> ink = new java.util.ArrayList<>(drawLayer.strokes());
@@ -1505,6 +1564,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 main.post(() -> toast("保存失败：" + msg));
             } finally {
                 mutable.recycle();
+            }
+            if (ok) {
+                RecordStore.Rec rec = new RecordStore.Rec();
+                rec.ts = t.getTime();
+                fillRec(rec, snap, name);
+                rec.verify = "";
+                rec.src = "add";
+                rec.w = ow;
+                rec.h = oh;
+                RecordStore.add(this, rec);
             }
             final boolean success = ok;
             main.post(() -> {
@@ -1543,7 +1612,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
             final WmConfig snap = cfg.copy();
             String tText = fmt.format(shotDate);
-            snap.verifyCode = verifyOf(rotated.getWidth(), rotated.getHeight(), tText, snap);
+            final int pw = rotated.getWidth(), ph = rotated.getHeight();
+            snap.verifyCode = verifyOf(pw, ph, tText, snap);
             Bitmap mutable = rotated.isMutable() ? rotated
                     : rotated.copy(Bitmap.Config.ARGB_8888, true);
             boolean ok = false;
@@ -1562,6 +1632,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (rotated != null && !rotated.isRecycled()) rotated.recycle();
             //noinspection ResultOfMethodCallIgnored
             srcFile.delete();
+
+            if (ok) {
+                RecordStore.Rec rec = new RecordStore.Rec();
+                rec.ts = shotDate.getTime();
+                fillRec(rec, snap, outName);
+                rec.verify = snap.verifyCode;
+                rec.src = "cam";
+                rec.w = pw;
+                rec.h = ph;
+                RecordStore.add(this, rec);
+            }
 
             final boolean success = ok;
             main.post(() -> {

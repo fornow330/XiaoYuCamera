@@ -40,6 +40,12 @@ public class PdfReport {
         SimpleDateFormat now = new SimpleDateFormat("yyyy.MM.dd HH:mm", Locale.CHINA);
         SimpleDateFormat stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA);
 
+        // 台账一次性读进来，按文件名索引，避免每页都扫一遍
+        final java.util.Map<String, RecordStore.Rec> recMap = new java.util.HashMap<>();
+        for (RecordStore.Rec r : RecordStore.list(ctx)) {
+            if (r.file != null && !r.file.isEmpty()) recMap.put(r.file, r);
+        }
+
         PdfDocument doc = new PdfDocument();
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -96,14 +102,22 @@ public class PdfReport {
             Canvas c2 = page.getCanvas();
             c2.drawColor(Color.WHITE);
 
+            // 每张照片用自己的台账记录，没记录才退回当前配置
+            RecordStore.Rec rec = recMap.get(nameOf(ctx, uris.get(i)));
+            String rProj = rec != null && !rec.project.isEmpty() ? rec.project : cfg.project;
+            String rUnit = rec != null && !rec.unit.isEmpty() ? rec.unit : cfg.unit;
+            String rArea = rec != null && !rec.area.isEmpty() ? rec.area : cfg.area;
+            String rContent = rec != null && !rec.content.isEmpty() ? rec.content : cfg.content;
+            String rProblem = rec != null ? rec.problem : cfg.problem;
+
             p.setFakeBoldText(true);
             p.setColor(0xFF17181A);
             p.setTextSize(15);
-            c2.drawText(ellipsis(cfg.project, 22, p, W - 112), 56, 54, p);
+            c2.drawText(ellipsis(rProj, 22, p, W - 112), 56, 54, p);
             p.setFakeBoldText(false);
             p.setColor(0xFF8A919E);
             p.setTextSize(9.5f);
-            c2.drawText(ellipsis(cfg.unit, 30, p, W - 112), 56, 70, p);
+            c2.drawText(ellipsis(rUnit, 30, p, W - 112), 56, 70, p);
 
             p.setColor(0xFFE9EBEE);
             c2.drawRect(56, 80, W - 56, 81, p);
@@ -128,13 +142,18 @@ public class PdfReport {
 
             int ty = 664;
             p.setTextSize(10.5f);
-            row(c2, p, "拍摄时间", stamp(ctx, uris.get(i)), ty, 595 - 112);
+            row(c2, p, "拍摄时间", rec != null && rec.ts > 0
+                    ? stamp.format(new Date(rec.ts)) : stamp(ctx, uris.get(i)), ty, 595 - 112);
             ty += 20;
-            row(c2, p, "施工区域", cfg.area, ty, 595 - 112);
+            row(c2, p, "施工区域", rArea, ty, 595 - 112);
             ty += 20;
-            row(c2, p, "施工内容", cfg.content, ty, 595 - 112);
+            row(c2, p, "施工内容", rContent, ty, 595 - 112);
             ty += 20;
-            row(c2, p, "检查问题", cfg.problem, ty, 595 - 112);
+            row(c2, p, "检查问题", rProblem, ty, 595 - 112);
+            if (rec != null && !rec.verify.isEmpty()) {
+                ty += 20;
+                row(c2, p, "校验码", rec.verify, ty, 595 - 112);
+            }
 
             p.setColor(0xFF8A919E);
             p.setTextSize(8.5f);
@@ -209,6 +228,23 @@ public class PdfReport {
             t = t + "…";
         }
         return t;
+    }
+
+    /** 照片文件名：content uri 末段是 id，要查 DISPLAY_NAME */
+    private static String nameOf(Context ctx, Uri u) {
+        android.database.Cursor c = null;
+        try {
+            c = ctx.getContentResolver().query(u,
+                    new String[]{MediaStore.Images.Media.DISPLAY_NAME}, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                String n = c.getString(0);
+                if (n != null && !n.isEmpty()) return n;
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        return "";
     }
 
     /** 照片真实拍摄时间：优先 DATE_TAKEN，退 DATE_ADDED */
