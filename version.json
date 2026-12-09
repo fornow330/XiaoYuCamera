@@ -1,9 +1,9 @@
 {
-  "versionCode": 79,
-  "versionName": "1.0.78",
+  "versionCode": 80,
+  "versionName": "1.0.79",
   "appName": "小羽水印相机",
-  "notes": "1. 首次安装默认样式就是「工程记录」（老的工程卡版式），不用再手动切\n2. 「检查问题」的默认提示从「如 扫地杆缺失」改成「如 未佩戴有效的安全防护用具」\n3. 三个展开区（水印样式方案 / 水印样式设置 / 模板配色）展开后，底部都多了一个「收起」按钮，不用再往上翻找标题那一行",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.78.apk",
+  "notes": "1. 修「导入水印设置导入成功却没反应」：导入后会立刻套用文件里的设置，栏目、大小、透明度、配色、位置一并还原，并刷新预览\n2. 导出的备份补上了配色（主色/强调色）和透明度，以前这两项没进备份，导入回来当然是旧配色\n3. 导出/导入改名为「导出水印设置」「导入水印设置」，导出的文件也改名 水印设置_日期.json\n4. 导入兼容新旧两种备份：新版（含当前设置+样式列表）和老的纯样式数组都能用，旧备份导入后套用最后一套；同名的会自动改名，不会覆盖你现有样式",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.79.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1162454
+  "size": 1166550
 }

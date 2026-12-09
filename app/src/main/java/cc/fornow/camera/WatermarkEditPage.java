@@ -374,12 +374,12 @@ public class WatermarkEditPage extends LinearLayout {
         LinearLayout ioRow = new LinearLayout(ctx);
         ioRow.setOrientation(LinearLayout.HORIZONTAL);
         ioRow.setPadding(0, d(6), 0, d(2));
-        TextView exp = UiKit.text(ctx, "导出样式", 14, 0xFF1677FF, false);
+        TextView exp = UiKit.text(ctx, "导出水印设置", 14, 0xFF1677FF, false);
         exp.setGravity(Gravity.CENTER);
         exp.setPadding(d(4), d(8), d(4), d(8));
         exp.setOnClickListener(v -> host.onExportStyles());
         ioRow.addView(exp, new LayoutParams(0, UiKit.WRAP, 1f));
-        TextView imp = UiKit.text(ctx, "导入样式", 14, 0xFF1677FF, false);
+        TextView imp = UiKit.text(ctx, "导入水印设置", 14, 0xFF1677FF, false);
         imp.setGravity(Gravity.CENTER);
         imp.setPadding(d(4), d(8), d(4), d(8));
         imp.setOnClickListener(v -> host.onImportStyles());

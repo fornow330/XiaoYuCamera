@@ -1512,8 +1512,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void exportStyles() {
-        final String text = WmStyleStore.exportText(this);
-        final String name = "水印样式_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+        final String text = WmStyleStore.exportText(this, cfg);
+        final String name = "水印设置_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
                 .format(new Date()) + ".json";
         io.execute(() -> {
             String path = null;
@@ -1546,7 +1546,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 path = null;
             }
             final String p2 = path;
-            main.post(() -> toast(p2 == null ? "导出失败" : "已导出到：" + p2));
+            main.post(() -> toast(p2 == null ? "导出失败" : "已导出水印设置：" + p2));
         });
     }
 
@@ -1564,15 +1564,24 @@ public class MainActivity extends Activity implements LifecycleOwner {
             } catch (Throwable ignored) {
             }
             final String t = text;
-            final int added = t == null ? -1 : WmStyleStore.importText(this, t);
+            final int added = t == null ? -1 : WmStyleStore.importText(this, t, cfg);
             main.post(() -> {
                 if (added > 0) {
+                    cfg.save(this);
+                    camOverlay.cfg = cfg;
+                    camOverlay.invalidate();
+                    if (photoView != null) {
+                        photoView.logo = logo;
+                        photoView.cfg = cfg;
+                        photoView.invalidate();
+                    }
+                    refreshCamHint();
                     if (editPageView != null) editPageView.rebuildList();
-                    toast("导入 " + added + " 套样式");
+                    toast("已导入并应用水印设置（共 " + added + " 套）");
                 } else if (added == 0) {
-                    toast("文件里没有可用的样式");
+                    toast("文件里没有可用的水印设置");
                 } else {
-                    toast("这个文件不是样式备份");
+                    toast("这个文件不是水印设置备份");
                 }
             });
         });

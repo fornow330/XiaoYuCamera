@@ -32,6 +32,9 @@ public class WmStyleStore {
         /** 版式：engineering 工程卡 / clock 时间地点 / attendance 考勤 / custom 自定义 / duty 执勤 / stopwatch 秒表 */
         public String template = WmConfig.TPL_ENGINEERING;
         public float widthRatio = WmConfig.DEF_RATIO;
+        public float opacity = WmConfig.DEF_OPACITY;
+        public int colorPrimary = 0;
+        public int colorAccent = 0;
         public float posX = -1f;
         public float posY = -1f;
 
@@ -50,7 +53,10 @@ public class WmStyleStore {
                         .put("template", template)
                         .put("widthRatio", widthRatio)
                         .put("posX", posX)
-                        .put("posY", posY);
+                        .put("posY", posY)
+                        .put("opacity", opacity)
+                        .put("colorPrimary", colorPrimary)
+                        .put("colorAccent", colorAccent);
             } catch (Throwable ignored) {
             }
             return o;
@@ -78,6 +84,9 @@ public class WmStyleStore {
                 s.rowsJson = WmConfig.jsonOf(rows);
             }
             s.widthRatio = (float) o.optDouble("widthRatio", WmConfig.DEF_RATIO);
+            s.opacity = (float) o.optDouble("opacity", WmConfig.DEF_OPACITY);
+            s.colorPrimary = o.optInt("colorPrimary", 0);
+            s.colorAccent = o.optInt("colorAccent", 0);
             s.posX = (float) o.optDouble("posX", -1);
             s.posY = (float) o.optDouble("posY", -1);
             // 老版本默认 20%，升到 32%
@@ -375,6 +384,9 @@ public class WmStyleStore {
         s.showUnit = cfg.showUnit;
         s.rowsJson = cfg.rowsJson();
         s.widthRatio = cfg.widthRatio;
+        s.opacity = cfg.opacity;
+        s.colorPrimary = cfg.colorPrimary;
+        s.colorAccent = cfg.colorAccent;
         s.posX = cfg.posX;
         s.posY = cfg.posY;
         s.template = cfg.template == null ? WmConfig.TPL_ENGINEERING : cfg.template;
@@ -391,6 +403,9 @@ public class WmStyleStore {
         cfg.showProject = s.showProject;
         cfg.showUnit = s.showUnit;
         cfg.widthRatio = s.widthRatio;
+        cfg.opacity = s.opacity <= 0 ? WmConfig.DEF_OPACITY : s.opacity;
+        cfg.colorPrimary = s.colorPrimary;
+        cfg.colorAccent = s.colorAccent;
         cfg.posX = s.posX;
         cfg.posY = s.posY;
         cfg.styleName = s.name;
@@ -418,34 +433,80 @@ public class WmStyleStore {
         cfg.rows = merged;
     }
 
-    /** 全部样式导出成 JSON 文本 */
-    public static String exportText(Context ctx) {
+    /** 导出成 JSON 文本：当前正在用的水印设置 + 全部样式方案 */
+    public static String exportText(Context ctx, WmConfig cfg) {
         List<Style> list = load(ctx);
+        org.json.JSONObject root = new org.json.JSONObject();
         org.json.JSONArray arr = new org.json.JSONArray();
         for (Style st : list) arr.put(st.toJson());
-        return arr.toString();
+        try {
+            Style cur = cfg == null ? null : fromConfig(cfg, "当前水印设置");
+            root.put("app", "小羽水印相机")
+                    .put("type", "wm_settings")
+                    .put("v", 1);
+            if (cur != null) root.put("current", cur.toJson());
+            root.put("styles", arr);
+        } catch (Throwable t) {
+            return arr.toString();
+        }
+        return root.toString();
     }
 
-    /** 导入样式文本，返回新增条数；同名的自动改名，不覆盖现有 */
-    public static int importText(Context ctx, String text) {
+    /**
+     * 导入水印设置，返回新增条数；同名的自动改名，不覆盖现有。
+     * 新导出格式（{type:"wm_settings",current:…,styles:[…]}）会直接套用 current，
+     * 旧格式（纯样式数组）会套用数组里最后一套，保证导入完立刻能看到效果。
+     */
+    public static int importText(Context ctx, String text, WmConfig cfg) {
         if (text == null) return 0;
         List<Style> list = load(ctx);
         int added = 0;
+        Style toApply = null;
         try {
-            org.json.JSONArray arr = new org.json.JSONArray(text.trim());
-            for (int i = 0; i < arr.length(); i++) {
-                org.json.JSONObject o = arr.optJSONObject(i);
-                if (o == null) continue;
-                Style st = Style.fromJson(o);
-                if (st.name == null || st.name.trim().isEmpty()) st.name = "导入样式";
-                st.name = uniqueName(list, st.name);
-                list.add(st);
-                added++;
+            String raw = text.trim();
+            if (raw.startsWith("{")) {
+                org.json.JSONObject root = new org.json.JSONObject(raw);
+                org.json.JSONObject cur = root.optJSONObject("current");
+                if (cur != null) {
+                    Style st = Style.fromJson(cur);
+                    st.name = uniqueName(list, "导入的水印设置");
+                    list.add(st);
+                    added++;
+                    toApply = st;
+                }
+                org.json.JSONArray arr = root.optJSONArray("styles");
+                if (arr != null) {
+                    for (int i = 0; i < arr.length(); i++) {
+                        org.json.JSONObject o = arr.optJSONObject(i);
+                        if (o == null) continue;
+                        Style st = Style.fromJson(o);
+                        if (st.name == null || st.name.trim().isEmpty()) st.name = "导入样式";
+                        st.name = uniqueName(list, st.name);
+                        list.add(st);
+                        added++;
+                        if (toApply == null) toApply = st;
+                    }
+                }
+            } else {
+                org.json.JSONArray arr = new org.json.JSONArray(raw);
+                for (int i = 0; i < arr.length(); i++) {
+                    org.json.JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    Style st = Style.fromJson(o);
+                    if (st.name == null || st.name.trim().isEmpty()) st.name = "导入样式";
+                    st.name = uniqueName(list, st.name);
+                    list.add(st);
+                    added++;
+                    toApply = st;
+                }
             }
         } catch (Throwable t) {
             return -1;
         }
-        if (added > 0) save(ctx, list);
+        if (added > 0) {
+            save(ctx, list);
+            if (toApply != null && cfg != null) applyTo(toApply, cfg);
+        }
         return added;
     }
 
