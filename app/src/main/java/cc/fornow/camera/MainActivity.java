@@ -88,6 +88,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private PhotoPreviewView photoView;
     private TextView viewHint;
+    private TextView tipBar;
+    private Runnable tipHide;
     private View addEmpty;
     private LinearLayout addBottom;
 
@@ -303,6 +305,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP);
         tp.gravity = Gravity.TOP;
         wrap.addView(topBar, tp);
+
+        // 轻提示条：替掉底部 Toast，不遮快门，也不挡水印
+        tipBar = UiKit.text(this, "", 13, 0xFFFFFFFF, false);
+        tipBar.setGravity(Gravity.CENTER);
+        tipBar.setBackground(UiKit.round(0xDD111820, d(18)));
+        tipBar.setPadding(d(14), d(8), d(14), d(8));
+        tipBar.setVisibility(View.GONE);
+        FrameLayout.LayoutParams tpp = new FrameLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        tpp.topMargin = d(52);
+        wrap.addView(tipBar, tpp);
 
         holder.addView(wrap, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH, Gravity.CENTER));
         holder.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updatePreviewAspect());
@@ -1588,21 +1601,21 @@ public class MainActivity extends Activity implements LifecycleOwner {
         main.removeCallbacks(burstTick);
         if (camHint != null) camHint.setText(cfg.styleName);
         if (burstCount > 1) {
-            toast("已连拍 " + burstCount + " 张"
+            tip("已连拍 " + burstCount + " 张"
                     + (blurShots > 0 ? "，其中 " + blurShots + " 张可能糊了" : ""));
         } else if (burstCount == 1) {
-            toast("已拍 1 张" + (blurShots > 0 ? "，这张可能糊了" : ""));
+            tip("已拍 1 张" + (blurShots > 0 ? "，这张可能糊了" : ""));
         }
         blurShots = 0;
     }
 
     private void shoot() {
         if (imageCapture == null) {
-            toast("相机还没准备好，稍等一下");
+            tip("相机还没准备好，稍等一下");
             return;
         }
         if (savingCount.get() >= 3) {
-            toast("上一张还在存，稍等半秒");
+            tip("上一张还在存，稍等半秒");
             return;
         }
         vibrateTap();
@@ -1611,7 +1624,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         shotGuard = () -> {
             if (shutter != null && !shutter.btnEnabled()) {
                 shutter.setBtnEnabled(true);
-                toast("这次拍照没应答，快门已恢复，可以再按");
+                tip("这次拍照没应答，快门已恢复，可以再按");
             }
         };
         main.postDelayed(shotGuard, 6000);
@@ -1651,7 +1664,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 main.post(() -> {
                     if (shutter != null) shutter.setBtnEnabled(true);
                     // 连拍时别一句话刷十遍
-                    if (!burstHeld) toast("拍照失败：" + exception.getMessage());
+                    if (!burstHeld) tip("拍照失败：" + exception.getMessage());
                 });
             }
         });
@@ -1918,7 +1931,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 savingCount.decrementAndGet();
                 main.post(() -> {
                     shutter.setBtnEnabled(true);
-                    toast("照片读取失败");
+                    tip("照片读取失败");
                 });
                 return;
             }
@@ -1970,8 +1983,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 if (success) {
                     // 连拍时每张都弹一句就看不见画面了，等松手统一报张数
                     if (!burstHeld) {
-                        if (warnMsg != null) toast(warnMsg);
-                        else toast("已保存到相册 · 我的图片/小羽水印相机");
+                        if (warnMsg != null) tip(warnMsg);
+                        else tip("已保存 · 我的图片/小羽水印相机");
                     } else if (warnMsg != null) {
                         blurShots++;
                     }
@@ -2214,6 +2227,28 @@ public class MainActivity extends Activity implements LifecycleOwner {
         } catch (Throwable t) {
             toast("没有可用的浏览器");
         }
+    }
+
+    /**
+     * 相机页用顶部轻提示，2 秒自动消失；其它页仍走 Toast。
+     * 底部 Toast 在连拍和抽检提示时会盖住快门按钮。
+     */
+    private void tip(String msg) {
+        if (msg == null || msg.isEmpty()) return;
+        if (currentPage != PAGE_CAM || tipBar == null) {
+            toast(msg);
+            return;
+        }
+        tipBar.setText(msg);
+        tipBar.setVisibility(View.VISIBLE);
+        tipBar.setAlpha(0f);
+        tipBar.animate().alpha(1f).setDuration(120).start();
+        if (tipHide != null) main.removeCallbacks(tipHide);
+        tipHide = () -> tipBar.animate().alpha(0f).setDuration(220)
+                .withEndAction(() -> {
+                    if (tipBar != null) tipBar.setVisibility(View.GONE);
+                }).start();
+        main.postDelayed(tipHide, 1900);
     }
 
     private void toast(String msg) {

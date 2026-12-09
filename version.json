@@ -1,9 +1,9 @@
 {
-  "versionCode": 68,
-  "versionName": "1.0.67",
+  "versionCode": 69,
+  "versionName": "1.0.68",
   "appName": "小羽水印相机",
-  "notes": "1. 拍完自动抽检：照片存进相册前顺手看一眼，全黑、全白、明显发糊都会提示，不用事后翻相册才发现白拍\n2. 单拍时直接提示「这张看着有点糊，建议补拍一张」，连拍时先不打断，松手后汇总告诉你其中有几张可能糊了\n3. 抽检在 320 像素小图上算，几十毫秒，不影响连拍节奏\n4. 新增一项单元测试覆盖全黑与正常纹理，测试用例总数 18",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.67.apk",
+  "notes": "1. 相机页提示改成顶部轻提示条，2 秒自己消失，不再从底部弹出挡住快门和连拍计数\n2. 提示条是半透明深色圆角，压在取景画面之上但不遮水印位置，横竖屏都居中\n3. 保存成功、抽检警告、连拍汇总、快门恢复等提示统一走这条；其它页面仍用原来的 Toast\n4. 连续操作时提示条就地更新文字，不会堆一串",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.68.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1162454
 }
