@@ -1,9 +1,9 @@
 {
-  "versionCode": 43,
-  "versionName": "1.0.42",
+  "versionCode": 44,
+  "versionName": "1.0.43",
   "appName": "小羽水印相机",
-  "notes": "1. 去掉工程卡二维码（用不上还占地方）\n2. 新增版式配色：9 套预置色卡（工程蓝/工程藏蓝/安全橙/监理绿/警示红/墨黑/夜蓝/山海青/咖啡棕），一套换下来卡底、色块、竖线、标签、时间字同时变；十种版式和工程卡都适用\n3. 配色跟模板默认走的话保持原样，随时可恢复\n4. 上一版的「长按水印摆位」「标注文字」保留不变",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.42.apk",
+  "notes": "1. 配色不再弹对话框：点「版式配色」在设置项里就地向下展开，选完立刻在预览里能看出效果\n2. 配色列表每行左侧是「主色+强调色」拼在一起的色标，右侧是配色名，当前生效的那套打勾\n3. 改动后列表保持展开状态，方便连着换几套对比\n4. 配色、长按摆位、标注文字都沿用上一版",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.43.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1137802
 }

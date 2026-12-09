@@ -83,6 +83,9 @@ public class WatermarkEditPage extends LinearLayout {
 
     private int d(float v) { return UiKit.dpi(ctx, v); }
 
+    /** 配色列表是否展开（重建列表时保持展开状态） */
+    private boolean paletteOpen = false;
+
     private void build() {
         LinearLayout bar = new LinearLayout(ctx);
         bar.setOrientation(HORIZONTAL);
@@ -274,11 +277,22 @@ public class WatermarkEditPage extends LinearLayout {
         LinearLayout.LayoutParams g1 = new LayoutParams(d(18), d(18));
         g1.leftMargin = d(4);
         colorRow.addView(block(0xFF000000 | (WmPalette.accent(cfg) & 0xFFFFFF), d(18)), g1);
-        LinearLayout.LayoutParams g2 = new LayoutParams(d(18), UiKit.WRAP);
-        g2.leftMargin = d(4);
-        colorRow.addView(UiKit.chevron(ctx), g2);
-        colorRow.setOnClickListener(v -> showPaletteDialog());
+        TextView cArrow = UiKit.text(ctx, paletteOpen ? "收起 ▴" : "展开 ▾", 14, 0xFF8A919E, false);
+        cArrow.setPadding(d(6), 0, 0, 0);
+        colorRow.addView(cArrow);
+        colorRow.setOnClickListener(v -> {
+            paletteOpen = !paletteOpen;
+            rebuildList();
+        });
         styleBox.addView(colorRow);
+
+        // 色卡列表：就地向下展开，不弹窗，点一行即换一套
+        LinearLayout paletteBox = new LinearLayout(ctx);
+        paletteBox.setOrientation(VERTICAL);
+        paletteBox.setVisibility(paletteOpen ? VISIBLE : GONE);
+        paletteBox.setPadding(d(14), d(2), d(14), d(10));
+        fillPaletteItems(paletteBox);
+        styleBox.addView(paletteBox);
 
         TextView posReset = UiKit.text(ctx, "位置复位到左下角", 14, 0xFF1677FF, false);
         posReset.setGravity(Gravity.CENTER);
@@ -506,29 +520,59 @@ public class WatermarkEditPage extends LinearLayout {
         return v;
     }
 
-    private void showPaletteDialog() {
+    /** 配色选项列表：色标（主色+强调色）+ 名称，当前生效的打勾 */
+    private void fillPaletteItems(LinearLayout box) {
         java.util.List<WmPalette.Preset> presets = WmPalette.presets();
-        String[] names = new String[presets.size() + 1];
-        names[0] = "跟模板默认";
-        for (int i = 0; i < presets.size(); i++) names[i + 1] = presets.get(i).name;
+        boolean usingDefault = cfg.colorPrimary == 0;
+        box.addView(paletteItem("跟模板默认",
+                WmPalette.defaultPrimary(cfg.template),
+                WmPalette.defaultAccent(cfg.template), usingDefault, 0));
+        for (int i = 0; i < presets.size(); i++) {
+            WmPalette.Preset p = presets.get(i);
+            boolean hit = cfg.colorPrimary == p.primary && cfg.colorAccent == p.accent;
+            box.addView(paletteItem(p.name, p.primary, p.accent, hit, i + 1));
+        }
+    }
 
-        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(ctx);
-        b.setTitle("版式配色")
-                .setItems(names, (dd, which) -> {
-                    if (which == 0) {
-                        cfg.colorPrimary = 0;
-                        cfg.colorAccent = 0;
-                    } else {
-                        WmPalette.Preset p = presets.get(which - 1);
-                        cfg.colorPrimary = p.primary;
-                        cfg.colorAccent = p.accent;
-                    }
-                    save();
-                    host.onCfgChanged();
-                    rebuildList();
-                })
-                .setNegativeButton("取消", null);
-        b.show();
+    private View paletteItem(String name, int primary, int accent, boolean selected, int which) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(d(48));
+        row.setPadding(d(6), d(4), d(6), d(4));
+
+        // 色标：左主色右强调色拼在一起，像一条色带
+        LinearLayout swatch = new LinearLayout(ctx);
+        swatch.setOrientation(HORIZONTAL);
+        swatch.addView(block(0xFF000000 | (primary & 0xFFFFFF), d(26)),
+                new LayoutParams(d(26), d(24)));
+        LinearLayout.LayoutParams lp2 = new LayoutParams(d(26), d(24));
+        lp2.leftMargin = d(2);
+        swatch.addView(block(0xFF000000 | (accent & 0xFFFFFF), d(26)), lp2);
+        row.addView(swatch, new LayoutParams(d(54), d(24)));
+
+        TextView tv = UiKit.text(ctx, name, 15, 0xFF17181A, false);
+        LinearLayout.LayoutParams tlp = new LayoutParams(0, UiKit.WRAP, 1f);
+        tlp.leftMargin = d(12);
+        row.addView(tv, tlp);
+
+        TextView check = UiKit.text(ctx, selected ? "✓" : "", 16, 0xFF1677FF, true);
+        row.addView(check);
+
+        row.setOnClickListener(v -> {
+            if (which == 0) {
+                cfg.colorPrimary = 0;
+                cfg.colorAccent = 0;
+            } else {
+                WmPalette.Preset p = WmPalette.presets().get(which - 1);
+                cfg.colorPrimary = p.primary;
+                cfg.colorAccent = p.accent;
+            }
+            save();
+            host.onCfgChanged();
+            rebuildList();
+        });
+        return row;
     }
 
     private LinearLayout baseRow() {
