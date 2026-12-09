@@ -1,9 +1,9 @@
 {
-  "versionCode": 52,
-  "versionName": "1.0.51",
+  "versionCode": 53,
+  "versionName": "1.0.52",
   "appName": "小羽水印相机",
-  "notes": "1. 新增「施工记录日报」：相册页点「日报」选今天/昨天，自动把当天拍摄记录排成一页 A4 表格（时间/区域/内容/检查问题），直接进 下载/小羽水印相机，打印或发群都给得出手\n2. 「生成报告」按钮缩成「报告」，相册页顶部更宽松，小屏不再挤\n3. 台账读取加了内存缓存，照片多了以后打开台账/生成 PDF/日报不再每次重解析整份 jsonl\n4. 相册删照片不再卡主线程（清理记录挪到后台）\n5. 日报/台账两次弹提示合并为一条",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.51.apk",
+  "notes": "1. 相册支持多选删除：长按任意一张进入选择模式，点选多张后一次删掉，台账记录同步清除，比一张张长按删快得多\n2. 连拍时先锁定对焦，不再每张都重新拉风箱，走动中连拍糊片明显减少；连拍期间点屏幕也不会打断\n3. 批量删除时台账只重写一次文件，删 20 张也不卡\n4. 相册头部加了「选择」按钮，选择模式下日报/台账/报告自动收起，只留删除和取消",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.52.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1150114
+  "size": 1154214
 }

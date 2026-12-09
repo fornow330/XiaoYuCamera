@@ -47,6 +47,11 @@ public class GalleryActivity extends Activity {
     private GridView grid;
     private TextView empty;
     private Adapter adapter;
+    /** 多选删除：长按进入，点选勾选，头部按钮批量删 */
+    private boolean selectMode;
+    private final java.util.LinkedHashSet<Integer> sel = new java.util.LinkedHashSet<>();
+    private TextView selBtn, delBtn, cancelBtn;
+    private final List<TextView> normalBtns = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -82,6 +87,27 @@ public class GalleryActivity extends Activity {
         report.setOnClickListener(v -> pickForReport());
         head.addView(report);
 
+        selBtn = UiKit.text(this, "选择", 13, 0xFF1677FF, false);
+        selBtn.setPadding(d(10), d(4), d(2), d(4));
+        selBtn.setOnClickListener(v -> setSelectMode(!selectMode));
+        head.addView(selBtn);
+        normalBtns.add(daily);
+        normalBtns.add(ledger);
+        normalBtns.add(report);
+        normalBtns.add(selBtn);
+
+        delBtn = UiKit.text(this, "删除", 13, 0xFFE8453C, true);
+        delBtn.setPadding(d(10), d(4), d(8), d(4));
+        delBtn.setVisibility(TextView.GONE);
+        delBtn.setOnClickListener(v -> deleteSelected());
+        head.addView(delBtn);
+
+        cancelBtn = UiKit.text(this, "取消", 13, 0xFF8A919E, false);
+        cancelBtn.setPadding(d(2), d(4), d(2), d(4));
+        cancelBtn.setVisibility(TextView.GONE);
+        cancelBtn.setOnClickListener(v -> setSelectMode(false));
+        head.addView(cancelBtn);
+
         root.addView(head, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
         empty = UiKit.text(this, "还没有拍过照片", 15, UiKit.SUB, false);
@@ -97,9 +123,18 @@ public class GalleryActivity extends Activity {
         grid.setSelector(new ColorDrawable(0x00000000));
         adapter = new Adapter();
         grid.setAdapter(adapter);
-        grid.setOnItemClickListener((p, v, pos, id) -> openBig(items.get(pos)));
+        grid.setOnItemClickListener((p, v, pos, id) -> {
+            if (selectMode) {
+                toggleSel(pos);
+            } else {
+                openBig(items.get(pos));
+            }
+        });
         grid.setOnItemLongClickListener((p, v, pos, id) -> {
-            confirmDelete(items.get(pos));
+            if (!selectMode) {
+                setSelectMode(true);
+                toggleSel(pos);
+            }
             return true;
         });
         box.addView(grid, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
@@ -156,9 +191,17 @@ public class GalleryActivity extends Activity {
         }
         adapter.notifyDataSetChanged();
         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
-        if (titleView != null) {
-            titleView.setText(items.isEmpty() ? "我的照片" : "我的照片 " + items.size());
+        // 列表变了（可能是删了照片），退出多选并清空越界的下标
+        if (selectMode) {
+            for (java.util.Iterator<Integer> it = sel.iterator(); it.hasNext(); ) {
+                if (it.next() >= items.size()) it.remove();
+            }
+            if (sel.isEmpty()) selectMode = false;
+            for (TextView b : normalBtns) b.setVisibility(selectMode ? TextView.GONE : TextView.VISIBLE);
+            delBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
+            cancelBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
         }
+        updateSelTitle();
     }
 
     /** 勾选要进报告的照片，按序号出 A4 影像记录 PDF */
@@ -384,6 +427,72 @@ public class GalleryActivity extends Activity {
         }
     }
 
+    private void setSelectMode(boolean on) {
+        selectMode = on;
+        if (!on) sel.clear();
+        for (TextView b : normalBtns) b.setVisibility(on ? TextView.GONE : TextView.VISIBLE);
+        delBtn.setVisibility(on ? TextView.VISIBLE : TextView.GONE);
+        cancelBtn.setVisibility(on ? TextView.VISIBLE : TextView.GONE);
+        updateSelTitle();
+        if (adapter != null) adapter.notifyDataSetChanged();
+    }
+
+    private void toggleSel(int pos) {
+        if (sel.contains(pos)) sel.remove(pos);
+        else sel.add(pos);
+        updateSelTitle();
+        if (adapter != null) adapter.notifyDataSetChanged();
+        if (sel.isEmpty()) {
+            // 一个都没选就退出，免得空着
+            return;
+        }
+    }
+
+    private void updateSelTitle() {
+        if (selectMode) {
+            titleView.setText(sel.isEmpty() ? "选择照片" : "已选 " + sel.size() + " 张");
+            delBtn.setText(sel.isEmpty() ? "删除" : "删除(" + sel.size() + ")");
+        } else {
+            titleView.setText(items.size() == 0 ? "我的照片" : "我的照片 " + items.size());
+        }
+    }
+
+    private void deleteSelected() {
+        if (sel.isEmpty()) {
+            toast("先点选要删的照片");
+            return;
+        }
+        final List<Uri> picked = new ArrayList<>();
+        final List<String> pnames = new ArrayList<>();
+        for (Integer i : sel) {
+            if (i >= 0 && i < items.size()) {
+                picked.add(items.get(i));
+                pnames.add(nameOf(items.get(i)));
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("删除 " + picked.size() + " 张照片？")
+                .setMessage("删掉后能从手机相册回收站找回 30 天，台账记录会同步清除。")
+                .setPositiveButton("删除", (d, w) -> {
+                    final android.app.Activity act = this;
+                    pool.execute(() -> {
+                        for (Uri u : picked) {
+                            try {
+                                act.getContentResolver().delete(u, null, null);
+                            } catch (Throwable ignored) { }
+                        }
+                        RecordStore.removeByNames(act, pnames);
+                        runOnUiThread(() -> {
+                            setSelectMode(false);
+                            reload();
+                            toast("已删除 " + picked.size() + " 张");
+                        });
+                    });
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     private void confirmDelete(Uri uri) {
         new AlertDialog.Builder(this)
                 .setTitle("删除这张照片？")
@@ -427,6 +536,13 @@ public class GalleryActivity extends Activity {
             }
             final Uri uri = items.get(pos);
             final String key = uri.toString();
+            if (selectMode && sel.contains(pos)) {
+                iv.setForeground(new ColorDrawable(0x661677FF));
+            } else if (selectMode) {
+                iv.setForeground(null);
+            } else if (iv.getForeground() != null) {
+                iv.setForeground(null);
+            }
             Bitmap b = cache.get(key);
             if (b != null) {
                 iv.setImageBitmap(b);

@@ -150,6 +150,18 @@ public class RecordStore {
     }
 
     /** 照片被删掉时把台账里对应的那条也去掉 */
+    /** 批量删（相册多选删除用），只重写一次文件 */
+    public static synchronized void removeByNames(Context ctx, java.util.Collection<String> fileNames) {
+        if (fileNames == null || fileNames.isEmpty()) return;
+        java.util.HashSet<String> set = new java.util.HashSet<>(fileNames);
+        List<Rec> all = list(ctx);
+        List<Rec> keep = new ArrayList<>();
+        for (Rec r : all) {
+            if (r.file == null || !set.contains(r.file)) keep.add(r);
+        }
+        if (keep.size() != all.size()) rewrite(ctx, keep);
+    }
+
     public static synchronized void removeByName(Context ctx, String fileName) {
         if (fileName == null || fileName.isEmpty()) return;
         List<Rec> all = list(ctx);

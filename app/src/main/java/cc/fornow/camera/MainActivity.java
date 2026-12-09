@@ -999,6 +999,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 点预览空白：先对焦再测光，给个方框反馈 */
     private void focusAt(float x, float y) {
         if (camera == null || previewView == null) return;
+        // 连拍中别再改对焦点，否则每张都要重新对焦、容易拍虚
+        if (burstHeld) return;
         try {
             androidx.camera.core.FocusMeteringAction a =
                     new androidx.camera.core.FocusMeteringAction.Builder(
@@ -1524,6 +1526,23 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
     };
 
+    /** 连拍前对焦一次并锁住（30 秒不自动取消），连拍中途不再拉风箱 */
+    private void lockFocusForBurst() {
+        if (camera == null || previewView == null) return;
+        try {
+            float cx = previewView.getWidth() / 2f;
+            float cy = previewView.getHeight() / 2f;
+            androidx.camera.core.FocusMeteringAction a =
+                    new androidx.camera.core.FocusMeteringAction.Builder(
+                            previewView.getMeteringPointFactory().createPoint(cx, cy),
+                            androidx.camera.core.FocusMeteringAction.FLAG_AF)
+                            .setAutoCancelDuration(30, java.util.concurrent.TimeUnit.SECONDS)
+                            .build();
+            camera.getCameraControl().startFocusAndMetering(a);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void startBurst() {
         if (comboMode) {
             toast("拼图模式下不能连拍，先关掉「拼3」");
@@ -1531,6 +1550,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
         burstHeld = true;
         burstCount = 0;
+        lockFocusForBurst();
         if (camHint != null) camHint.setText("连拍中…");
         main.removeCallbacks(burstTick);
         if (shutter != null && shutter.btnEnabled()) shoot();
