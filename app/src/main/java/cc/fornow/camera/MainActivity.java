@@ -1447,9 +1447,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (photoView != null) photoView.setLandscape(land, neg);
         if (camGrid != null) camGrid.setRotation(uiAngle);
         adjustTextForLandscape(land);
-        int target = land ? (rot == android.view.Surface.ROTATION_270
-                ? android.view.Surface.ROTATION_270 : android.view.Surface.ROTATION_90) : rot;
-        applyRotation(target);
+        // rot 已经按实际方向算好，直接给预览用，不再二次猜测方向
+        applyRotation(rot);
     }
 
     private boolean uiLandscape = false;
@@ -1464,9 +1463,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private int rotFromDeg() {
         if (lastDeg < 45 || lastDeg > 315) return android.view.Surface.ROTATION_0;
-        if (lastDeg < 135) return android.view.Surface.ROTATION_90;
+        // 系统回调里的度数是设备顺时针偏转，显示方向要反过来取
+        if (lastDeg < 135) return android.view.Surface.ROTATION_270;
         if (lastDeg < 225) return android.view.Surface.ROTATION_180;
-        return android.view.Surface.ROTATION_270;
+        return android.view.Surface.ROTATION_90;
     }
     private final java.util.Map<TextView, String> rotOrigText = new java.util.HashMap<>();
 
