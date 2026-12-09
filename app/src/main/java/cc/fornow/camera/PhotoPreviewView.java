@@ -22,6 +22,30 @@ public class PhotoPreviewView extends WmLayerView {
         setBackgroundColor(0xFF000000);
     }
 
+    /**
+     * 手动纠正方向：0 左转 90、1 右转 90、2 水平翻转、3 垂直翻转。
+     * 有些机型写进 EXIF 的方向是错的（尤其竖拍带镜像标记的），这里给用户一条纠正的路。
+     */
+    public void transform(int kind) {
+        if (bmp == null) return;
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        switch (kind) {
+            case 0: m.setRotate(-90); break;
+            case 1: m.setRotate(90); break;
+            case 2: m.setScale(-1, 1); break;
+            case 3: m.setScale(1, -1); break;
+            default: return;
+        }
+        try {
+            Bitmap out = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+            if (out == bmp) return;
+            Bitmap old = bmp;
+            setBmp(out);
+            if (old != null && !old.isRecycled()) old.recycle();
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** 换照片：释放旧预览缓存 */
     public void setBmp(Bitmap b) {
         if (preview != null) {

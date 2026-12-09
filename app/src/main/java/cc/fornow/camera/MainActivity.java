@@ -518,6 +518,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
         });
         addBottom.addView(colorBtn);
 
+        TextView rotateBtn = UiKit.text(this, "⟲", 19, 0xFF8A919E, true);
+        rotateBtn.setGravity(Gravity.CENTER);
+        rotateBtn.setLayoutParams(new LinearLayout.LayoutParams(d(40), d(48)));
+        rotateBtn.setOnClickListener(v -> showRotateMenu());
+        addBottom.addView(rotateBtn);
+
         TextView undoBtn = UiKit.text(this, "↶", 20, 0xFF8A919E, true);
         undoBtn.setGravity(Gravity.CENTER);
         undoBtn.setLayoutParams(new LinearLayout.LayoutParams(d(40), d(48)));
@@ -595,6 +601,24 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 原来的拍摄时间，用来「恢复」 */
     private Date originalShotTime;
 
+    /** 照片方向不对时手动纠正，个别机型的 EXIF 是错的 */
+    private void showRotateMenu() {
+        if (photoView == null || photoView.bmp == null) {
+            toast("先选一张照片");
+            return;
+        }
+        String[] items = {"向左转 90°", "向右转 90°", "水平翻转（左右对调）", "垂直翻转（上下对调）"};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("照片方向不对？")
+                .setItems(items, (d, which) -> {
+                    photoView.transform(which);
+                    if (drawLayer != null) drawLayer.clearAll();
+                    toast("已" + items[which].replace("90°", "90°").trim());
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     private void loadPhotoForAdd(final Uri uri) {
         io.execute(() -> {
             Bitmap bmp = decodeUri(uri, 2560);
@@ -603,15 +627,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 main.post(() -> toast("这张照片读不出来，换一张试试"));
                 return;
             }
+            // 相册里的照片方向记在 EXIF 里，直接显示经常是横的/反的
+            final Bitmap fixed = orient(bmp, exifOrientation(uri));
             final Date dt = shotDate != null ? shotDate : new Date();
             main.post(() -> {
                 Bitmap old = photoView.bmp;
                 if (drawLayer != null) { drawLayer.clearAll(); setInkMode(false); }
-                photoView.setBmp(bmp);
+                photoView.setBmp(fixed);
                 photoView.time = dt;
                 originalShotTime = dt;
                 updateTimeChip();
-                if (old != null && old != bmp) old.recycle();
+                if (old != null && old != fixed) old.recycle();
                 photoView.setVisibility(View.VISIBLE);
                 viewHint.setVisibility(uiLandscape ? View.GONE : View.VISIBLE);
                 addEmpty.setVisibility(View.GONE);
@@ -1070,16 +1096,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         io.execute(() -> {
             Bitmap bmp = decodeFile(srcFile.getAbsolutePath(), 1440);
             if (bmp == null) { main.post(() -> shutter.setBtnEnabled(true)); return; }
-            int rot = readOrientation(srcFile.getAbsolutePath());
-            Bitmap rotated = bmp;
-            if (rot != 0) {
-                Matrix m = new Matrix();
-                m.postRotate(rot);
-                try {
-                    rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
-                    if (rotated != bmp) bmp.recycle();
-                } catch (Throwable ignore) { }
-            }
+            Bitmap rotated = orient(bmp, exifOrientation(srcFile.getAbsolutePath()));
             //noinspection ResultOfMethodCallIgnored
             srcFile.delete();
             synchronized (comboBuf) { comboBuf.add(rotated); }
@@ -1897,17 +1914,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 });
                 return;
             }
-            int rot = readOrientation(srcFile.getAbsolutePath());
-            Bitmap rotated = bmp;
-            if (rot != 0) {
-                Matrix m = new Matrix();
-                m.postRotate(rot);
-                try {
-                    rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
-                    if (rotated != bmp) bmp.recycle();
-                } catch (Throwable ignore) {
-                }
-            }
+            Bitmap rotated = orient(bmp, exifOrientation(srcFile.getAbsolutePath()));
             Date shotDate = readDate(srcFile.getAbsolutePath());
             if (shotDate == null) shotDate = new Date();
 
@@ -1960,17 +1967,60 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /* ======================= 图片工具 ======================= */
 
-    private static int readOrientation(String path) {
+    /** EXIF 原始方向值 1~8，没读到按 1（正常） */
+    private static int exifOrientation(String path) {
         try {
             android.media.ExifInterface ex = new android.media.ExifInterface(path);
             int o = ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
                     android.media.ExifInterface.ORIENTATION_NORMAL);
-            if (o == android.media.ExifInterface.ORIENTATION_ROTATE_90) return 90;
-            if (o == android.media.ExifInterface.ORIENTATION_ROTATE_180) return 180;
-            if (o == android.media.ExifInterface.ORIENTATION_ROTATE_270) return 270;
+            return o < 1 || o > 8 ? 1 : o;
         } catch (Throwable ignored) {
         }
-        return 0;
+        return 1;
+    }
+
+    /** 相册 uri 的方向值 */
+    private int exifOrientation(Uri uri) {
+        java.io.InputStream in = null;
+        try {
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) return 1;
+            android.media.ExifInterface ex = new android.media.ExifInterface(in);
+            int o = ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
+                    android.media.ExifInterface.ORIENTATION_NORMAL);
+            return o < 1 || o > 8 ? 1 : o;
+        } catch (Throwable ignored) {
+            return 1;
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable ignored) { }
+        }
+    }
+
+    /**
+     * 按 EXIF 方向把位图摆正，旋转和镜像一起处理。
+     * 旧版只认 90/180/270，遇到手机前置竖拍写的镜像标记会左右翻。
+     */
+    private static Bitmap orient(Bitmap bmp, int o) {
+        if (bmp == null || o == 1) return bmp;
+        Matrix m = new Matrix();
+        switch (o) {
+            case 2: m.setScale(-1, 1); break;            // 水平镜像
+            case 3: m.setRotate(180); break;
+            case 4: m.setScale(1, -1); break;            // 垂直镜像
+            case 5: m.setRotate(90); m.postScale(-1, 1); break;   // 转置
+            case 6: m.setRotate(90); break;
+            case 7: m.setRotate(-90); m.postScale(-1, 1); break;  // 反转置
+            case 8: m.setRotate(-90); break;
+            default: return bmp;
+        }
+        try {
+            Bitmap out = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+            if (out == bmp) return out;
+            bmp.recycle();
+            return out;
+        } catch (Throwable t) {
+            return bmp;
+        }
     }
 
     private static Date readDate(String path) {

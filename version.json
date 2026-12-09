@@ -1,9 +1,9 @@
 {
-  "versionCode": 65,
-  "versionName": "1.0.64",
+  "versionCode": 66,
+  "versionName": "1.0.65",
   "appName": "小羽水印相机",
-  "notes": "1. 连拍不再丢张：相机拍完立刻放开快门，烧水印和写盘在后台排队，不再因为保存慢把连拍节流掉\n2. 增加 6 秒兜底：相机回调万一没回来，快门会自动恢复并提示，不会卡在按不动的状态\n3. 连拍时不再逐张弹「已保存」，松手才统一报张数，画面不被提示遮住\n4. 后台同时存盘超过 3 张会提示稍等半秒，避免连拍把内存堆爆",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.64.apk",
+  "notes": "1. EXIF 方向处理补全镜像：以前只认 90/180/270，前置竖拍带镜像标记的照片会左右反，现在旋转和镜像一起处理\n2. 相册选照片加水印时也会按 EXIF 摆正，以前竖拍照片经常是横着显示的\n3. 加水印页底部新增「⟲ 转向」：方向还是不对时，可手动左转/右转 90°、水平翻转、垂直翻转\n4. 手动转向后重新绘制标注，避免笔迹还停在原来的方向",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.65.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1158358
 }
