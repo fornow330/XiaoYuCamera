@@ -1,9 +1,9 @@
 {
-  "versionCode": 62,
-  "versionName": "1.0.61",
+  "versionCode": 63,
+  "versionName": "1.0.62",
   "appName": "小羽水印相机",
-  "notes": "1. 水印编辑页的单位字段按模板区分：工程水印仍叫「施工单位」，其它模板统一叫「单位名称」\n2. 其它模板原本没有单位输入行，现在也有，填了直接印在水印页脚，留空则页脚不出现\n3. 台账 CSV 表头「施工单位」改成中性的「单位名称」\n4. 恢复默认的提示文案同步改成「单位」",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.61.apk",
+  "notes": "1. 水印编辑页顶部加了一行模板说明：切到工程模板显示「单位栏按施工单位填写」，切到其它模板显示「单位栏按单位名称填写」\n2. 切换模板时这行说明自动跟着变，看一眼就知道当前该填什么，不会填错栏\n3. 说明只占一行小灰字，切换模板时滚动位置保持不动",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.62.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1158358
 }

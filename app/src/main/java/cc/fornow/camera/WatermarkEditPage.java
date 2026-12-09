@@ -190,6 +190,13 @@ public class WatermarkEditPage extends LinearLayout {
 
         boolean isEng = WmConfig.TPL_ENGINEERING.equals(cfg.template);
         addStyleSection();
+        // 模板一换字段名就跟着换，这里说清楚为什么，免得以为填错栏
+        TextView tplHint = UiKit.text(ctx, isEng
+                ? "工程留痕模板：单位栏按「施工单位」填写，已印在水印页脚"
+                : "非工程模板：单位栏按「单位名称」填写，填了会印在页脚",
+                11, 0xFF8A919E, false);
+        tplHint.setPadding(d(18), d(0), d(18), d(10));
+        list.addView(tplHint);
         addRow(rowProject());
         if (isEng) {
             addRow(rowLogo(logo));
