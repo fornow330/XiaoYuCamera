@@ -444,7 +444,10 @@ public class GalleryActivity extends Activity {
                     meta.save(this);
                     toast("已保存，接着选报告范围");
                     // 保存完直接把上一步的范围选择再弹出来，不用再点一次「报告」
-                    grid.postDelayed(this::pickForReport, 260);
+                    grid.postDelayed(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        pickForReport();
+                    }, 260);
                 })
                 .setNegativeButton("取消", null)
                 .show();

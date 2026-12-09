@@ -97,6 +97,28 @@ public class WmStyleStore {
             return s;
         }
 
+        /** 复制一份（缓存用，字段逐个拷） */
+        public Style copy() {
+            Style s = new Style();
+            s.name = name;
+            s.project = project;
+            s.area = area;
+            s.content = content;
+            s.unit = unit;
+            s.showLogo = showLogo;
+            s.showProject = showProject;
+            s.showUnit = showUnit;
+            s.rowsJson = rowsJson;
+            s.template = template;
+            s.widthRatio = widthRatio;
+            s.opacity = opacity;
+            s.colorPrimary = colorPrimary;
+            s.colorAccent = colorAccent;
+            s.posX = posX;
+            s.posY = posY;
+            return s;
+        }
+
         /** 取可用的栏目表（解析失败则回退默认） */
         public List<WmConfig.Row> rows() {
             List<WmConfig.Row> rows = WmConfig.parseRows(rowsJson);
@@ -335,9 +357,25 @@ public class WmStyleStore {
         save(ctx, list);
     }
 
+    private static String cacheRaw;
+    private static List<Style> cacheList;
+    private static long cacheAt;
+
+    /** 浅拷贝一份列表，避免调用方改到缓存里的对象 */
+    private static List<Style> copyOf(List<Style> src) {
+        List<Style> out = new ArrayList<>(src.size());
+        for (Style s : src) out.add(s.copy());
+        return out;
+    }
+
     public static List<Style> load(Context ctx) {
         SharedPreferences sp = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE);
         String raw = sp.getString(KEY, null);
+        long now = System.currentTimeMillis();
+        // 样式表一般就十来套，但编辑页每次重建都会读一次，短时间内复用解析结果
+        if (raw != null && raw.equals(cacheRaw) && cacheList != null && now - cacheAt < 5000) {
+            return copyOf(cacheList);
+        }
         List<Style> out = new ArrayList<>();
         if (raw != null) {
             try {
@@ -355,6 +393,9 @@ public class WmStyleStore {
         } else {
             migrateBuiltin(ctx, out);
         }
+        cacheRaw = raw;
+        cacheList = copyOf(out);
+        cacheAt = System.currentTimeMillis();
         return out;
     }
 
@@ -370,6 +411,10 @@ public class WmStyleStore {
         }
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
                 .putString(KEY, arr.toString()).apply();
+        // 写盘同时刷新缓存，省得紧接着又解析一遍
+        cacheRaw = arr.toString();
+        cacheList = copyOf(list);
+        cacheAt = System.currentTimeMillis();
     }
 
     public static Style fromConfig(WmConfig cfg, String name) {
