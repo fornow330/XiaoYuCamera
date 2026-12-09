@@ -51,28 +51,29 @@ public class RecordListActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        UiKit.syncTheme(this);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.WHITE);
+        root.setBackgroundColor(UiKit.pageBg());
 
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(d(18), d(14), d(14), d(14));
-        TextView back = UiKit.text(this, "‹", 24, UiKit.TEXT, true);
+        TextView back = UiKit.text(this, "‹", 24, UiKit.fg(), true);
         back.setPadding(d(2), 0, d(14), 0);
         back.setOnClickListener(v -> finish());
         head.addView(back);
-        titleView = UiKit.text(this, "照片台账", 17, UiKit.TEXT, true);
+        titleView = UiKit.text(this, "照片台账", 17, UiKit.fg(), true);
         head.addView(titleView, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
 
-        TextView add = UiKit.text(this, "补录", 13, 0xFF1677FF, false);
+        TextView add = UiKit.text(this, "补录", 13, UiKit.link(), false);
         add.setPadding(d(8), d(4), d(6), d(4));
         add.setOnClickListener(v -> manualAdd());
         head.addView(add);
 
-        TextView export = UiKit.text(this, "导出", 13, 0xFF1677FF, false);
+        TextView export = UiKit.text(this, "导出", 13, UiKit.link(), false);
         export.setPadding(d(8), d(4), d(2), d(4));
         export.setOnClickListener(v -> promptExport());
         head.addView(export);
@@ -84,17 +85,17 @@ public class RecordListActivity extends Activity {
         searchBox.setGravity(Gravity.CENTER_VERTICAL);
         searchBox.setPadding(d(14), d(2), d(14), d(6));
         FrameLayout sb = new FrameLayout(this);
-        sb.setBackground(UiKit.round(0xFFF2F4F7, d(9)));
+        sb.setBackground(UiKit.round(UiKit.chipBg(), d(9)));
         search = new android.widget.EditText(this);
         search.setSingleLine(true);
         search.setBackground(null);
         search.setTextSize(13.5f);
         search.setHint("搜区域 / 内容 / 项目 / 问题");
-        search.setHintTextColor(0xFFB0B6BF);
-        search.setTextColor(UiKit.TEXT);
+        search.setHintTextColor(UiKit.fgSub());
+        search.setTextColor(UiKit.fg());
         search.setPadding(d(12), d(8), d(34), d(8));
         sb.addView(search, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
-        TextView clear = UiKit.text(this, "×", 16, 0xFFB0B6BF, false);
+        TextView clear = UiKit.text(this, "×", 16, UiKit.fgSub(), false);
         clear.setPadding(d(8), d(4), d(10), d(4));
         clear.setVisibility(TextView.GONE);
         clear.setOnClickListener(v -> {
@@ -127,7 +128,7 @@ public class RecordListActivity extends Activity {
         addChip(bar, "项目", () -> pickProject());
         root.addView(bar, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
-        empty = UiKit.text(this, "还没有拍照记录，拍一张就有了", 15, UiKit.SUB, false);
+        empty = UiKit.text(this, "还没有拍照记录，拍一张就有了", 15, UiKit.fgSub(), false);
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(0, d(40), 0, 0);
 
@@ -150,13 +151,13 @@ public class RecordListActivity extends Activity {
 
     /** 加一个筛选按钮，返回它便于改文案（项目按钮会显示当前选的项目） */
     private TextView addChip(LinearLayout bar, String label, Runnable onClick) {
-        TextView t = UiKit.text(this, label, 12.5f, 0xFF5A6270, false);
+        TextView t = UiKit.text(this, label, 12.5f, UiKit.fgSub(), false);
         t.setGravity(Gravity.CENTER);
         t.setPadding(d(12), d(5), d(12), d(5));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP);
         lp.rightMargin = d(7);
         bar.addView(t, lp);
-        t.setBackground(UiKit.round(0xFFF2F4F7, d(11)));
+        t.setBackground(UiKit.round(UiKit.chipBg(), d(11)));
         t.setOnClickListener(v -> onClick.run());
         chips.add(t);
         return t;
@@ -249,15 +250,15 @@ public class RecordListActivity extends Activity {
             TextView t = chips.get(i);
             if (i < 3) {
                 boolean on = (scope == i);
-                t.setTextColor(on ? 0xFF1677FF : 0xFF5A6270);
-                t.setBackground(UiKit.round(on ? 0xFFE8F0FF : 0xFFF2F4F7, d(11)));
+                t.setTextColor(on ? UiKit.link() : UiKit.fgSub());
+                t.setBackground(UiKit.round(on ? UiKit.chipSelBg() : UiKit.chipBg(), d(11)));
             }
         }
         TextView projChip = chips.get(chips.size() - 1);
         projChip.setText(projectFilter == null ? "项目" : projectFilter);
-        projChip.setTextColor(projectFilter == null ? 0xFF5A6270 : 0xFF1677FF);
+        projChip.setTextColor(projectFilter == null ? UiKit.fgSub() : UiKit.link());
         projChip.setBackground(UiKit.round(
-                projectFilter == null ? 0xFFF2F4F7 : 0xFFE8F0FF, d(11)));
+                projectFilter == null ? UiKit.chipBg() : UiKit.chipSelBg(), d(11)));
     }
 
     private static boolean hit(RecordStore.Rec r, String q) {
@@ -330,7 +331,7 @@ public class RecordListActivity extends Activity {
         final android.widget.EditText eProblem = field(box, "检查问题（没有问题就留空）", cfg.problem);
 
         TextView note = UiKit.text(this, "这条没有照片，只是在台账里登记文字，导出 CSV 和生成日报时会算进去。",
-                11, 0xFF8A919E, false);
+                11, UiKit.fgSub(), false);
         note.setPadding(0, d(8), 0, 0);
         box.addView(note);
 
@@ -388,7 +389,7 @@ public class RecordListActivity extends Activity {
         final android.widget.EditText eProblem = field(box, "检查问题", src.problem);
 
         TextView note = UiKit.text(this, "只改台账里的文字记录，照片上已经印上去的水印不会变；要改水印请重拍。",
-                11, 0xFF8A919E, false);
+                11, UiKit.fgSub(), false);
         note.setPadding(0, d(8), 0, 0);
         box.addView(note);
 
@@ -416,14 +417,14 @@ public class RecordListActivity extends Activity {
     }
 
     private android.widget.EditText field(LinearLayout box, String label, String value) {
-        TextView l = UiKit.text(this, label, 12, 0xFF8A919E, false);
+        TextView l = UiKit.text(this, label, 12, UiKit.fgSub(), false);
         l.setPadding(0, d(10), 0, d(4));
         box.addView(l);
         android.widget.EditText e = new android.widget.EditText(this);
         e.setText(value == null ? "" : value);
         e.setTextSize(14);
-        e.setTextColor(UiKit.TEXT);
-        e.setBackground(UiKit.round(0xFFF2F4F7, d(9)));
+        e.setTextColor(UiKit.fg());
+        e.setBackground(UiKit.round(UiKit.chipBg(), d(9)));
         e.setPadding(d(12), d(9), d(12), d(9));
         e.setMinLines(1);
         e.setMaxLines(3);
@@ -522,29 +523,29 @@ public class RecordListActivity extends Activity {
                 LinearLayout row = new LinearLayout(RecordListActivity.this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setPadding(d(16), d(11), d(16), d(11));
-                row.setBackgroundColor(Color.WHITE);
+                row.setBackgroundColor(UiKit.cardBg());
 
                 LinearLayout left = new LinearLayout(RecordListActivity.this);
                 left.setOrientation(LinearLayout.VERTICAL);
-                TextView t1 = UiKit.text(RecordListActivity.this, "", 12, 0xFF8A919E, false);
-                TextView t2 = UiKit.text(RecordListActivity.this, "", 11, 0xFFB0B6BF, false);
+                TextView t1 = UiKit.text(RecordListActivity.this, "", 12, UiKit.fgSub(), false);
+                TextView t2 = UiKit.text(RecordListActivity.this, "", 11, UiKit.fgSub(), false);
                 left.addView(t1);
                 left.addView(t2);
                 row.addView(left, new LinearLayout.LayoutParams(d(52), UiKit.WRAP));
 
                 LinearLayout mid = new LinearLayout(RecordListActivity.this);
                 mid.setOrientation(LinearLayout.VERTICAL);
-                TextView main = UiKit.text(RecordListActivity.this, "", 14, UiKit.TEXT, true);
+                TextView main = UiKit.text(RecordListActivity.this, "", 14, UiKit.fg(), true);
                 main.setSingleLine(true);
                 main.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                TextView sub = UiKit.text(RecordListActivity.this, "", 11.5f, 0xFF8A919E, false);
+                TextView sub = UiKit.text(RecordListActivity.this, "", 11.5f, UiKit.fgSub(), false);
                 sub.setSingleLine(true);
                 sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 mid.addView(main);
                 mid.addView(sub);
                 row.addView(mid, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
 
-                TextView arrow = UiKit.text(RecordListActivity.this, "›", 18, 0xFFC3C9D2, false);
+                TextView arrow = UiKit.text(RecordListActivity.this, "›", 18, UiKit.fgSub(), false);
                 arrow.setPadding(d(6), 0, 0, 0);
                 row.addView(arrow);
 
@@ -565,15 +566,15 @@ public class RecordListActivity extends Activity {
                 h.sub.setTextColor(0xFFE8453C);
             } else if (manual) {
                 h.sub.setText(pj + " · 无照片");
-                h.sub.setTextColor(0xFF8A919E);
+                h.sub.setTextColor(UiKit.fgSub());
             } else if (nz(r.loc).equals("—")) {
                 h.sub.setText(pj);
-                h.sub.setTextColor(0xFF8A919E);
+                h.sub.setTextColor(UiKit.fgSub());
             } else {
                 h.sub.setText(pj + " · " + r.loc);
-                h.sub.setTextColor(0xFF8A919E);
+                h.sub.setTextColor(UiKit.fgSub());
             }
-            h.row.setBackgroundColor(pos % 2 == 0 ? Color.WHITE : 0xFFFAFBFC);
+            h.row.setBackgroundColor(pos % 2 == 0 ? UiKit.cardBg() : UiKit.rowAlt());
             return cv;
         }
     }

@@ -176,6 +176,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        UiKit.syncTheme(this);
         installCrashLog();
         lifecycleRegistry = new LifecycleRegistry(this);
         lifecycleRegistry.setCurrentState(Lifecycle.State.CREATED);
@@ -837,6 +838,18 @@ public class MainActivity extends Activity implements LifecycleOwner {
     protected void onStop() {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP);
         super.onStop();
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        boolean night = (newConfig.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        if (night != UiKit.isNight()) {
+            // 记下当前页面与输入内容，重建后回到同一页
+            UiKit.syncTheme(this);
+            recreate();
+        }
     }
 
     @Override

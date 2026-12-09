@@ -66,39 +66,40 @@ public class GalleryActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        UiKit.syncTheme(this);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.WHITE);
+        root.setBackgroundColor(UiKit.pageBg());
 
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(d(18), d(14), d(14), d(14));
-        TextView back = UiKit.text(this, "‹", 24, UiKit.TEXT, true);
+        TextView back = UiKit.text(this, "‹", 24, UiKit.fg(), true);
         back.setPadding(d(2), 0, d(14), 0);
         back.setOnClickListener(v -> finish());
         head.addView(back);
-        titleView = UiKit.text(this, "我的照片", 17, UiKit.TEXT, true);
+        titleView = UiKit.text(this, "我的照片", 17, UiKit.fg(), true);
         head.addView(titleView, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
 
-        TextView daily = UiKit.text(this, "日报", 13, 0xFF1677FF, false);
+        TextView daily = UiKit.text(this, "日报", 13, UiKit.link(), false);
         daily.setPadding(d(10), d(4), d(6), d(4));
         daily.setOnClickListener(v -> pickDayForReport());
         head.addView(daily);
 
-        TextView ledger = UiKit.text(this, "台账", 13, 0xFF1677FF, false);
+        TextView ledger = UiKit.text(this, "台账", 13, UiKit.link(), false);
         ledger.setPadding(d(10), d(4), d(6), d(4));
         ledger.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this, RecordListActivity.class)));
         head.addView(ledger);
 
-        TextView report = UiKit.text(this, "报告", 13, 0xFF1677FF, false);
+        TextView report = UiKit.text(this, "报告", 13, UiKit.link(), false);
         report.setPadding(d(10), d(4), d(4), d(4));
         report.setOnClickListener(v -> pickForReport());
         head.addView(report);
 
-        selBtn = UiKit.text(this, "选择", 13, 0xFF1677FF, false);
+        selBtn = UiKit.text(this, "选择", 13, UiKit.link(), false);
         selBtn.setPadding(d(10), d(4), d(2), d(4));
         selBtn.setOnClickListener(v -> setSelectMode(!selectMode));
         head.addView(selBtn);
@@ -113,7 +114,7 @@ public class GalleryActivity extends Activity {
         delBtn.setOnClickListener(v -> deleteSelected());
         head.addView(delBtn);
 
-        cancelBtn = UiKit.text(this, "取消", 13, 0xFF8A919E, false);
+        cancelBtn = UiKit.text(this, "取消", 13, UiKit.fgSub(), false);
         cancelBtn.setPadding(d(2), d(4), d(2), d(4));
         cancelBtn.setVisibility(TextView.GONE);
         cancelBtn.setOnClickListener(v -> setSelectMode(false));
@@ -121,7 +122,7 @@ public class GalleryActivity extends Activity {
 
         root.addView(head, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
-        empty = UiKit.text(this, "正在读取照片…", 15, UiKit.SUB, false);
+        empty = UiKit.text(this, "正在读取照片…", 15, UiKit.fgSub(), false);
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(0, d(40), 0, 0);
 
@@ -431,7 +432,7 @@ public class GalleryActivity extends Activity {
         final android.widget.EditText eSup = metaField(box, "单位名称", meta.unit);
         final android.widget.EditText eWho = metaField(box, "编制人", meta.author);
         TextView note = UiKit.text(this, "只印在报告封面，任何行业都适用；单位名称留空则用照片里记录的单位。",
-                11, 0xFF8A919E, false);
+                11, UiKit.fgSub(), false);
         note.setPadding(0, d(8), 0, 0);
         box.addView(note);
         new AlertDialog.Builder(this)
@@ -450,14 +451,14 @@ public class GalleryActivity extends Activity {
     }
 
     private android.widget.EditText metaField(LinearLayout box, String label, String value) {
-        TextView l = UiKit.text(this, label, 12, 0xFF8A919E, false);
+        TextView l = UiKit.text(this, label, 12, UiKit.fgSub(), false);
         l.setPadding(0, d(10), 0, d(4));
         box.addView(l);
         android.widget.EditText e = new android.widget.EditText(this);
         e.setText(value == null ? "" : value);
         e.setTextSize(14);
-        e.setTextColor(UiKit.TEXT);
-        e.setBackground(UiKit.round(0xFFF2F4F7, d(9)));
+        e.setTextColor(UiKit.fg());
+        e.setBackground(UiKit.round(UiKit.chipBg(), d(9)));
         e.setPadding(d(12), d(9), d(12), d(9));
         box.addView(e, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
         return e;
@@ -650,7 +651,7 @@ public class GalleryActivity extends Activity {
                 iv.setLayoutParams(new GridView.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, d(118)));
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                iv.setBackgroundColor(0xFFF0F2F5);
+                iv.setBackgroundColor(UiKit.chipBg());
             }
             final Uri uri = items.get(pos);
             final String key = uri.toString();

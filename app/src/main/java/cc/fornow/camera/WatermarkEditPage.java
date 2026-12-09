@@ -57,7 +57,7 @@ public class WatermarkEditPage extends LinearLayout {
         this.host = host;
         this.persistRunnable = () -> cfg.save(c);
         setOrientation(VERTICAL);
-        setBackgroundColor(Color.WHITE);
+        setBackgroundColor(UiKit.pageBg());
         build();
         // 点空白处：焦点离开输入框就顺手收键盘
         setOnTouchListener((v, e) -> {
@@ -99,7 +99,7 @@ public class WatermarkEditPage extends LinearLayout {
         scroll = new ScrollView(ctx);
         ScrollView sv = scroll;
         sv.setFillViewport(true);
-        sv.setBackgroundColor(Color.WHITE);
+        sv.setBackgroundColor(UiKit.pageBg());
         list = new LinearLayout(ctx);
         list.setOrientation(VERTICAL);
         list.setOnTouchListener((v, e) -> {
@@ -118,16 +118,16 @@ public class WatermarkEditPage extends LinearLayout {
         rebuildList();
 
         View bdiv = new View(ctx);
-        bdiv.setBackgroundColor(0xFFEDEFF2);
+        bdiv.setBackgroundColor(UiKit.divider());
         addView(bdiv, new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f))));
 
         LinearLayout bottom = new LinearLayout(ctx);
         bottom.setOrientation(HORIZONTAL);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
-        bottom.setBackgroundColor(Color.WHITE);
+        bottom.setBackgroundColor(UiKit.pageBg());
         bottom.setPadding(d(20), d(10), d(20), d(12));
 
-        TextView reset = UiKit.text(ctx, "恢复默认", 12, 0xFFAAB1BB, false);
+        TextView reset = UiKit.text(ctx, "恢复默认", 12, UiKit.fgSub(), false);
         reset.setGravity(Gravity.CENTER);
         reset.setPadding(d(10), d(6), d(10), d(6));
         reset.setOnClickListener(v -> confirmReset());
@@ -138,7 +138,7 @@ public class WatermarkEditPage extends LinearLayout {
 
         TextView done = UiKit.text(ctx, "完成", 16, Color.WHITE, true);
         done.setGravity(Gravity.CENTER);
-        done.setBackground(UiKit.round(0xFF1677FF, d(8)));
+        done.setBackground(UiKit.round(UiKit.link(), d(8)));
         done.setOnClickListener(v -> {
             cfg.save(ctx);
             host.onCfgChanged();
@@ -202,17 +202,17 @@ public class WatermarkEditPage extends LinearLayout {
 
 
         // 检查更新
-        TextView upd = UiKit.text(ctx, "检查更新 · 当前 v" + BuildConfig.VERSION_NAME, 14, 0xFF1677FF, false);
+        TextView upd = UiKit.text(ctx, "检查更新 · 当前 v" + BuildConfig.VERSION_NAME, 14, UiKit.link(), false);
         upd.setGravity(Gravity.CENTER);
         upd.setPadding(d(4), d(18), d(4), d(18));
         upd.setOnClickListener(v -> host.onCheckUpdate());
         list.addView(upd);
-        TextView tip = UiKit.text(ctx, "小羽水印相机 · fornow", 12, 0xFFAAB1BB, false);
+        TextView tip = UiKit.text(ctx, "小羽水印相机 · fornow", 12, UiKit.fgSub(), false);
         tip.setGravity(Gravity.CENTER);
         tip.setPadding(d(4), 0, d(4), d(2));
         list.addView(tip);
 
-        TextView group = UiKit.text(ctx, "交流群：728403008", 12, 0xFFAAB1BB, false);
+        TextView group = UiKit.text(ctx, "交流群：728403008", 12, UiKit.fgSub(), false);
         group.setGravity(Gravity.CENTER);
         group.setPadding(d(4), 0, d(4), d(22));
         group.setOnLongClickListener(v -> {
@@ -247,9 +247,9 @@ public class WatermarkEditPage extends LinearLayout {
         styleHead.setOrientation(HORIZONTAL);
         styleHead.setGravity(Gravity.CENTER_VERTICAL);
         styleHead.setPadding(d(24), d(20), d(22), d(14));
-        TextView st = UiKit.text(ctx, "水印样式设置", 16, 0xFF17181A, true);
+        TextView st = UiKit.text(ctx, "水印样式设置", 16, UiKit.fg(), true);
         styleHead.addView(st, new LayoutParams(0, UiKit.WRAP, 1f));
-        TextView arrow = UiKit.text(ctx, styleOpen ? "收起 ▴" : "展开 ▾", 14, 0xFF8A919E, false);
+        TextView arrow = UiKit.text(ctx, styleOpen ? "收起 ▴" : "展开 ▾", 14, UiKit.fgSub(), false);
         styleArrow = arrow;
         styleHead.addView(arrow);
         styleHead.setOnClickListener(v -> {
@@ -265,7 +265,7 @@ public class WatermarkEditPage extends LinearLayout {
         styleBox.setVisibility(styleOpen ? VISIBLE : GONE);
 
         TextView label = UiKit.text(ctx, "水印大小  " + Math.round(cfg.widthRatio * 100) + "%（占图片宽度）",
-                14, 0xFF5A6270, false);
+                14, UiKit.fgSub(), false);
         styleBox.addView(label);
         SeekBar sb = new SeekBar(ctx);
         sb.setMax(Math.round((WmConfig.MAX_RATIO - WmConfig.MIN_RATIO) * 100));
@@ -283,7 +283,7 @@ public class WatermarkEditPage extends LinearLayout {
         styleBox.addView(sb, new LayoutParams(UiKit.MATCH, d(40)));
 
         TextView opLabel = UiKit.text(ctx, "水印透明度  " + Math.round(cfg.opacity * 100) + "%",
-                14, 0xFF5A6270, false);
+                14, UiKit.fgSub(), false);
         opLabel.setPadding(0, d(6), 0, 0);
         styleBox.addView(opLabel);
         SeekBar opSb = new SeekBar(ctx);
@@ -302,15 +302,15 @@ public class WatermarkEditPage extends LinearLayout {
         styleBox.addView(opSb, new LayoutParams(UiKit.MATCH, d(40)));
 
         TextView tipDrag = UiKit.text(ctx, "照片上可拖动水印改位置、拖四角改大小，长按水印可快速摆到四角或居中。",
-                13, 0xFF8A919E, false);
+                13, UiKit.fgSub(), false);
         tipDrag.setPadding(0, d(2), 0, d(10));
         styleBox.addView(tipDrag);
 
         // 版式配色：主色（卡底/色块）+ 强调色（竖线/标签）
         LinearLayout colorRow = baseRow();
-        TextView cLabel = UiKit.text(ctx, "模板配色", 16, 0xFF17181A, false);
+        TextView cLabel = UiKit.text(ctx, "模板配色", 16, UiKit.fg(), false);
         colorRow.addView(cLabel, new LayoutParams(0, UiKit.WRAP, 1f));
-        final TextView cName = UiKit.text(ctx, WmPalette.label(cfg), 14, 0xFF5A6270, false);
+        final TextView cName = UiKit.text(ctx, WmPalette.label(cfg), 14, UiKit.fgSub(), false);
         cName.setPadding(0, 0, d(8), 0);
         colorRow.addView(cName);
         paletteNameView = cName;
@@ -322,7 +322,7 @@ public class WatermarkEditPage extends LinearLayout {
         View bAcc = block(0xFF000000 | (WmPalette.accent(cfg) & 0xFFFFFF), d(18));
         colorRow.addView(bAcc, g1);
         paletteAccBlock = bAcc;
-        TextView cArrow = UiKit.text(ctx, paletteOpen ? "收起 ▴" : "展开 ▾", 14, 0xFF8A919E, false);
+        TextView cArrow = UiKit.text(ctx, paletteOpen ? "收起 ▴" : "展开 ▾", 14, UiKit.fgSub(), false);
         paletteArrow = cArrow;
         cArrow.setPadding(d(6), 0, 0, 0);
         colorRow.addView(cArrow);
@@ -360,7 +360,7 @@ public class WatermarkEditPage extends LinearLayout {
         }));
         styleBox.addView(paletteBox);
 
-        TextView posReset = UiKit.text(ctx, "水印位置复位", 14, 0xFF1677FF, false);
+        TextView posReset = UiKit.text(ctx, "水印位置复位", 14, UiKit.link(), false);
         posReset.setGravity(Gravity.CENTER);
         posReset.setPadding(d(4), d(8), d(4), d(4));
         posReset.setOnClickListener(v -> {
@@ -374,12 +374,12 @@ public class WatermarkEditPage extends LinearLayout {
         LinearLayout ioRow = new LinearLayout(ctx);
         ioRow.setOrientation(LinearLayout.HORIZONTAL);
         ioRow.setPadding(0, d(6), 0, d(2));
-        TextView exp = UiKit.text(ctx, "导出水印设置", 14, 0xFF1677FF, false);
+        TextView exp = UiKit.text(ctx, "导出水印设置", 14, UiKit.link(), false);
         exp.setGravity(Gravity.CENTER);
         exp.setPadding(d(4), d(8), d(4), d(8));
         exp.setOnClickListener(v -> host.onExportStyles());
         ioRow.addView(exp, new LayoutParams(0, UiKit.WRAP, 1f));
-        TextView imp = UiKit.text(ctx, "导入水印设置", 14, 0xFF1677FF, false);
+        TextView imp = UiKit.text(ctx, "导入水印设置", 14, UiKit.link(), false);
         imp.setGravity(Gravity.CENTER);
         imp.setPadding(d(4), d(8), d(4), d(8));
         imp.setOnClickListener(v -> host.onImportStyles());
@@ -401,11 +401,11 @@ public class WatermarkEditPage extends LinearLayout {
         head.setOrientation(HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(d(24), d(20), d(22), d(14));
-        TextView t = UiKit.text(ctx, "水印样式方案", 16, 0xFF17181A, true);
+        TextView t = UiKit.text(ctx, "水印样式方案", 16, UiKit.fg(), true);
         head.addView(t, new LayoutParams(0, UiKit.WRAP, 1f));
-        TextView cur = UiKit.text(ctx, "当前：" + curStyleName(styles), 13, 0xFF1677FF, false);
+        TextView cur = UiKit.text(ctx, "当前：" + curStyleName(styles), 13, UiKit.link(), false);
         head.addView(cur);
-        TextView arrow = UiKit.text(ctx, stylesOpen ? " ▴" : " ▾", 14, 0xFF8A919E, false);
+        TextView arrow = UiKit.text(ctx, stylesOpen ? " ▴" : " ▾", 14, UiKit.fgSub(), false);
         stylesArrow = arrow;
         head.addView(arrow);
         head.setOnClickListener(v -> {
@@ -428,7 +428,7 @@ public class WatermarkEditPage extends LinearLayout {
 
             boolean active = st.name.equals(cfg.styleName);
             TextView dot = UiKit.text(ctx, active ? "●" : "○", 14,
-                    active ? 0xFF1677FF : 0xFFC7CDD5, false);
+                    active ? UiKit.link() : UiKit.fgSub(), false);
             row.addView(dot, new LayoutParams(d(20), UiKit.WRAP));
 
             MiniPreview pv = new MiniPreview(ctx, st.template);
@@ -439,17 +439,17 @@ public class WatermarkEditPage extends LinearLayout {
             LinearLayout col = new LinearLayout(ctx);
             col.setOrientation(VERTICAL);
             TextView nm = UiKit.text(ctx, st.name, 15,
-                    active ? 0xFF1677FF : 0xFF333840, active);
+                    active ? UiKit.link() : UiKit.fg(), active);
             col.addView(nm);
-            TextView tp = UiKit.text(ctx, MiniPreview.label(st.template) + "版式", 11, 0xFF8A919E, false);
+            TextView tp = UiKit.text(ctx, MiniPreview.label(st.template) + "版式", 11, UiKit.fgSub(), false);
             col.addView(tp);
             row.addView(col, new LayoutParams(0, UiKit.WRAP, 1f));
 
             if (active) {
-                TextView tag = UiKit.text(ctx, "使用中", 12, 0xFF8A919E, false);
+                TextView tag = UiKit.text(ctx, "使用中", 12, UiKit.fgSub(), false);
                 row.addView(tag);
             } else {
-                TextView use = UiKit.text(ctx, "应用", 14, 0xFF1677FF, false);
+                TextView use = UiKit.text(ctx, "应用", 14, UiKit.link(), false);
                 use.setPadding(d(8), d(4), d(8), d(4));
                 row.addView(use);
             }
@@ -472,14 +472,14 @@ public class WatermarkEditPage extends LinearLayout {
             stylePanel.addView(row);
 
             View sep = new View(ctx);
-            sep.setBackgroundColor(0xFFF2F4F7);
+            sep.setBackgroundColor(UiKit.chipBg());
             LinearLayout.LayoutParams slp = new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f)));
             slp.leftMargin = d(18);
             sep.setLayoutParams(slp);
             stylePanel.addView(sep);
         }
 
-        TextView addNew = UiKit.text(ctx, "＋ 保存当前为新样式", 15, 0xFF1677FF, false);
+        TextView addNew = UiKit.text(ctx, "＋ 保存当前为新样式", 15, UiKit.link(), false);
         addNew.setGravity(Gravity.CENTER);
         addNew.setPadding(d(4), d(14), d(4), d(12));
         addNew.setOnClickListener(v -> askStyleName(styles));
@@ -487,7 +487,7 @@ public class WatermarkEditPage extends LinearLayout {
 
         TextView tip = UiKit.text(ctx,
                 "样式只管版式和项目信息，检查问题与天气按当前内容保留；拖动改过的位置和大小会记到当前样式。",
-                12, 0xFFAAB1BB, false);
+                12, UiKit.fgSub(), false);
         tip.setPadding(d(24), 0, d(24), d(12));
         stylePanel.addView(tip);
         stylePanel.addView(collapseBtn("收起 ▴", () -> {
@@ -615,12 +615,12 @@ public class WatermarkEditPage extends LinearLayout {
         swatch.addView(block(0xFF000000 | (accent & 0xFFFFFF), d(26)), lp2);
         row.addView(swatch, new LayoutParams(d(54), d(24)));
 
-        TextView tv = UiKit.text(ctx, name, 15, 0xFF17181A, false);
+        TextView tv = UiKit.text(ctx, name, 15, UiKit.fg(), false);
         LinearLayout.LayoutParams tlp = new LayoutParams(0, UiKit.WRAP, 1f);
         tlp.leftMargin = d(12);
         row.addView(tv, tlp);
 
-        TextView check = UiKit.text(ctx, selected ? "✓" : "", 16, 0xFF1677FF, true);
+        TextView check = UiKit.text(ctx, selected ? "✓" : "", 16, UiKit.link(), true);
         row.addView(check);
         paletteChecks.add(check);
 
@@ -656,7 +656,7 @@ public class WatermarkEditPage extends LinearLayout {
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundColor(Color.WHITE);
+        row.setBackgroundColor(UiKit.cardBg());
         row.setPadding(d(20), 0, d(18), 0);
         row.setMinimumHeight(d(58));
         row.setLayoutParams(new LayoutParams(UiKit.MATCH, UiKit.WRAP));
@@ -666,7 +666,7 @@ public class WatermarkEditPage extends LinearLayout {
     private void addRow(View row) {
         list.addView(row);
         View v = new View(ctx);
-        v.setBackgroundColor(0xFFEDEFF2);
+        v.setBackgroundColor(UiKit.divider());
         LinearLayout.LayoutParams lp = new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f)));
         lp.leftMargin = d(16);
         v.setLayoutParams(lp);
@@ -683,7 +683,7 @@ public class WatermarkEditPage extends LinearLayout {
                 new int[]{UiKit.GREEN, 0xFFFFFFFF});
         ColorStateList track = new ColorStateList(
                 new int[][]{{android.R.attr.state_checked}, {}},
-                new int[]{UiKit.GREEN, 0xFFCDD2DA});
+                new int[]{UiKit.GREEN, UiKit.divider()});
         sw.setThumbTintList(thumb);
         sw.setTrackTintList(track);
         return sw;
@@ -695,7 +695,7 @@ public class WatermarkEditPage extends LinearLayout {
         sw.setOnCheckedChangeListener((b, c) -> { cfg.showLogo = c; save(); });
         row.addView(sw, new LayoutParams(d(52), UiKit.WRAP));
 
-        TextView tv = UiKit.text(ctx, "品牌图（logo）", 16, 0xFF17181A, false);
+        TextView tv = UiKit.text(ctx, "品牌图（logo）", 16, UiKit.fg(), false);
         tv.setMaxLines(1);
         row.addView(tv, new LayoutParams(0, UiKit.WRAP, 1f));
 
@@ -718,16 +718,16 @@ public class WatermarkEditPage extends LinearLayout {
         sw.setOnCheckedChangeListener((b, c) -> onToggle.accept(c));
         row.addView(sw, new LayoutParams(d(52), UiKit.WRAP));
 
-        TextView lb = UiKit.text(ctx, name + "：", 16, 0xFF17181A, false);
+        TextView lb = UiKit.text(ctx, name + "：", 16, UiKit.fg(), false);
         lb.setSingleLine(true);
         row.addView(lb);
 
         final EditText et = new EditText(ctx);
         et.setText(value);
         et.setHint(hint);
-        et.setHintTextColor(0xFFAAB1BB);
+        et.setHintTextColor(UiKit.fgSub());
         et.setTextSize(16);
-        et.setTextColor(0xFF17181A);
+        et.setTextColor(UiKit.fg());
         et.setSingleLine(true);
         et.setBackground(null);
         et.setPadding(d(2), 0, d(2), 0);
@@ -753,7 +753,7 @@ public class WatermarkEditPage extends LinearLayout {
         row.addView(et, new LayoutParams(0, d(48), 1f));
 
         if (withAutoWeather) {
-            TextView auto = UiKit.text(ctx, "⟳", 20, 0xFF1677FF, false);
+            TextView auto = UiKit.text(ctx, "⟳", 20, UiKit.link(), false);
             auto.setGravity(Gravity.CENTER);
             auto.setPadding(d(6), 0, d(6), 0);
             auto.setOnClickListener(v -> {
@@ -797,15 +797,15 @@ public class WatermarkEditPage extends LinearLayout {
 
         LinearLayout col = new LinearLayout(ctx);
         col.setOrientation(VERTICAL);
-        TextView t1 = UiKit.text(ctx, "项目", 13, 0xFF8A919E, false);
+        TextView t1 = UiKit.text(ctx, "项目", 13, UiKit.fgSub(), false);
         String cur = ProjectStore.currentName(ctx, cfg);
         TextView t2 = UiKit.text(ctx, cur.isEmpty() ? (cfg.project.isEmpty() ? "未命名项目" : cfg.project) : cur,
-                15, 0xFF17181A, true);
+                15, UiKit.fg(), true);
         col.addView(t1);
         col.addView(t2);
         box.addView(col, new LayoutParams(0, UiKit.WRAP, 1f));
 
-        TextView sw = UiKit.text(ctx, "切换 ▾", 14, 0xFF1677FF, false);
+        TextView sw = UiKit.text(ctx, "切换 ▾", 14, UiKit.link(), false);
         sw.setPadding(d(8), d(6), d(4), d(6));
         sw.setOnClickListener(v -> showProjectPicker());
         box.addView(sw);
@@ -887,9 +887,9 @@ public class WatermarkEditPage extends LinearLayout {
         box.setOrientation(HORIZONTAL);
         box.setGravity(Gravity.CENTER_VERTICAL);
         box.setPadding(d(24), d(12), d(22), d(12));
-        TextView t1 = UiKit.text(ctx, "清空内容", 15, 0xFF17181A, true);
+        TextView t1 = UiKit.text(ctx, "清空内容", 15, UiKit.fg(), true);
         box.addView(t1, new LayoutParams(0, UiKit.WRAP, 1f));
-        TextView t2 = UiKit.text(ctx, "清掉内容与问题", 12, 0xFF8A919E, false);
+        TextView t2 = UiKit.text(ctx, "清掉内容与问题", 12, UiKit.fgSub(), false);
         box.addView(t2);
         box.setOnClickListener(v -> {
             cfg.content = "";
@@ -954,7 +954,7 @@ public class WatermarkEditPage extends LinearLayout {
 
         LinearLayout panel = new LinearLayout(ctx);
         panel.setOrientation(VERTICAL);
-        panel.setBackground(UiKit.round(Color.WHITE, d(10), 0xFFDDE1E7, d(0.8f)));
+        panel.setBackground(UiKit.round(UiKit.cardBg(), d(10), UiKit.divider(), d(0.8f)));
         panel.setPadding(d(2), d(4), d(2), d(4));
 
         for (final String v : list) {
@@ -963,12 +963,12 @@ public class WatermarkEditPage extends LinearLayout {
             r1.setGravity(Gravity.CENTER_VERTICAL);
             r1.setPadding(d(12), d(8), d(6), d(8));
 
-            TextView tv = UiKit.text(ctx, v, 14, 0xFF3A3F47, false);
+            TextView tv = UiKit.text(ctx, v, 14, UiKit.fg(), false);
             tv.setSingleLine(true);
             tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             r1.addView(tv, new LayoutParams(0, UiKit.WRAP, 1f));
 
-            TextView x = UiKit.text(ctx, "✕", 13, 0xFFB0B6BF, false);
+            TextView x = UiKit.text(ctx, "✕", 13, UiKit.fgSub(), false);
             x.setPadding(d(10), d(2), d(8), d(2));
             x.setOnClickListener(vv -> {
                 ValueHistoryStore.remove(ctx, key, v);
@@ -986,11 +986,11 @@ public class WatermarkEditPage extends LinearLayout {
         }
 
         View line = new View(ctx);
-        line.setBackgroundColor(0xFFEDEFF2);
+        line.setBackgroundColor(UiKit.divider());
         panel.addView(line, new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f))));
 
         final int total = ValueHistoryStore.size(ctx, key);
-        TextView clear = UiKit.text(ctx, "全部删除（" + total + " 条）", 12, 0xFF9AA1AC, false);
+        TextView clear = UiKit.text(ctx, "全部删除（" + total + " 条）", 12, UiKit.fgSub(), false);
         clear.setGravity(Gravity.CENTER);
         clear.setPadding(d(8), d(9), d(8), d(9));
         clear.setOnClickListener(vv -> {
@@ -1038,13 +1038,13 @@ public class WatermarkEditPage extends LinearLayout {
         LinearLayout head = new LinearLayout(ctx);
         head.setOrientation(VERTICAL);
         head.setPadding(d(24), d(22), d(22), d(8));
-        TextView t = UiKit.text(ctx, "水印栏目", 16, 0xFF17181A, true);
+        TextView t = UiKit.text(ctx, "水印栏目", 16, UiKit.fg(), true);
         head.addView(t);
         boolean isEng = WmConfig.TPL_ENGINEERING.equals(cfg.template);
         String subText = isEng
                 ? "名称和内容都在行内直接改 · 长按一行拖动可调顺序 · 开关控制是否显示"
                 : "当前版式（" + MiniPreview.label(cfg.template) + "）只用到下面这几栏，改了立刻生效";
-        TextView sub = UiKit.text(ctx, subText, 12, 0xFF8A919E, false);
+        TextView sub = UiKit.text(ctx, subText, 12, UiKit.fgSub(), false);
         sub.setPadding(0, d(4), 0, 0);
         head.addView(sub);
         list.addView(head);
@@ -1066,13 +1066,13 @@ public class WatermarkEditPage extends LinearLayout {
                     case android.view.DragEvent.ACTION_DRAG_STARTED:
                         return true;
                     case android.view.DragEvent.ACTION_DRAG_ENTERED:
-                        v.setBackgroundColor(0xFFEAF2FF);
+                        v.setBackgroundColor(UiKit.chipSelBg());
                         return true;
                     case android.view.DragEvent.ACTION_DRAG_EXITED:
-                        v.setBackgroundColor(Color.WHITE);
+                        v.setBackgroundColor(UiKit.cardBg());
                         return true;
                     case android.view.DragEvent.ACTION_DROP:
-                        v.setBackgroundColor(Color.WHITE);
+                        v.setBackgroundColor(UiKit.cardBg());
                         Object tag = v.getTag();
                         if (tag instanceof WmConfig.Row) moveRowTo(draggingRow, (WmConfig.Row) tag);
                         return true;
@@ -1086,14 +1086,14 @@ public class WatermarkEditPage extends LinearLayout {
             });
             wrap.addView(item);
             View sep = new View(ctx);
-            sep.setBackgroundColor(0xFFF2F4F7);
+            sep.setBackgroundColor(UiKit.chipBg());
             LinearLayout.LayoutParams slp = new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f)));
             slp.leftMargin = d(6);
             sep.setLayoutParams(slp);
             wrap.addView(sep);
         }
 
-        TextView add = UiKit.text(ctx, "＋ 添加栏目", 15, 0xFF1677FF, false);
+        TextView add = UiKit.text(ctx, "＋ 添加栏目", 15, UiKit.link(), false);
         add.setGravity(Gravity.CENTER);
         add.setPadding(d(4), d(14), d(4), d(12));
         add.setOnClickListener(v -> askAddRow());
@@ -1106,7 +1106,7 @@ public class WatermarkEditPage extends LinearLayout {
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundColor(Color.WHITE);
+        row.setBackgroundColor(UiKit.cardBg());
         row.setMinimumHeight(d(56));
 
         Switch sw = makeSwitch(r.show);
@@ -1120,11 +1120,11 @@ public class WatermarkEditPage extends LinearLayout {
         final EditText nameEt = new EditText(ctx);
         nameEt.setText(r.label);
         nameEt.setHint("栏目名");
-        nameEt.setHintTextColor(0xFFAAB1BB);
+        nameEt.setHintTextColor(UiKit.fgSub());
         nameEt.setSingleLine(true);
         nameEt.setBackground(null);
         nameEt.setPadding(d(2), 0, d(6), 0);
-        nameEt.setTextColor(0xFF17181A);
+        nameEt.setTextColor(UiKit.fg());
         nameEt.setTypeface(r.isCustom() ? Typeface.DEFAULT
                 : Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         nameEt.setTextSize(nameSize(r.label.length()));
@@ -1160,7 +1160,7 @@ public class WatermarkEditPage extends LinearLayout {
 
         // 内容
         if (r.readOnly()) {
-            TextView val = UiKit.text(ctx, "拍照时刻 · 不可改", 13, 0xFF8A919E, false);
+            TextView val = UiKit.text(ctx, "拍照时刻 · 不可改", 13, UiKit.fgSub(), false);
             val.setSingleLine(true);
             row.addView(val, new LayoutParams(0, UiKit.WRAP, 1f));
             row.setOnClickListener(v -> Toast.makeText(ctx, "拍摄时间取拍照那一刻，不可修改（留痕要求）",
@@ -1169,9 +1169,9 @@ public class WatermarkEditPage extends LinearLayout {
             final EditText et = new EditText(ctx);
             et.setText(cfg.valueOf(r, ""));
             et.setHint(hintOf(r));
-            et.setHintTextColor(0xFFAAB1BB);
+            et.setHintTextColor(UiKit.fgSub());
             et.setTextSize(15);
-            et.setTextColor(0xFF17181A);
+            et.setTextColor(UiKit.fg());
             et.setSingleLine(true);
             et.setBackground(null);
             et.setPadding(d(2), 0, d(2), 0);
@@ -1199,7 +1199,7 @@ public class WatermarkEditPage extends LinearLayout {
             row.addView(et, new LayoutParams(0, d(46), 1f));
 
             if (r.isLoc()) {
-                TextView rf = UiKit.text(ctx, "⟳", 18, 0xFF1677FF, false);
+                TextView rf = UiKit.text(ctx, "⟳", 18, UiKit.link(), false);
                 rf.setGravity(Gravity.CENTER);
                 rf.setOnClickListener(v -> {
                     String g = WeatherFetcher.geoText(ctx);
@@ -1214,7 +1214,7 @@ public class WatermarkEditPage extends LinearLayout {
             }
 
             if (r.isWeather()) {
-                TextView auto = UiKit.text(ctx, "⟳", 18, 0xFF1677FF, false);
+                TextView auto = UiKit.text(ctx, "⟳", 18, UiKit.link(), false);
                 auto.setGravity(Gravity.CENTER);
                 auto.setOnClickListener(v -> {
                     if (!WeatherFetcher.hasPermission(ctx)) {
@@ -1338,7 +1338,7 @@ public class WatermarkEditPage extends LinearLayout {
 
     /** 展开区底部的「收起」按钮 */
     private View collapseBtn(String label, Runnable onClick) {
-        TextView v = UiKit.text(ctx, label, 13, 0xFF8A919E, false);
+        TextView v = UiKit.text(ctx, label, 13, UiKit.fgSub(), false);
         v.setGravity(Gravity.CENTER);
         v.setPadding(d(4), d(12), d(4), d(10));
         v.setOnClickListener(x -> onClick.run());

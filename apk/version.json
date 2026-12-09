@@ -1,9 +1,9 @@
 {
-  "versionCode": 80,
-  "versionName": "1.0.79",
+  "versionCode": 81,
+  "versionName": "1.0.80",
   "appName": "小羽水印相机",
-  "notes": "1. 修「导入水印设置导入成功却没反应」：导入后会立刻套用文件里的设置，栏目、大小、透明度、配色、位置一并还原，并刷新预览\n2. 导出的备份补上了配色（主色/强调色）和透明度，以前这两项没进备份，导入回来当然是旧配色\n3. 导出/导入改名为「导出水印设置」「导入水印设置」，导出的文件也改名 水印设置_日期.json\n4. 导入兼容新旧两种备份：新版（含当前设置+样式列表）和老的纯样式数组都能用，旧备份导入后套用最后一套；同名的会自动改名，不会覆盖你现有样式",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.79.apk",
+  "notes": "1. 整个界面跟随系统深色模式：系统开深色，编辑页、照片台账、我的照片自动切换成深底浅字；系统切回浅色也跟着变，不用重启 App\n2. 编辑页里的行、输入文字、提示灰字、分隔线、选中的色卡/筛选项、拖放高亮都做了两套配色\n3. 台账搜索框、隔行斑马纹、空状态文案一并适配，浅色模式下不再出现白底白字\n4. 相机拍照页保持深色（取景需要），水印和导出的照片、PDF 不受深色影响，颜色不变",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.80.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1166550
+  "size": 1166554
 }

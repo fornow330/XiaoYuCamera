@@ -1,6 +1,7 @@
 package cc.fornow.camera;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -23,6 +24,38 @@ public class UiKit {
     public static final int ACCENT = 0xFFFFB300;
     public static final int BLUE = 0xFF2E7BE6;
     public static final int GREEN = 0xFF34C759;
+
+    /* ===== 跟随系统深色模式：下面这些是「取色方法」，不是常量 =====
+       界面在 build 时逐次调用，系统切深色后重建页面即生效。 */
+    private static volatile boolean night;
+
+    /** 每次页面创建时同步一次系统深色状态 */
+    public static void syncTheme(Context c) {
+        if (c == null) return;
+        int mode = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        night = mode == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    public static boolean isNight() { return night; }
+
+    /** 页面底色 */
+    public static int pageBg() { return night ? 0xFF12161B : 0xFFFFFFFF; }
+    /** 卡片/行底色 */
+    public static int cardBg() { return night ? 0xFF191E25 : 0xFFFFFFFF; }
+    /** 斑马纹隔行底色 */
+    public static int rowAlt() { return night ? 0xFF1A2027 : 0xFFFAFBFC; }
+    /** 正文色 */
+    public static int fg() { return night ? 0xFFEDF1F5 : 0xFF17181A; }
+    /** 次要文字/提示色 */
+    public static int fgSub() { return night ? 0xFF97A3B2 : 0xFF8A919E; }
+    /** 分隔线/描边 */
+    public static int divider() { return night ? 0xFF2C3540 : 0xFFEDEFF2; }
+    /** 浅底小块（筛选项、标签底） */
+    public static int chipBg() { return night ? 0xFF212831 : 0xFFF2F4F7; }
+    /** 选中态浅蓝底 */
+    public static int chipSelBg() { return night ? 0xFF22344D : 0xFFE8F0FF; }
+    /** 可点击链接蓝 */
+    public static int link() { return night ? 0xFF6FB0FF : 0xFF1677FF; }
 
     public static float dp(Context c, float v) {
         return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics());
