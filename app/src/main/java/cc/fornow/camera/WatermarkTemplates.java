@@ -17,11 +17,12 @@ import java.util.Locale;
  */
 public class WatermarkTemplates {
 
-    private static final int YELLOW = 0xFFFFC83D;
-    private static final int DEEP_BLUE = 0xFF2B47A8;
-
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final RectF R = new RectF();
+
+    /** 当前这一帧生效的配色（draw 已用 synchronized(P) 串起来，静态复用是安全的） */
+    private static int curPrim = 0xFF3C79D6;
+    private static int curAcc = 0xFFFFC83D;
 
     /* ---------------- 时间解析（缓存一帧） ---------------- */
 
@@ -66,10 +67,10 @@ public class WatermarkTemplates {
         P.setStyle(Paint.Style.FILL);
         P.setColor(Color.WHITE);
         c.drawRoundRect(r, cs * 0.012f, cs * 0.012f, P);
-        P.setColor(0xFF1F4E8C);
+        P.setColor(curPrim);
         RectF lf = new RectF(r.left, r.top, r.left + leftW, r.bottom);
         c.drawRoundRect(lf, cs * 0.012f, cs * 0.012f, P);
-        P.setColor(0xFF1F4E8C);
+        P.setColor(curPrim);
         c.drawRect(r.left + leftW - cs * 0.02f, r.top, r.left + leftW, r.bottom, P);
 
         P.setColor(Color.WHITE);
@@ -98,7 +99,7 @@ public class WatermarkTemplates {
         P.setStyle(Paint.Style.FILL);
         P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         P.setTextSize(cs * 0.13f);
-        P.setColor(Color.WHITE);
+        P.setColor(curPrim);
         P.setShadowLayer(cs * 0.012f, 0, cs * 0.008f, 0xCC000000);
         y += P.getFontMetrics().descent - P.getFontMetrics().ascent;
         c.drawText(tTime, x, y, P);
@@ -117,13 +118,13 @@ public class WatermarkTemplates {
     /** 徽章：左侧黄色圆章 + 右侧时间/地点白字 */
     private static void badge(Canvas c, RectF r, float cs, WmConfig cfg) {
         P.setStyle(Paint.Style.FILL);
-        P.setColor(0xCC101419);
+        P.setColor(curPrim);
         c.drawRoundRect(r, cs * 0.014f, cs * 0.014f, P);
 
         float d = cs * 0.075f;
         RectF cir = new RectF(r.left + cs * 0.016f, r.centerY() - d / 2f,
                 r.left + cs * 0.016f + d, r.centerY() + d / 2f);
-        P.setColor(YELLOW);
+        P.setColor(curAcc);
         c.drawCircle(cir.centerX(), cir.centerY(), d / 2f, P);
         P.setColor(0xFF17181A);
         P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
@@ -147,16 +148,16 @@ public class WatermarkTemplates {
     private static void duo(Canvas c, RectF r, float cs, WmConfig cfg) {
         float topH = r.height() * 0.48f;
         P.setStyle(Paint.Style.FILL);
-        P.setColor(0xFF17191D);
+        P.setColor(curPrim);
         RectF top = new RectF(r.left, r.top, r.right, r.top + topH);
         c.drawRoundRect(top, cs * 0.012f, cs * 0.012f, P);
-        P.setColor(0xFF17191D);
+        P.setColor(curPrim);
         c.drawRect(r.left, r.top + topH - cs * 0.02f, r.right, r.top + topH, P);
 
-        P.setColor(YELLOW);
+        P.setColor(curAcc);
         RectF bot = new RectF(r.left, r.top + topH, r.right, r.bottom);
         c.drawRoundRect(bot, cs * 0.012f, cs * 0.012f, P);
-        P.setColor(YELLOW);
+        P.setColor(curAcc);
         c.drawRect(r.left, r.top + topH, r.right, r.top + topH + cs * 0.02f, P);
 
         P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
@@ -274,6 +275,8 @@ public class WatermarkTemplates {
     private static void drawInner(Canvas canvas, float W, float H, WmConfig cfg, Bitmap logo, String timeStr) {
         if (W <= 0 || H <= 0 || cfg == null) return;
         parseTime(timeStr);
+        curPrim = WmPalette.primary(cfg);
+        curAcc = WmPalette.accent(cfg);
         RectF all = rect(W, H, cfg);
         float cs = all.width();
         float op = Math.max(0.05f, Math.min(1f, cfg.opacity));
@@ -324,7 +327,7 @@ public class WatermarkTemplates {
         float y = r.top + cs * 0.02f;
 
         // 半透明深色衬底，避免浅色墙面把白字吃掉
-        P.setColor(0x66000000);
+        P.setColor(curPrim);
         P.setStyle(Paint.Style.FILL);
         R.set(r.left - pad * 0.5f, r.top, r.right + pad * 0.5f, r.bottom);
         c.drawRoundRect(R, cs * 0.02f, cs * 0.02f, P);
@@ -338,7 +341,7 @@ public class WatermarkTemplates {
         c.drawText(tTime, x, y, P);
 
         // 竖线
-        P.setColor(YELLOW);
+        P.setColor(curAcc);
         R.set(x + P.measureText(tTime) + cs * 0.015f, r.top + cs * 0.035f,
                 x + P.measureText(tTime) + cs * 0.015f + cs * 0.006f, r.bottom - cs * 0.025f);
         c.drawRect(R, P);
@@ -359,7 +362,7 @@ public class WatermarkTemplates {
     /** 考勤打卡：黑底卡，时间 + 日期 + 地点 + 不可修改提示 */
     private static void attendance(Canvas c, RectF r, float cs, WmConfig cfg) {
         P.setStyle(Paint.Style.FILL);
-        P.setColor(0xE61B1F26);
+        P.setColor(curPrim);
         c.drawRoundRect(r, cs * 0.018f, cs * 0.018f, P);
 
         float x = r.left + cs * 0.035f;
@@ -377,7 +380,7 @@ public class WatermarkTemplates {
         float tw = P.measureText(tag);
         R.set(r.right - tw - cs * 0.07f, r.top + cs * 0.028f,
                 r.right - cs * 0.028f, r.top + cs * 0.028f + cs * 0.062f);
-        P.setColor(YELLOW);
+        P.setColor(curAcc);
         c.drawRoundRect(R, cs * 0.01f, cs * 0.01f, P);
         P.setColor(0xFF17181A);
         c.drawText(tag, R.left + cs * 0.018f, R.centerY() + P.getTextSize() * 0.35f, P);
@@ -385,7 +388,7 @@ public class WatermarkTemplates {
         y += cs * 0.055f * 0.55f;
         P.setTypeface(Typeface.DEFAULT);
         P.setTextSize(cs * 0.052f);
-        P.setColor(0xFFFFD95C);
+        P.setColor(curAcc);
         c.drawText(ell(P, (tDate + " " + tWeek).trim(), r.width() - cs * 0.07f), x,
                 y + P.getFontMetrics().descent * 1.1f, P);
 
@@ -403,9 +406,9 @@ public class WatermarkTemplates {
     /** 自定义：左侧黄竖条 + 标题 + 日期/地点 */
     private static void custom(Canvas c, RectF r, float cs, WmConfig cfg) {
         P.setStyle(Paint.Style.FILL);
-        P.setColor(0x88000000);
+        P.setColor(curPrim);
         c.drawRoundRect(r, cs * 0.014f, cs * 0.014f, P);
-        P.setColor(YELLOW);
+        P.setColor(curAcc);
         R.set(r.left + cs * 0.022f, r.top + cs * 0.018f,
                 r.left + cs * 0.022f + cs * 0.008f, r.bottom - cs * 0.018f);
         c.drawRect(R, P);
@@ -437,11 +440,11 @@ public class WatermarkTemplates {
     private static void duty(Canvas c, RectF r, float cs, WmConfig cfg) {
         float headH = cs * 0.105f;
         P.setStyle(Paint.Style.FILL);
-        P.setColor(DEEP_BLUE);
+        P.setColor(curPrim);
         R.set(r.left, r.top, r.right, r.bottom);
         c.drawRoundRect(R, cs * 0.018f, cs * 0.018f, P);
 
-        P.setColor(YELLOW);
+        P.setColor(curAcc);
         R.set(r.left, r.top, r.right, r.top + headH);
         c.drawRoundRect(R, cs * 0.018f, cs * 0.018f, P);
 
@@ -471,7 +474,7 @@ public class WatermarkTemplates {
     /** 秒表：等宽数字 + 竖线 + 内容/地点 */
     private static void stopwatch(Canvas c, RectF r, float cs, WmConfig cfg) {
         P.setStyle(Paint.Style.FILL);
-        P.setColor(0xCC0E1116);
+        P.setColor(curPrim);
         c.drawRoundRect(r, cs * 0.016f, cs * 0.016f, P);
 
         float x = r.left + cs * 0.03f;
@@ -482,14 +485,14 @@ public class WatermarkTemplates {
         y += P.getFontMetrics().descent - P.getFontMetrics().ascent;
         c.drawText(tTimeSec, x, y, P);
 
-        P.setColor(YELLOW);
+        P.setColor(curAcc);
         R.set(x + P.measureText(tTimeSec) + cs * 0.014f, r.top + cs * 0.03f,
                 x + P.measureText(tTimeSec) + cs * 0.014f + cs * 0.006f, r.bottom - cs * 0.03f);
         c.drawRect(R, P);
 
         P.setTypeface(Typeface.DEFAULT);
         P.setTextSize(cs * 0.048f);
-        P.setColor(0xFFFFD95C);
+        P.setColor(curAcc);
         y += cs * 0.05f * 0.7f;
         String l1 = nz(cfg.content).trim().isEmpty() ? nz(cfg.area) : cfg.content;
         c.drawText(ell(P, l1, r.width() - cs * 0.08f), x, y + P.getFontMetrics().descent * 1.1f, P);

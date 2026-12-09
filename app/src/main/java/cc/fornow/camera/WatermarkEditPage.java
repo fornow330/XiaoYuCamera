@@ -262,20 +262,23 @@ public class WatermarkEditPage extends LinearLayout {
         tipDrag.setPadding(0, d(2), 0, d(10));
         styleBox.addView(tipDrag);
 
-        // 二维码贴章开关（只对工程记录版式有效）
-        if (WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
-            LinearLayout qrRow = baseRow();
-            Switch qsw = makeSwitch(cfg.qrOn);
-            qsw.setOnCheckedChangeListener((b, c) -> {
-                cfg.qrOn = c;
-                save();
-                host.onCfgChanged();
-            });
-            qrRow.addView(qsw, new LayoutParams(d(52), UiKit.WRAP));
-            TextView qt = UiKit.text(ctx, "右下角二维码（扫码核对时间与校验码）", 15, 0xFF17181A, false);
-            qrRow.addView(qt, new LayoutParams(0, UiKit.WRAP, 1f));
-            styleBox.addView(qrRow);
-        }
+        // 版式配色：主色（卡底/色块）+ 强调色（竖线/标签）
+        LinearLayout colorRow = baseRow();
+        TextView cLabel = UiKit.text(ctx, "版式配色", 16, 0xFF17181A, false);
+        colorRow.addView(cLabel, new LayoutParams(0, UiKit.WRAP, 1f));
+        TextView cName = UiKit.text(ctx, WmPalette.label(cfg), 14, 0xFF5A6270, false);
+        cName.setPadding(0, 0, d(8), 0);
+        colorRow.addView(cName);
+        colorRow.addView(block(0xFF000000 | (WmPalette.primary(cfg) & 0xFFFFFF), d(18)),
+                new LayoutParams(d(18), d(18)));
+        LinearLayout.LayoutParams g1 = new LayoutParams(d(18), d(18));
+        g1.leftMargin = d(4);
+        colorRow.addView(block(0xFF000000 | (WmPalette.accent(cfg) & 0xFFFFFF), d(18)), g1);
+        LinearLayout.LayoutParams g2 = new LayoutParams(d(18), UiKit.WRAP);
+        g2.leftMargin = d(4);
+        colorRow.addView(UiKit.chevron(ctx), g2);
+        colorRow.setOnClickListener(v -> showPaletteDialog());
+        styleBox.addView(colorRow);
 
         TextView posReset = UiKit.text(ctx, "位置复位到左下角", 14, 0xFF1677FF, false);
         posReset.setGravity(Gravity.CENTER);
@@ -495,6 +498,38 @@ public class WatermarkEditPage extends LinearLayout {
     }
 
     /* ---------------- 行 ---------------- */
+
+    /** 小圆角色块，用于配色行与选项里展示颜色 */
+    private View block(int color, int size) {
+        View v = new View(ctx);
+        v.setBackground(UiKit.round(color, size * 0.28f));
+        return v;
+    }
+
+    private void showPaletteDialog() {
+        java.util.List<WmPalette.Preset> presets = WmPalette.presets();
+        String[] names = new String[presets.size() + 1];
+        names[0] = "跟模板默认";
+        for (int i = 0; i < presets.size(); i++) names[i + 1] = presets.get(i).name;
+
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(ctx);
+        b.setTitle("版式配色")
+                .setItems(names, (dd, which) -> {
+                    if (which == 0) {
+                        cfg.colorPrimary = 0;
+                        cfg.colorAccent = 0;
+                    } else {
+                        WmPalette.Preset p = presets.get(which - 1);
+                        cfg.colorPrimary = p.primary;
+                        cfg.colorAccent = p.accent;
+                    }
+                    save();
+                    host.onCfgChanged();
+                    rebuildList();
+                })
+                .setNegativeButton("取消", null);
+        b.show();
+    }
 
     private LinearLayout baseRow() {
         LinearLayout row = new LinearLayout(ctx);

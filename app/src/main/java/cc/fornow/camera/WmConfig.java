@@ -99,8 +99,10 @@ public class WmConfig {
     public boolean showUnit = true;
     /** 取景时是否显示九宫格参考线 */
     public boolean gridOn = false;
-    /** 工程卡右下角带二维码（扫码核对时间/校验码），只对工程记录版式生效 */
-    public boolean qrOn = true;
+
+    /** 版式配色，0 表示跟当前模板的默认配色走 */
+    public int colorPrimary = 0;
+    public int colorAccent = 0;
 
     /** 中间栏目（施工区域 / 施工内容 / 检查问题 / 拍摄时间 / 天气 / 自定义…），顺序即显示顺序 */
     public List<Row> rows = defaultRows();
@@ -272,7 +274,8 @@ public class WmConfig {
             c.rows.add(n);
         }
         c.widthRatio = widthRatio; c.posX = posX; c.posY = posY; c.opacity = opacity;
-        c.loc = loc; c.gridOn = gridOn; c.qrOn = qrOn;
+        c.loc = loc; c.gridOn = gridOn;
+        c.colorPrimary = colorPrimary; c.colorAccent = colorAccent;
         c.styleName = styleName;
         c.template = template;
         return c;
@@ -386,7 +389,8 @@ public class WmConfig {
         c.showProject = sp.getBoolean("showProject", true);
         c.showUnit = sp.getBoolean("showUnit", true);
         c.gridOn = sp.getBoolean("gridOn", false);
-        c.qrOn = sp.getBoolean("qrOn", true);
+        c.colorPrimary = sp.getInt("colorPrimary", 0);
+        c.colorAccent = sp.getInt("colorAccent", 0);
 
         // 栏目表：老版本只有固定开关，升级时按老开关生成五行
         List<Row> rows = parseRows(sp.getString("rows", null));
@@ -453,7 +457,8 @@ public class WmConfig {
                 .putBoolean("showProject", showProject)
                 .putBoolean("showUnit", showUnit)
                 .putBoolean("gridOn", gridOn)
-                .putBoolean("qrOn", qrOn)
+                .putInt("colorPrimary", colorPrimary)
+                .putInt("colorAccent", colorAccent)
                 .putFloat("widthRatio", widthRatio)
                 .putFloat("opacity", opacity)
                 .putFloat("posX", posX)
