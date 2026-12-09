@@ -1122,14 +1122,25 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void clearComboBuf() {
-        for (Bitmap b : comboBuf) if (b != null && !b.isRecycled()) b.recycle();
-        comboBuf.clear();
+        synchronized (comboBuf) {
+            for (Bitmap b : comboBuf) if (b != null && !b.isRecycled()) b.recycle();
+            comboBuf.clear();
+        }
     }
 
     private void handleComboShot(File srcFile) {
         io.execute(() -> {
             Bitmap bmp = decodeFile(srcFile.getAbsolutePath(), 1440);
-            if (bmp == null) { main.post(() -> shutter.setBtnEnabled(true)); return; }
+            if (bmp == null) {
+                //noinspection ResultOfMethodCallIgnored
+                srcFile.delete();
+                clearComboBuf();
+                main.post(() -> {
+                    shutter.setBtnEnabled(true);
+                    tip("这一张读不出来，拼图已重新开始，再从第 1 张拍");
+                });
+                return;
+            }
             Bitmap rotated = orient(bmp, exifOrientation(srcFile.getAbsolutePath()));
             //noinspection ResultOfMethodCallIgnored
             srcFile.delete();
@@ -1138,7 +1149,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (n < COMBO_COUNT) {
                 main.post(() -> {
                     shutter.setBtnEnabled(true);
-                    toast("已拍 " + n + "/" + COMBO_COUNT + " 张，继续");
+                    tip("已拍 " + n + "/" + COMBO_COUNT + " 张，继续");
                 });
             } else {
                 main.post(() -> {
@@ -1184,18 +1195,34 @@ public class MainActivity extends Activity implements LifecycleOwner {
             y += hi + gap;
         }
         final WmConfig snap = cfg.copy();
-        Watermark.draw(cv, w, H, snap, LogoStore.load(this), fmt.format(new Date()));
+        final Date now = new Date();
+        final String tText = fmt.format(now);
+        final String outName = "小羽水印_"
+                + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(now) + ".jpg";
+        snap.verifyCode = verifyOf(w, H, tText, snap);
+        Watermark.draw(cv, w, H, snap, LogoStore.load(this), tText);
         boolean ok = false;
         try {
-            ok = ImageSaver.saveJpeg(this, out, "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
-                    .format(new Date()) + ".jpg", 94, albumSubDir());
+            ok = ImageSaver.saveJpeg(this, out, outName, 94, albumSubDir());
         } catch (Throwable ignored) { }
         out.recycle();
         for (Bitmap b : src) if (b != null && !b.isRecycled()) b.recycle();
+        if (ok) {
+            // 拼图以前不进台账，日报和 CSV 里就缺这一张
+            RecordStore.Rec rec = new RecordStore.Rec();
+            rec.ts = now.getTime();
+            fillRec(rec, snap, outName);
+            rec.verify = snap.verifyCode;
+            rec.src = "cam";
+            rec.w = w;
+            rec.h = H;
+            RecordStore.add(this, rec);
+        }
         final boolean done = ok;
         main.post(() -> {
             shutter.setBtnEnabled(true);
-            toast(done ? "拼图已保存" : "拼图保存失败");
+            tip(done ? "拼图已保存，已记进台账" : "拼图保存失败");
+            if (done) loadLatestThumb();
         });
     }
 
@@ -1745,12 +1772,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
         final WmConfig snap = cfg.copy();
         new Thread(() -> VideoWatermark.run(this, uri, snap, cancel, new VideoWatermark.Callback() {
             @Override public void onProgress(int percent, String msg) {
-                main.post(() -> dlg.setMessage(msg + "\n视频越长越慢，别退出"));
+                main.post(() -> {
+                    // 用户中途退出页面时对话框早没了，再动它会抛 BadToken 崩掉
+                    if (isFinishing() || isDestroyed() || !dlg.isShowing()) return;
+                    dlg.setMessage(msg + "\n视频越长越慢，别退出");
+                });
             }
 
             @Override public void onDone(boolean ok, String msg, Uri out) {
                 main.post(() -> {
-                    dlg.dismiss();
+                    if (isFinishing() || isDestroyed()) return;
+                    if (dlg.isShowing()) dlg.dismiss();
                     toast(msg);
                     if (ok && out != null) {
                         try {
@@ -1833,6 +1865,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             final int o = ok, f = fail;
             final boolean stopped = stop[0];
             main.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 if (dlg.isShowing()) dlg.dismiss();
                 toast(stopped ? "已取消，已完成 " + o + " 张"
                         : "批量完成：成功 " + o + " 张，失败 " + f + " 张");

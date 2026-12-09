@@ -46,6 +46,10 @@ public class GalleryActivity extends Activity {
         }
     };
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
+    /** 列表查询单独一条线程，免得缩略图排一长队时把刷新压到最后 */
+    private final ExecutorService loader = Executors.newSingleThreadExecutor();
+    /** 生成日报 / CSV / PDF 这类长任务单独走一条，生成时照样能滑动看缩略图 */
+    private final ExecutorService genExec = Executors.newSingleThreadExecutor();
     /** 正在解码的 key，滚动时同一个格子被反复 getView 也只排一次队 */
     private final java.util.Set<String> pending = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** 读不出来的（文件被删、格式坏了），别再反复解码 */
@@ -157,6 +161,8 @@ public class GalleryActivity extends Activity {
     protected void onDestroy() {
         // 相册退出时把缩略图线程池和缓存清掉，不然每进一次就漏 3 条线程
         pool.shutdownNow();
+        loader.shutdownNow();
+        genExec.shutdownNow();
         cache.evictAll();
         super.onDestroy();
     }
@@ -169,7 +175,7 @@ public class GalleryActivity extends Activity {
 
     /** 查询放后台：照片上千张时 MediaStore 查询要几十到上百毫秒，之前卡在首帧上 */
     private void reload() {
-        pool.execute(() -> {
+        loader.execute(() -> {
             final List<Uri> li = new ArrayList<>();
             final List<String> nm = new ArrayList<>();
             final List<Long> tm = new ArrayList<>();
@@ -317,7 +323,7 @@ public class GalleryActivity extends Activity {
                 .create();
         dlg.show();
         final WmConfig cfg = WmConfig.load(this);
-        pool.execute(() -> {
+        genExec.execute(() -> {
             String msg;
             boolean ok = false;
             try {
@@ -332,6 +338,7 @@ public class GalleryActivity extends Activity {
             final String m = msg;
             final boolean done = ok;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 if (dlg.isShowing()) dlg.dismiss();
                 toast(m);
             });
@@ -401,7 +408,7 @@ public class GalleryActivity extends Activity {
                           final String baseName) {
         final String name = project == null || project.isEmpty()
                 ? baseName : baseName + "_" + project;
-        pool.execute(() -> {
+        genExec.execute(() -> {
             final int n = RecordStore.exportCsv(this, from, to, project, name);
             runOnUiThread(() -> {
                 if (n > 0) toast("已导出 " + n + " 条 · 下载/小羽水印相机/" + name + "_*.csv");
@@ -459,7 +466,7 @@ public class GalleryActivity extends Activity {
                 .setCancelable(false)
                 .create();
         dlg.show();
-        pool.execute(() -> {
+        genExec.execute(() -> {
             String msg;
             Uri out = null;
             try {
@@ -472,6 +479,7 @@ public class GalleryActivity extends Activity {
             final String m = msg;
             final Uri u = out;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 if (dlg.isShowing()) dlg.dismiss();
                 toast(m);
                 if (u != null) openReport(u);

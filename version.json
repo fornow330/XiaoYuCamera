@@ -1,9 +1,9 @@
 {
-  "versionCode": 71,
-  "versionName": "1.0.70",
+  "versionCode": 72,
+  "versionName": "1.0.71",
   "appName": "小羽水印相机",
-  "notes": "1. 修好文字补录存不进去的 bug：补录没有照片文件名，以前写完就被丢掉，重启台账里就没了；现在补录会落盘，也能在台账里再改\n2. 每条台账记录加了唯一键，补录记录改名不再错改到别的记录上\n3. 影像报告里的照片也按 EXIF 摆正了，原来打印出来全是横躺的；前摄自拍左右反也一起修了\n4. 启动更快：水印编辑页几十个控件改成第一次点进去才建，不再拖慢首屏\n5. 批量加水印走单独线程，批量处理时拍照保存不再排队卡住",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.70.apk",
+  "notes": "1. 三连拍拼图现在会记进台账，以前拼出来那张在日报和 CSV 里查不到\n2. 拼图时某一张读不出来会给提示并从第 1 张重来，不再卡在「已拍 2/3」一直等\n3. 中途退出时，视频加水印和批量加水印的进度框不会再报错崩溃\n4. 相册打开更快：列表查询单独走一条线程，不再和缩略图排同一队\n5. 生成日报、导出 CSV、生成影像报告改成独立线程，生成期间照样能滑动看照片",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.71.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1162454
 }
