@@ -1,9 +1,9 @@
 {
-  "versionCode": 59,
-  "versionName": "1.0.58",
+  "versionCode": 60,
+  "versionName": "1.0.59",
   "appName": "小羽水印相机",
-  "notes": "1. 生成影像记录报告不用再一张张勾了：点「报告」先选范围——全部照片 / 近 7 天 / 今天 / 手动挑选\n2. 选范围后会先告诉你「将生成 N 页」（每页一张照片），确认了再动笔，不会白等\n3. 手动挑选模式保留，默认前 20 张已勾上，想删哪张取消勾选就行\n4. 相册列表一次查询把入库时间也带回来，按日期切段不再重新查库",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.58.apk",
+  "notes": "1. 影像记录报告封面改成报审样式：项目名称 / 施工单位 / 监理单位 / 编制人 / 记录区间 / 报告编号\n2. 封面项目名改成按「这批照片自己的台账记录」判定（出现最多的那个），不再用当前水印配置，避免张冠李戴\n3. 记录区间自动取这批照片的最早到最晚拍摄日期，报告编号形如 XY-20261209-NN\n4. 相册「报告」菜单里新增「填写封面单位信息」，监理单位和编制人填一次就记住，以后自动带上",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.59.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1158358
 }

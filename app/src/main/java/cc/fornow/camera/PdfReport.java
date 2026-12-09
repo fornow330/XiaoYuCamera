@@ -37,6 +37,11 @@ public class PdfReport {
     }
 
     public static Result generate(Context ctx, WmConfig cfg, List<Uri> uris) throws Exception {
+        return generate(ctx, cfg, uris, ReportMeta.load(ctx));
+    }
+
+    public static Result generate(Context ctx, WmConfig cfg, List<Uri> uris,
+                                  ReportMeta meta) throws Exception {
         SimpleDateFormat now = new SimpleDateFormat("yyyy.MM.dd HH:mm", Locale.CHINA);
         SimpleDateFormat stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA);
 
@@ -68,17 +73,47 @@ public class PdfReport {
         p.setTextSize(11);
         cv.drawText("XIAOYU WATERMARK CAMERA LEAF RECORD", 56, 142, p);
 
-        int y = 200;
+        // 封面项目名：以选中的照片记录里出现最多的项目为准，避免和当前配置对不上
+        String coverProj = cfg.project;
+        String coverUnit = cfg.unit;
+        int best = 0;
+        java.util.HashMap<String, Integer> projVotes = new java.util.HashMap<>();
+        long minTs = Long.MAX_VALUE, maxTs = 0L;
+        for (Uri u : uris) {
+            RecordStore.Rec r = recMap.get(nameOf(ctx, u));
+            if (r == null) continue;
+            if (r.project != null && !r.project.trim().isEmpty()) {
+                int n = projVotes.containsKey(r.project) ? projVotes.get(r.project) + 1 : 1;
+                projVotes.put(r.project, n);
+                if (n > best) {
+                    best = n;
+                    coverProj = r.project.trim();
+                }
+            }
+            if (r.unit != null && !r.unit.trim().isEmpty()) coverUnit = r.unit.trim();
+            if (r.ts > 0) {
+                minTs = Math.min(minTs, r.ts);
+                maxTs = Math.max(maxTs, r.ts);
+            }
+        }
+        SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
+        String range = (minTs == Long.MAX_VALUE)
+                ? day.format(new Date())
+                : day.format(new Date(minTs)) + " 至 " + day.format(new Date(maxTs));
+
+        int y = 196;
         p.setColor(0xFF17181A);
-        label(cv, p, "项目名称", cfg.project, y);
-        y += 34;
-        label(cv, p, "施工单位", cfg.unit, y);
-        y += 34;
-        label(cv, p, "施工区域", cfg.area, y);
-        y += 34;
-        label(cv, p, "施工内容", cfg.content, y);
-        y += 34;
-        label(cv, p, "检查问题", cfg.problem, y);
+        label(cv, p, "项目名称", coverProj, y);
+        y += 32;
+        label(cv, p, "施工单位", coverUnit, y);
+        y += 32;
+        label(cv, p, "监理单位", meta == null ? "" : meta.supervisor, y);
+        y += 32;
+        label(cv, p, "编制人", meta == null ? "" : meta.author, y);
+        y += 32;
+        label(cv, p, "记录区间", range, y);
+        y += 32;
+        label(cv, p, "报告编号", ReportMeta.serial(day.format(new Date()).replace("-", ""), uris.size()), y);
         y += 46;
 
         p.setColor(0xFF8A919E);

@@ -217,12 +217,17 @@ public class GalleryActivity extends Activity {
             return;
         }
         // 先按整段选，省得几十张一张张勾；想个别挑就进手动模式
-        final String[] scopes = {"全部照片", "近 7 天", "今天", "手动挑选（逐张勾）"};
+        final String[] scopes = {"全部照片", "近 7 天", "今天", "手动挑选（逐张勾）",
+                "填写封面单位信息"};
         new AlertDialog.Builder(this)
                 .setTitle("生成影像记录报告")
                 .setItems(scopes, (d, which) -> {
                     if (which == 3) {
                         pickManually();
+                        return;
+                    }
+                    if (which == 4) {
+                        askMeta();
                         return;
                     }
                     long from = which == 0 ? 0L
@@ -387,8 +392,47 @@ public class GalleryActivity extends Activity {
         });
     }
 
+    /** 封面上的监理单位 / 编制人，填一次就记住，以后自动带上 */
+    private void askMeta() {
+        final ReportMeta meta = ReportMeta.load(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(d(20), d(8), d(20), 0);
+        final android.widget.EditText eSup = metaField(box, "监理单位", meta.supervisor);
+        final android.widget.EditText eWho = metaField(box, "编制人", meta.author);
+        TextView note = UiKit.text(this, "这两项只印在报告封面上，留空则封面不显示。", 11, 0xFF8A919E, false);
+        note.setPadding(0, d(8), 0, 0);
+        box.addView(note);
+        new AlertDialog.Builder(this)
+                .setTitle("报告封面信息")
+                .setView(box)
+                .setPositiveButton("保存", (d, w) -> {
+                    meta.supervisor = eSup.getText().toString().trim();
+                    meta.author = eWho.getText().toString().trim();
+                    meta.save(this);
+                    toast("已保存，下次生成报告会自动带上");
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private android.widget.EditText metaField(LinearLayout box, String label, String value) {
+        TextView l = UiKit.text(this, label, 12, 0xFF8A919E, false);
+        l.setPadding(0, d(10), 0, d(4));
+        box.addView(l);
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setText(value == null ? "" : value);
+        e.setTextSize(14);
+        e.setTextColor(UiKit.TEXT);
+        e.setBackground(UiKit.round(0xFFF2F4F7, d(9)));
+        e.setPadding(d(12), d(9), d(12), d(9));
+        box.addView(e, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+        return e;
+    }
+
     private void makeReport(final List<Uri> picked) {
         final WmConfig cfg = WmConfig.load(this);
+        final ReportMeta meta = ReportMeta.load(this);
         final AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle("生成报告")
                 .setMessage("正在排版 " + picked.size() + " 张照片的 PDF…")
@@ -399,7 +443,7 @@ public class GalleryActivity extends Activity {
             String msg;
             Uri out = null;
             try {
-                PdfReport.Result r = PdfReport.generate(this, cfg, picked);
+                PdfReport.Result r = PdfReport.generate(this, cfg, picked, meta);
                 out = r.uri;
                 msg = "报告已生成：" + r.pages + " 页，在 下载/小羽水印相机";
             } catch (Throwable t) {
