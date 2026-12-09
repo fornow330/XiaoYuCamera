@@ -228,7 +228,7 @@ public class RecordStore {
         StringBuilder sb = new StringBuilder();
         // 带 BOM，Excel 双击打开中文不乱码
         sb.append('\uFEFF');
-        sb.append("序号,拍摄时间,项目名称,施工单位,施工区域,施工内容,检查问题,地点,天气,校验码,文件名,宽,高,来源\r\n");
+        sb.append("序号,拍摄时间,项目名称,单位名称,施工区域,施工内容,检查问题,地点,天气,校验码,文件名,宽,高,来源\r\n");
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA);
         int i = 1;
         for (Rec r : all) {

@@ -1,9 +1,9 @@
 {
-  "versionCode": 61,
-  "versionName": "1.0.60",
+  "versionCode": 62,
+  "versionName": "1.0.61",
   "appName": "小羽水印相机",
-  "notes": "1. 报告封面去掉「施工单位 / 监理单位」，只留「单位名称 / 编制人」，不绑行业，房产、装修、巡检、环评都能直接用\n2. 单位名称留空时自动用照片记录里的单位，不填也有内容\n3. 报告标题改成「影像记录报告」，日报改成「工作记录日报」，文件名同步改\n4. 封面仍是：项目名称 / 单位名称 / 编制人 / 记录区间 / 报告编号",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.60.apk",
+  "notes": "1. 水印编辑页的单位字段按模板区分：工程水印仍叫「施工单位」，其它模板统一叫「单位名称」\n2. 其它模板原本没有单位输入行，现在也有，填了直接印在水印页脚，留空则页脚不出现\n3. 台账 CSV 表头「施工单位」改成中性的「单位名称」\n4. 恢复默认的提示文案同步改成「单位」",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.61.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1158358
 }

@@ -163,7 +163,7 @@ public class WatermarkEditPage extends LinearLayout {
     private void confirmReset() {
         new AlertDialog.Builder(ctx)
                 .setTitle("恢复默认水印")
-                .setMessage("项目名称、施工区域、施工内容、单位名称恢复为默认栏目和默认顺序，其他内容清空。")
+                .setMessage("项目名称、施工区域、施工内容、单位恢复为默认栏目和默认顺序，其他内容清空。")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("恢复", (dd, w) -> {
                     cfg.project = WmConfig.DEF_PROJECT;
@@ -197,7 +197,7 @@ public class WatermarkEditPage extends LinearLayout {
                 cfg.showProject = v; save(); }, "不填则水印不显示项目名", s -> {
                 cfg.project = s; save(); }, false, "project"));
             addRowsSection();
-            addRow(editRow("单位名称", cfg.unit, cfg.showUnit, v -> {
+            addRow(editRow("施工单位", cfg.unit, cfg.showUnit, v -> {
                 cfg.showUnit = v; save(); }, "", s -> {
                 cfg.unit = s; save(); }, false, "unit"));
         } else {
@@ -206,6 +206,9 @@ public class WatermarkEditPage extends LinearLayout {
                     cfg.project = s; save(); }, false, "project"));
             }
             addRowsSection();
+            addRow(editRow("单位名称", cfg.unit, cfg.showUnit, v -> {
+                cfg.showUnit = v; save(); }, "填了会印在水印页脚", s -> {
+                cfg.unit = s; save(); }, false, "unit"));
         }
 
         LinearLayout styleHead = new LinearLayout(ctx);
