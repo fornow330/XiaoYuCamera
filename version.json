@@ -1,9 +1,9 @@
 {
-  "versionCode": 82,
-  "versionName": "1.0.81",
+  "versionCode": 83,
+  "versionName": "1.0.82",
   "appName": "小羽水印相机",
-  "notes": "1. 修导入时多出一堆重复样式：以前本地已经有、又改过内容的，导入会再新增一条，现在改成直接覆盖本地那一套，名字保持不变\n2. 导入后的提示改成「覆盖 N 套 / 新增 M 套」，一眼知道是覆盖了还是新增了\n3. 顺带修了导入后配色被冲回旧值的问题：先并入样式方案、最后再还原「当前设置」，你导出时的配色、透明度、大小、位置一定盖过方案里的旧值\n4. 同一份备份反复导入也只会覆盖，样式列表不会越导越多",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.81.apk",
+  "notes": "1. 导入完成后默认套用这次导入里「内容最多」的那一套：先比显示中的栏目数，再比填了内容的行数，栏目多、填得多的一定优先\n2. 覆盖/新增的计数不变，导入后水印立刻换成内容最全的那套，不会停在一套空样式上\n3. 反复导入同一份备份依然只覆盖不增殖",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.82.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1166550
 }

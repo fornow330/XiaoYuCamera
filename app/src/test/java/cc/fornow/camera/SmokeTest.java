@@ -355,6 +355,43 @@ public class SmokeTest {
     }
 
     @Test
+    public void importAppliesRichestStyle() throws Exception {
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
+        WmConfig c = WmConfig.load(ctx);
+        // A 套：只有一行栏目；B 套：六行且都填了内容；current 只有两行
+        java.util.List<WmConfig.Row> rowsA = new java.util.ArrayList<>();
+        WmConfig.Row a1 = new WmConfig.Row(WmConfig.ID_AREA, "施工区域", true);
+        a1.value = "";
+        rowsA.add(a1);
+
+        java.util.List<WmConfig.Row> rowsB = new java.util.ArrayList<>();
+        String[][] names = {{WmConfig.ID_AREA, "施工区域"}, {WmConfig.ID_CONTENT, "施工内容"},
+                {WmConfig.ID_PROBLEM, "检查问题"}, {WmConfig.ID_TIME, "拍摄时间"},
+                {WmConfig.ID_WEATHER, "天气"}, {WmConfig.ID_LOC, "经纬度"}};
+        for (String[] n : names) {
+            WmConfig.Row r = new WmConfig.Row(n[0], n[1], true);
+            r.value = "值-" + n[1];
+            rowsB.add(r);
+        }
+
+        org.json.JSONObject root = new org.json.JSONObject();
+        root.put("type", "wm_settings").put("v", 1);
+        org.json.JSONObject cur = new org.json.JSONObject();
+        cur.put("name", "当前水印设置");
+        cur.put("rows", WmConfig.jsonOf(rowsA));
+        root.put("current", cur);
+        org.json.JSONArray arr = new org.json.JSONArray();
+        arr.put(new org.json.JSONObject().put("name", "A套").put("rows", WmConfig.jsonOf(rowsA)));
+        arr.put(new org.json.JSONObject().put("name", "B套").put("rows", WmConfig.jsonOf(rowsB)));
+        root.put("styles", arr);
+
+        WmStyleStore.importText(ctx, root.toString(), c);
+        // 内容最多的是 B套，导入后应直接用它
+        assertEquals("B套", c.styleName);
+        assertEquals(6, c.rows.size());
+    }
+
+    @Test
     public void inkStrokesBurnWithoutCrash() {
         java.util.List<DrawLayer.Stroke> strokes = new java.util.ArrayList<>();
         DrawLayer.Stroke st = new DrawLayer.Stroke();

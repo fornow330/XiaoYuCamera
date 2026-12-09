@@ -455,15 +455,14 @@ public class WmStyleStore {
     /**
      * 导入水印设置。同名/同位置的一律用文件里的内容覆盖本地（不新增重复条目），
      * 只有文件里本地没有的名字才新增。返回 {新增条数, 覆盖条数}，解析失败返回 {-1, 0}。
-     * 新导出格式（{type:"wm_settings",current:…,styles:[…]}）会套用 current 到当前正在用的样式；
-     * 旧格式（纯样式数组）套用数组里最后一套。
+     * 导入完成默认套用「内容最多」的一套（栏目多、填了内容多的优先），保证导入后看得见效果。
      */
     public static int[] importText(Context ctx, String text, WmConfig cfg) {
         int[] fail = {-1, 0};
         if (text == null) return fail;
         List<Style> list = load(ctx);
         int added = 0, covered = 0;
-        Style toApply = null;
+        java.util.List<Style> touched = new java.util.ArrayList<>();
         try {
             String raw = text.trim();
             if (raw.startsWith("{")) {
@@ -481,11 +480,12 @@ public class WmStyleStore {
                         if (old != null) {
                             copyInto(old, st);
                             covered++;
+                            touched.add(old);
                         } else {
                             st.name = uniqueName(list, st.name);
                             list.add(st);
                             added++;
-                            if (toApply == null) toApply = st;
+                            touched.add(st);
                         }
                     }
                 }
@@ -498,12 +498,12 @@ public class WmStyleStore {
                         st.name = localName;
                         copyInto(old, st);
                         covered++;
-                        toApply = old;
+                        touched.add(old);
                     } else {
                         st.name = uniqueName(list, "导入的水印设置");
                         list.add(st);
                         added++;
-                        toApply = st;
+                        touched.add(st);
                     }
                 }
             } else {
@@ -517,12 +517,12 @@ public class WmStyleStore {
                     if (old != null) {
                         copyInto(old, st);
                         covered++;
-                        toApply = old;
+                        touched.add(old);
                     } else {
                         st.name = uniqueName(list, st.name);
                         list.add(st);
                         added++;
-                        toApply = st;
+                        touched.add(st);
                     }
                 }
             }
@@ -531,9 +531,33 @@ public class WmStyleStore {
         }
         if (added + covered > 0) {
             save(ctx, list);
-            if (toApply != null && cfg != null) applyTo(toApply, cfg);
+            // 默认应用这次导入里「内容最多」的那一套：栏目多、填了内容的多的优先
+            Style best = null;
+            int bestScore = -1;
+            for (Style st : touched) {
+                int sc = richness(st);
+                if (sc > bestScore) {
+                    bestScore = sc;
+                    best = st;
+                }
+            }
+            if (best != null && cfg != null) applyTo(best, cfg);
         }
         return new int[]{added, covered};
+    }
+
+    /** 样式「内容丰富度」：显示中的栏目数 × 100 + 已填内容行数 × 10 + 单位是否填了 */
+    private static int richness(Style s) {
+        int shown = 0, filled = 0;
+        try {
+            for (WmConfig.Row r : s.rows()) {
+                if (r.show) shown++;
+                if (r.value != null && !r.value.trim().isEmpty()) filled++;
+            }
+        } catch (Throwable ignored) {
+        }
+        boolean unit = s.unit != null && !s.unit.trim().isEmpty();
+        return shown * 100 + filled * 10 + (unit ? 1 : 0);
     }
 
     /** 用 s 的内容覆盖 target，保留 target 原来的名字与序号 */
