@@ -164,7 +164,17 @@ public class RecordStore {
 
     /** 导出台账 CSV，返回写入的条数；-1 表示失败 */
     public static int exportCsv(Context ctx) {
-        List<Rec> all = list(ctx);
+        return exportCsv(ctx, 0L, Long.MAX_VALUE, null, "照片台账");
+    }
+
+    /** 按时间范围和项目筛选导出，fileName 前缀由调用方给（例如「照片台账_近7天」） */
+    public static int exportCsv(Context ctx, long from, long to, String project, String fileName) {
+        List<Rec> all = new ArrayList<>();
+        for (Rec r : list(ctx)) {
+            if (r.ts < from || r.ts > to) continue;
+            if (project != null && !project.isEmpty() && !project.equals(r.project)) continue;
+            all.add(r);
+        }
         if (all.isEmpty()) return 0;
         StringBuilder sb = new StringBuilder();
         // 带 BOM，Excel 双击打开中文不乱码
@@ -189,7 +199,7 @@ public class RecordStore {
                     .append("cam".equals(r.src) ? "现场拍摄" : "相册加水印")
                     .append("\r\n");
         }
-        String name = "照片台账_" + new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)
+        String name = fileName + "_" + new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)
                 .format(new Date()) + ".csv";
         try {
             if (Build.VERSION.SDK_INT >= 29) {

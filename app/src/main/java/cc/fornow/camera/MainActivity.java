@@ -689,7 +689,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         super.onResume();
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);
         if (currentPage == PAGE_CAM) refreshWeatherIfNeeded();
-        loadLatestThumb();
+        if (currentPage == PAGE_CAM) loadLatestThumb();
     }
 
     @Override
@@ -890,9 +890,21 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 String where = Build.VERSION.SDK_INT >= 29
                         ? MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
                         : MediaStore.Images.Media.DATA + " LIKE ?";
-                c = getContentResolver().query(q, proj,
-                        where, new String[]{"%" + ImageSaver.ALBUM + "%"},
-                        MediaStore.Images.Media.DATE_ADDED + " DESC");
+                String[] args = new String[]{"%" + ImageSaver.ALBUM + "%"};
+                if (Build.VERSION.SDK_INT >= 26) {
+                    android.os.Bundle qb = new android.os.Bundle();
+                    qb.putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 1);
+                    qb.putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, where);
+                    qb.putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args);
+                    qb.putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS,
+                            new String[]{MediaStore.Images.Media.DATE_ADDED});
+                    qb.putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION,
+                            android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING);
+                    c = getContentResolver().query(q, proj, qb, null);
+                } else {
+                    c = getContentResolver().query(q, proj, where, args,
+                            MediaStore.Images.Media.DATE_ADDED + " DESC");
+                }
                 if (c != null && c.moveToFirst()) {
                     long id = c.getLong(0);
                     Uri u = android.content.ContentUris.withAppendedId(q, id);

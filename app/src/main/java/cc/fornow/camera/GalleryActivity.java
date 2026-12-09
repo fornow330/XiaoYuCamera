@@ -34,6 +34,9 @@ import java.util.concurrent.Executors;
 public class GalleryActivity extends Activity {
 
     private final List<Uri> items = new ArrayList<>();
+    /** 与 items 对应的文件名，一次查询带出来，后面不再逐张查库 */
+    private final List<String> names = new ArrayList<>();
+    private TextView titleView;
     private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(24 * 1024) {
         @Override
         protected int sizeOf(String key, Bitmap b) {
@@ -61,8 +64,8 @@ public class GalleryActivity extends Activity {
         back.setPadding(d(2), 0, d(14), 0);
         back.setOnClickListener(v -> finish());
         head.addView(back);
-        TextView title = UiKit.text(this, "我的照片", 17, UiKit.TEXT, true);
-        head.addView(title, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
+        titleView = UiKit.text(this, "我的照片", 17, UiKit.TEXT, true);
+        head.addView(titleView, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
 
         TextView ledger = UiKit.text(this, "台账", 13, 0xFF1677FF, false);
         ledger.setPadding(d(10), d(4), d(6), d(4));
@@ -119,12 +122,15 @@ public class GalleryActivity extends Activity {
 
     private void reload() {
         items.clear();
+        names.clear();
         Cursor c = null;
         try {
             Uri q = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
             String[] proj = Build.VERSION.SDK_INT >= 29
-                    ? new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH}
-                    : new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.DATA};
+                    ? new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH,
+                    MediaStore.Images.Media.DISPLAY_NAME}
+                    : new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.DATA,
+                    MediaStore.Images.Media.DISPLAY_NAME};
             String where = Build.VERSION.SDK_INT >= 29
                     ? MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
                     : MediaStore.Images.Media.DATA + " LIKE ?";
@@ -135,6 +141,8 @@ public class GalleryActivity extends Activity {
                 while (c.moveToNext()) {
                     long id = c.getLong(0);
                     items.add(ContentUris.withAppendedId(q, id));
+                    String nm = c.getString(2);
+                    names.add(nm == null ? "" : nm);
                 }
             }
         } catch (Throwable ignored) {
@@ -143,6 +151,9 @@ public class GalleryActivity extends Activity {
         }
         adapter.notifyDataSetChanged();
         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+        if (titleView != null) {
+            titleView.setText(items.isEmpty() ? "我的照片" : "我的照片 " + items.size());
+        }
     }
 
     /** 勾选要进报告的照片，按序号出 A4 影像记录 PDF */
@@ -174,31 +185,47 @@ public class GalleryActivity extends Activity {
                 .show();
     }
 
-    /** 导出台账 CSV（拍摄时间/项目/区域/内容/校验码），Excel 双击就能开 */
+    /** 导出台账 CSV（拍摄时间/项目/区域/内容/校验码），先选时间范围，Excel 双击就能开 */
     private void exportLedger() {
         final List<RecordStore.Rec> recs = RecordStore.list(this);
         if (recs.isEmpty()) {
             toast("还没有台账记录，先拍几张照片");
             return;
         }
-        final String first = recs.get(recs.size() - 1).ts > 0
-                ? new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.CHINA)
-                    .format(new java.util.Date(recs.get(recs.size() - 1).ts)) : "—";
-        final String last = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.CHINA)
-                .format(new java.util.Date(recs.get(0).ts > 0 ? recs.get(0).ts : System.currentTimeMillis()));
+        final long now = System.currentTimeMillis();
+        final String[] rangeName = {"照片台账_今天", "照片台账_近7天", "照片台账_全部"};
+        String[] rangeLabel = {"今天", "近 7 天", "全部"};
         new AlertDialog.Builder(this)
-                .setTitle("导出台账")
-                .setMessage("共 " + recs.size() + " 条记录\n" + first + " ~ " + last
-                        + "\n导成 CSV 存到 下载/小羽水印相机，Excel 可直接打开")
-                .setPositiveButton("导出", (d, w) -> pool.execute(() -> {
-                    final int n = RecordStore.exportCsv(this);
-                    runOnUiThread(() -> {
-                        if (n > 0) toast("已导出 " + n + " 条 · 下载/小羽水印相机/照片台账_*.csv");
-                        else toast(n == 0 ? "没有记录可导出" : "导出失败，检查存储权限");
-                    });
-                }))
+                .setTitle("导出台账（共 " + recs.size() + " 条）")
+                .setItems(rangeLabel, (d, which) -> {
+                    long from;
+                    if (which == 0) from = startOfToday();
+                    else if (which == 1) from = startOfToday() - 6L * 24 * 3600 * 1000;
+                    else from = 0L;
+                    doExport(from, now, rangeName[which]);
+                })
                 .setNegativeButton("取消", null)
                 .show();
+    }
+
+    private long startOfToday() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        c.set(java.util.Calendar.MINUTE, 0);
+        c.set(java.util.Calendar.SECOND, 0);
+        c.set(java.util.Calendar.MILLISECOND, 0);
+        return c.getTimeInMillis();
+    }
+
+    private void doExport(final long from, final long to, final String baseName) {
+        pool.execute(() -> {
+            final int n = RecordStore.exportCsv(this, from, to, null, baseName);
+            runOnUiThread(() -> {
+                if (n > 0) toast("已导出 " + n + " 条 · 下载/小羽水印相机/" + baseName + "_*.csv");
+                else if (n == 0) toast("这个时间段没有记录");
+                else toast("导出失败，检查存储权限");
+            });
+        });
     }
 
     private void makeReport(final List<Uri> picked) {
@@ -240,8 +267,13 @@ public class GalleryActivity extends Activity {
         }
     }
 
-    /** 真实文件名：content uri 的末段是 id，得查 DISPLAY_NAME，否则列表里显示一串数字 */
+    /** 真实文件名：列表里已带出来，查一次缓存就够，别再逐张查库 */
     private String nameOf(Uri u) {
+        int idx = items.indexOf(u);
+        if (idx >= 0 && idx < names.size()) {
+            String n = names.get(idx);
+            if (!n.isEmpty()) return n;
+        }
         android.database.Cursor c = null;
         try {
             c = getContentResolver().query(u,
