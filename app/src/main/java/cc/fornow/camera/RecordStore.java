@@ -97,15 +97,31 @@ public class RecordStore {
         try (FileOutputStream fos = new FileOutputStream(file(ctx), true)) {
             fos.write((r.toJson().toString() + "\n").getBytes(StandardCharsets.UTF_8));
             fos.flush();
+            invalidate();
         } catch (Throwable ignored) {
         }
     }
 
+    /** 缓存：文件大小+时间没变就不重新解析（台账、日报、PDF 会各读一次） */
+    private static List<Rec> cache;
+    private static long cacheStamp = -1;
+
+    private static void invalidate() {
+        cache = null;
+        cacheStamp = -1;
+    }
+
     /** 全部记录，按时间倒序 */
     public static synchronized List<Rec> list(Context ctx) {
-        List<Rec> out = new ArrayList<>();
         File f = file(ctx);
-        if (!f.exists()) return out;
+        if (!f.exists()) {
+            cache = null;
+            return new ArrayList<>();
+        }
+        long stamp = f.length() * 31L + f.lastModified();
+        if (cache != null && stamp == cacheStamp) return new ArrayList<>(cache);
+
+        List<Rec> out = new ArrayList<>();
         try (BufferedReader br = new BufferedReader(
                 new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
             String line;
@@ -119,7 +135,9 @@ public class RecordStore {
         } catch (Throwable ignored) {
         }
         out.sort((a, b) -> Long.compare(b.ts, a.ts));
-        return out;
+        cache = out;
+        cacheStamp = stamp;
+        return new ArrayList<>(out);
     }
 
     /** 按文件名找一条，给 PDF 报告用 */
@@ -160,6 +178,7 @@ public class RecordStore {
             fos.flush();
         } catch (Throwable ignored) {
         }
+        invalidate();
     }
 
     /** 导出台账 CSV，返回写入的条数；-1 表示失败 */

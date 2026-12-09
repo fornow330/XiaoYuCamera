@@ -67,12 +67,17 @@ public class GalleryActivity extends Activity {
         titleView = UiKit.text(this, "我的照片", 17, UiKit.TEXT, true);
         head.addView(titleView, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
 
+        TextView daily = UiKit.text(this, "日报", 13, 0xFF1677FF, false);
+        daily.setPadding(d(10), d(4), d(6), d(4));
+        daily.setOnClickListener(v -> pickDayForReport());
+        head.addView(daily);
+
         TextView ledger = UiKit.text(this, "台账", 13, 0xFF1677FF, false);
         ledger.setPadding(d(10), d(4), d(6), d(4));
         ledger.setOnClickListener(v -> exportLedger());
         head.addView(ledger);
 
-        TextView report = UiKit.text(this, "生成报告", 13, 0xFF1677FF, false);
+        TextView report = UiKit.text(this, "报告", 13, 0xFF1677FF, false);
         report.setPadding(d(10), d(4), d(4), d(4));
         report.setOnClickListener(v -> pickForReport());
         head.addView(report);
@@ -183,6 +188,48 @@ public class GalleryActivity extends Activity {
                 })
                 .setNegativeButton("取消", null)
                 .show();
+    }
+
+    /** 施工记录日报：选今天还是昨天，纯表格一页 A4 */
+    private void pickDayForReport() {
+        String[] items = {"今天", "昨天"};
+        new AlertDialog.Builder(this)
+                .setTitle("生成施工记录日报")
+                .setItems(items, (d, which) -> {
+                    long dayStart = startOfToday() - (which == 1 ? 24L * 3600 * 1000 : 0);
+                    genDaily(dayStart, dayStart + 24L * 3600 * 1000 - 1);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void genDaily(final long from, final long to) {
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("生成日报")
+                .setMessage("正在排版…")
+                .setCancelable(false)
+                .create();
+        dlg.show();
+        final WmConfig cfg = WmConfig.load(this);
+        pool.execute(() -> {
+            String msg;
+            boolean ok = false;
+            try {
+                DailyReport.Result r = DailyReport.generate(this, cfg, from, to);
+                msg = r.rows == 0
+                        ? "今日还没拍照片，仍生成了空白日报 · 下载/小羽水印相机"
+                        : "日报已生成：" + r.rows + " 条 · 下载/小羽水印相机/施工记录日报_*.pdf";
+                ok = true;
+            } catch (Throwable t) {
+                msg = "生成失败：" + t.getMessage();
+            }
+            final String m = msg;
+            final boolean done = ok;
+            runOnUiThread(() -> {
+                if (dlg.isShowing()) dlg.dismiss();
+                toast(m);
+            });
+        });
     }
 
     /** 导出台账 CSV（拍摄时间/项目/区域/内容/校验码），先选时间范围，Excel 双击就能开 */
@@ -342,11 +389,11 @@ public class GalleryActivity extends Activity {
                 .setTitle("删除这张照片？")
                 .setMessage("只从手机相册里删掉，不影响已经归档到电脑上的。")
                 .setPositiveButton("删除", (d, w) -> {
-                    String nm = nameOf(uri);
+                    final String nm = nameOf(uri);
                     try {
                         getContentResolver().delete(uri, null, null);
-                        RecordStore.removeByName(this, nm);
                     } catch (Throwable ignored) { }
+                    pool.execute(() -> RecordStore.removeByName(this, nm));
                     reload();
                 })
                 .setNegativeButton("取消", null)
