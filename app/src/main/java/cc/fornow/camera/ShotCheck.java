@@ -1,0 +1,66 @@
+package cc.fornow.camera;
+
+import android.graphics.Bitmap;
+
+/**
+ * 拍完自动抽检：全黑 / 全白 / 糊片。
+ * 只在这张图缩放后的小图上算，几十毫秒，不影响连拍。
+ */
+public class ShotCheck {
+
+    /** 返回提示文案；没问题返回 null */
+    public static String check(Bitmap src) {
+        if (src == null) return null;
+        Bitmap small = null;
+        try {
+            int sw = 320;
+            int sh = Math.max(1, Math.round(sw * src.getHeight() / (float) src.getWidth()));
+            small = Bitmap.createScaledBitmap(src, sw, sh, false);
+            int w = small.getWidth(), h = small.getHeight();
+            int[] px = new int[w * h];
+            small.getPixels(px, 0, w, 0, 0, w, h);
+
+            // 灰度均值与标准差
+            double sum = 0, sum2 = 0;
+            for (int v : px) {
+                int g = gray(v);
+                sum += g;
+                sum2 += g * g;
+            }
+            double n = px.length;
+            double mean = sum / n;
+            double var = Math.max(0, sum2 / n - mean * mean);
+            double std = Math.sqrt(var);
+
+            if (mean < 22 && std < 12) return "这张几乎全黑，是不是遮住了镜头";
+            if (mean > 238 && std < 10) return "这张几乎全白，是不是对着强光或墙";
+
+            // 拉普拉斯方差：清晰的图边缘多，糊的图几乎是平的
+            double lapSum = 0;
+            int lapCount = 0;
+            for (int y = 1; y < h - 1; y++) {
+                int row = y * w;
+                for (int x = 1; x < w - 1; x++) {
+                    int c = gray(px[row + x]);
+                    int l = gray(px[row + x - 1]);
+                    int r = gray(px[row + x + 1]);
+                    int u = gray(px[row - w + x]);
+                    int d = gray(px[row + w + x]);
+                    double lap = 4 * c - l - r - u - d;
+                    lapSum += lap * lap;
+                    lapCount++;
+                }
+            }
+            double lapVar = lapCount == 0 ? 0 : lapSum / lapCount;
+            if (lapVar < 7.5) return "这张看着有点糊，走动时容易这样，建议补拍一张";
+        } catch (Throwable ignored) {
+        } finally {
+            if (small != null && small != src) small.recycle();
+        }
+        return null;
+    }
+
+    private static int gray(int c) {
+        return (((c >> 16) & 0xFF) * 77 + ((c >> 8) & 0xFF) * 151 + (c & 0xFF) * 28) >> 8;
+    }
+}

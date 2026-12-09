@@ -1,0 +1,84 @@
+package cc.fornow.camera;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.os.Handler;
+import android.os.Looper;
+import android.graphics.RectF;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/** 拍照取景时的实时水印层：每 500ms 刷新一次时间，可拖动/缩放 */
+public class WatermarkView extends WmLayerView {
+
+    /** 拍照页面用实时时间；加水印预览页传入照片本身的拍摄时间 */
+    public Date fixedTime = null;
+
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final SimpleDateFormat fmt = new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.US);
+    private String lastTickText = "";
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            // 只有秒数真的变了才重绘，一秒一次，不再每 500ms 白刷一遍
+            String now = timeText();
+            if (!now.equals(lastTickText)) {
+                lastTickText = now;
+                invalidate();
+            }
+            h.postDelayed(this, 500);
+        }
+    };
+
+    public WatermarkView(Context c) {
+        super(c);
+    }
+
+    @Override
+    protected String timeText() {
+        return fmt.format(fixedTime != null ? fixedTime : new Date());
+    }
+
+    @Override
+    protected RectF imageRect() {
+        imgBuf.set(0, 0, lw(), lh());
+        return imgBuf;
+    }
+
+    @Override
+    protected void drawContent(Canvas canvas) {
+        if (cfg == null) return;
+        Watermark.draw(canvas, lw(), lh(), cfg, logo, timeText());
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        syncTick();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        h.removeCallbacks(tick);
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onVisibilityChanged(android.view.View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        syncTick();
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        syncTick();
+    }
+
+    /** 只有真正显示时才跑 500ms 刷新的循环，切到别的页面就停，省电 */
+    private void syncTick() {
+        h.removeCallbacks(tick);
+        if (isShown()) h.postDelayed(tick, 500);
+    }
+}

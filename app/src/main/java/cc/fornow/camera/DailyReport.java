@@ -1,0 +1,224 @@
+package cc.fornow.camera;
+
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/** 工作记录日报：把某一天的台账排成一页 A4 表格，打印或发群里都能用 */
+public class DailyReport {
+
+    private static final int W = 595, H = 842;
+    private static final int LEFT = 48, RIGHT = W - 48;
+    private static final int ROW_H = 26;
+    private static final int PAGE_ROWS = 24;
+
+    public static class Result {
+        public File file;
+        public Uri uri;
+        public int pages;
+        public int rows;
+    }
+
+    /** 只取当天（或指定时间范围）的记录 */
+    public static Result generate(Context ctx, WmConfig cfg, long fromTs, long toTs)
+            throws Exception {
+        List<RecordStore.Rec> rows = new ArrayList<>();
+        for (RecordStore.Rec r : RecordStore.list(ctx)) {
+            if (r.ts >= fromTs && r.ts <= toTs) rows.add(r);
+        }
+        // 台账是倒序的，日报按时间正序才顺眼
+        rows.sort((a, b) -> Long.compare(a.ts, b.ts));
+
+        Result res = new Result();
+        res.rows = rows.size();
+        PdfHolder pdf = new PdfHolder();
+        Paint p = new PdfHolder.P();
+        SimpleDateFormat dateFmt = new SimpleDateFormat("yyyy年MM月dd日 EEEE", Locale.CHINA);
+        SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss", Locale.CHINA);
+        String day = dateFmt.format(new Date(fromTs));
+
+        int pageNo = 1;
+        int idx = 0;
+        while (idx < rows.size() || pageNo == 1) {
+            List<RecordStore.Rec> chunk = new ArrayList<>();
+            for (int k = 0; k < PAGE_ROWS && idx < rows.size(); k++, idx++) {
+                chunk.add(rows.get(idx));
+            }
+            Canvas c = pdf.newPage(pageNo);
+            c.drawColor(Color.WHITE);
+
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFF2B47A8);
+            c.drawRect(0, 0, W, 7, p);
+
+            p.setColor(0xFF17181A);
+            p.setTextSize(19);
+            p.setFakeBoldText(true);
+            c.drawText("工作记录日报", LEFT, 54, p);
+            p.setFakeBoldText(false);
+            p.setTextSize(11);
+            p.setColor(0xFF5A6270);
+            c.drawText(day, LEFT, 74, p);
+
+            p.setTextSize(9.5f);
+            p.setColor(0xFF8A919E);
+            c.drawText("项目：" + nz(cfg.project), LEFT, 94, p);
+            c.drawText("单位：" + nz(cfg.unit), LEFT, 108, p);
+            p.setTextAlign(Paint.Align.RIGHT);
+            c.drawText("共 " + rows.size() + " 条", RIGHT, 94, p);
+            p.setTextAlign(Paint.Align.LEFT);
+
+            p.setColor(0xFFE2E6EC);
+            c.drawRect(LEFT, 118, RIGHT, 119, p);
+
+            // 表头
+            float[] xs = {LEFT, LEFT + 28, LEFT + 96, LEFT + 186, LEFT + 330};
+            p.setTextSize(9.5f);
+            p.setFakeBoldText(true);
+            p.setColor(0xFF5A6270);
+            c.drawText("序", xs[0] + 2, 138, p);
+            c.drawText("时间", xs[1], 138, p);
+            c.drawText("区域", xs[2], 138, p);
+            c.drawText("施工内容", xs[3], 138, p);
+            c.drawText("检查问题", xs[4], 138, p);
+            p.setFakeBoldText(false);
+            p.setColor(0xFFE2E6EC);
+            c.drawRect(LEFT, 144, RIGHT, 145, p);
+
+            // 表体
+            float y = 164;
+            int rowNo = (pageNo - 1) * PAGE_ROWS + 1;
+            for (RecordStore.Rec r : chunk) {
+                p.setTextSize(9.5f);
+                p.setColor(0xFF8A919E);
+                c.drawText(String.valueOf(rowNo), xs[0] + 4, y, p);
+                p.setColor(0xFF17181A);
+                c.drawText(ellipsis(timeFmt.format(new Date(r.ts)), xs[2] - xs[1] - 6, p),
+                        xs[1], y, p);
+                c.drawText(ellipsis(nz(r.area), xs[3] - xs[2] - 6, p), xs[2], y, p);
+                c.drawText(ellipsis(nz(r.content), xs[4] - xs[3] - 6, p), xs[3], y, p);
+                c.drawText(ellipsis(nz(r.problem), RIGHT - xs[4] - 2, p), xs[4], y, p);
+
+                p.setColor(0xFFEFF1F4);
+                c.drawRect(LEFT, y + 6, RIGHT, y + 7, p);
+                y += ROW_H;
+                rowNo++;
+            }
+
+            if (chunk.isEmpty()) {
+                p.setTextSize(11);
+                p.setColor(0xFF8A919E);
+                c.drawText("这一天还没有拍摄记录", LEFT, 180, p);
+            }
+
+            p.setTextSize(8f);
+            p.setColor(0xFF9AA1AB);
+            c.drawText("小羽水印相机 · 由照片台账自动生成", LEFT, H - 26, p);
+            p.setTextAlign(Paint.Align.RIGHT);
+            c.drawText(pageNo + " / " + pages(rows.size()), RIGHT, H - 26, p);
+            p.setTextAlign(Paint.Align.LEFT);
+
+            pdf.finishPage();
+            pageNo++;
+        }
+
+        res.pages = pdf.pages();
+        String name = "工作记录日报_" + new SimpleDateFormat("yyyyMMdd", Locale.US)
+                .format(new Date(fromTs)) + ".pdf";
+        res.uri = pdf.write(ctx, name);
+        return res;
+    }
+
+    private static int pages(int rows) {
+        int p = (rows + PAGE_ROWS - 1) / PAGE_ROWS;
+        return Math.max(1, p);
+    }
+
+    private static String nz(String s) {
+        return s == null || s.trim().isEmpty() ? "—" : s.trim();
+    }
+
+    private static String ellipsis(String s, float maxW, Paint p) {
+        if (s == null) return "";
+        if (p.measureText(s) <= maxW) return s;
+        String t = s;
+        while (t.length() > 1 && p.measureText(t + "…") > maxW) {
+            t = t.substring(0, t.length() - 1);
+        }
+        return t + "…";
+    }
+
+    /** PdfDocument 的薄封装，避免方法太长 */
+    private static class PdfHolder {
+        static class P extends Paint {
+            P() {
+                super(Paint.ANTI_ALIAS_FLAG);
+            }
+        }
+
+        private final android.graphics.pdf.PdfDocument doc = new android.graphics.pdf.PdfDocument();
+        private android.graphics.pdf.PdfDocument.Page page;
+        private int pages;
+
+        Canvas newPage(int no) {
+            page = doc.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(W, H, no).create());
+            return page.getCanvas();
+        }
+
+        void finishPage() {
+            doc.finishPage(page);
+            pages++;
+        }
+
+        int pages() {
+            return pages;
+        }
+
+        Uri write(Context ctx, String name) throws Exception {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/小羽水印相机");
+                ContentResolver cr = ctx.getContentResolver();
+                Uri out = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (out == null) throw new Exception("创建 PDF 失败");
+                try (OutputStream os = cr.openOutputStream(out)) {
+                    if (os == null) throw new Exception("写入 PDF 失败");
+                    doc.writeTo(os);
+                    os.flush();
+                }
+                doc.close();
+                return out;
+            }
+            File dir = new File(Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS), "小羽水印相机");
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            File f = new File(dir, name);
+            try (FileOutputStream os = new FileOutputStream(f)) {
+                doc.writeTo(os);
+                os.flush();
+            }
+            doc.close();
+            return null;
+        }
+    }
+}

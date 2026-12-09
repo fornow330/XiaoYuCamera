@@ -1,0 +1,177 @@
+package cc.fornow.camera;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+
+/** 加水印预览：图片等比居中显示 + 水印烧在图片区域内（所见即所得，可拖动/缩放） */
+public class PhotoPreviewView extends WmLayerView {
+
+    public Bitmap bmp;
+    public java.util.Date time;
+
+    private final RectF dst = new RectF();
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private Bitmap preview;
+
+    public PhotoPreviewView(Context c) {
+        super(c);
+        setBackgroundColor(0xFF000000);
+    }
+
+    /**
+     * 手动纠正方向：0 左转 90、1 右转 90、2 水平翻转、3 垂直翻转。
+     * 有些机型写进 EXIF 的方向是错的（尤其竖拍带镜像标记的），这里给用户一条纠正的路。
+     */
+    public void transform(int kind) {
+        if (bmp == null) return;
+        final int iw = bmp.getWidth(), ih = bmp.getHeight();
+        // 工程模板的水印位置是相对坐标系，宽高一转就会跳；先记下到四条边的距离，转完按新边重算
+        boolean keepPos = cfg != null && cfg.hasPos()
+                && (cfg.template == null || WmConfig.TPL_ENGINEERING.equals(cfg.template));
+        float l = 0, t = 0, r = 0, b = 0, nW = iw, nH = ih;
+        if (keepPos) {
+            RectF card = Watermark.cardRect(iw, ih, cfg);
+            float ml = card.left, mt = card.top, mr = iw - card.right, mb = ih - card.bottom;
+            switch (kind) {
+                case 0:   // 左转 90（逆时针）
+                    l = mt; t = mr; r = mb; b = ml;
+                    nW = ih; nH = iw;
+                    break;
+                case 1:   // 右转 90（顺时针）
+                    l = mb; t = ml; r = mt; b = mr;
+                    nW = ih; nH = iw;
+                    break;
+                case 2:   // 水平翻转
+                    l = mr; t = mt; r = ml; b = mb;
+                    break;
+                case 3:   // 垂直翻转
+                    l = ml; t = mb; r = mr; b = mt;
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        switch (kind) {
+            case 0: m.setRotate(-90); break;
+            case 1: m.setRotate(90); break;
+            case 2: m.setScale(-1, 1); break;
+            case 3: m.setScale(1, -1); break;
+            default: return;
+        }
+        try {
+            Bitmap out = Bitmap.createBitmap(bmp, 0, 0, iw, ih, m, true);
+            if (out == bmp) return;
+            Bitmap old = bmp;
+            setBmp(out);
+            if (old != null && !old.isRecycled()) old.recycle();
+        } catch (Throwable t2) {
+            return;
+        }
+
+        if (keepPos && cfg != null) {
+            float cw = nW - l - r;
+            float ch = nH - t - b;
+            if (cw > 4 && ch > 4) {
+                float ratio = Math.max(WmConfig.MIN_RATIO, Math.min(WmConfig.MAX_RATIO, cw / nW));
+                cfg.widthRatio = ratio;
+                cfg.posX = (l + cw / 2f) / nW;
+                cfg.posY = (t + ch / 2f) / nH;
+                invalidate();
+            }
+        }
+    }
+
+    /** 换照片：释放旧预览缓存 */
+    public void setBmp(Bitmap b) {
+        if (preview != null) {
+            preview.recycle();
+            preview = null;
+        }
+        bmp = b;
+        invalidate();
+    }
+
+    @Override
+    public void clearSelection() {
+        super.clearSelection();
+    }
+
+    private void computeDst() {
+        if (bmp == null || lw() == 0 || lh() == 0) return;
+        float vw = lw(), vh = lh();
+        float iw = bmp.getWidth(), ih = bmp.getHeight();
+        float scale = Math.min(vw / iw, vh / ih);
+        float w = iw * scale, h = ih * scale;
+        dst.set((vw - w) / 2f, (vh - h) / 2f, (vw + w) / 2f, (vh + h) / 2f);
+    }
+
+    /** 给标注层换算坐标用 */
+    public RectF visibleImageRect() { return imageRect(); }
+
+    @Override
+    protected RectF imageRect() {
+        computeDst();
+        imgBuf.set(dst);
+        return imgBuf;
+    }
+
+    @Override
+    protected String timeText() {
+        return new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US)
+                .format(time != null ? time : new java.util.Date());
+    }
+
+    /** 按视图大小预缩放一张预览位图，拖动水印时不必每帧重采样原图（大图明显省 GPU） */
+    private void ensurePreview() {
+        if (bmp == null) return;
+        int vw = lw(), vh = lh();
+        if (vw <= 0 || vh <= 0) return;
+        float scale = Math.min((float) vw / bmp.getWidth(), (float) vh / bmp.getHeight());
+        int pw = Math.max(1, Math.round(bmp.getWidth() * scale));
+        int ph = Math.max(1, Math.round(bmp.getHeight() * scale));
+        if (preview != null && preview.getWidth() == pw && preview.getHeight() == ph) return;
+        if (preview != null) preview.recycle();
+        try {
+            preview = Bitmap.createScaledBitmap(bmp, pw, ph, true);
+        } catch (Throwable t) {
+            preview = null;
+        }
+    }
+
+    @Override
+    protected void drawContent(Canvas canvas) {
+        canvas.drawColor(Color.BLACK);
+        if (bmp == null) return;
+        computeDst();
+        ensurePreview();
+        Bitmap draw = (preview != null && !preview.isRecycled()) ? preview : bmp;
+        canvas.drawBitmap(draw, null, dst, p);
+        if (cfg != null) {
+            canvas.save();
+            canvas.translate(dst.left, dst.top);
+            canvas.clipRect(0, 0, dst.width(), dst.height());
+            Watermark.draw(canvas, dst.width(), dst.height(), cfg, logo, timeText());
+            canvas.restore();
+        }
+    }
+
+    /** 水印卡片在当前 View 坐标系里的矩形，用于点击命中与高亮 */
+    public RectF cardRect() {
+        if (bmp == null || cfg == null) return new RectF();
+        computeDst();
+        RectF r = Watermark.cardRect(dst.width(), dst.height(), cfg);
+        r.offset(dst.left, dst.top);
+        return r;
+    }
+
+    public void releasePreview() {
+        if (preview != null && !preview.isRecycled()) preview.recycle();
+        preview = null;
+    }
+}

@@ -1,0 +1,666 @@
+package cc.fornow.camera;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ContentUris;
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.util.LruCache;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
+import android.widget.GridView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** 应用内相册：只看本 App 拍的照片，点开看大图，长按可删 */
+public class GalleryActivity extends Activity {
+
+    private final List<Uri> items = new ArrayList<>();
+    /** 与 items 对应的文件名，一次查询带出来，后面不再逐张查库 */
+    private final List<String> names = new ArrayList<>();
+    /** 与 items 对应的入库时间，用「按日期整段选」时不重新查库 */
+    private final List<Long> times = new ArrayList<>();
+    private TextView titleView;
+    private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(24 * 1024) {
+        @Override
+        protected int sizeOf(String key, Bitmap b) {
+            return Math.max(1, b.getByteCount() / 1024);
+        }
+    };
+    private final ExecutorService pool = Executors.newFixedThreadPool(3);
+    private GridView grid;
+    private TextView empty;
+    private Adapter adapter;
+    /** 多选删除：长按进入，点选勾选，头部按钮批量删 */
+    private boolean selectMode;
+    private final java.util.LinkedHashSet<Integer> sel = new java.util.LinkedHashSet<>();
+    private TextView selBtn, delBtn, cancelBtn;
+    private final List<TextView> normalBtns = new ArrayList<>();
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.WHITE);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(d(18), d(14), d(14), d(14));
+        TextView back = UiKit.text(this, "‹", 24, UiKit.TEXT, true);
+        back.setPadding(d(2), 0, d(14), 0);
+        back.setOnClickListener(v -> finish());
+        head.addView(back);
+        titleView = UiKit.text(this, "我的照片", 17, UiKit.TEXT, true);
+        head.addView(titleView, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
+
+        TextView daily = UiKit.text(this, "日报", 13, 0xFF1677FF, false);
+        daily.setPadding(d(10), d(4), d(6), d(4));
+        daily.setOnClickListener(v -> pickDayForReport());
+        head.addView(daily);
+
+        TextView ledger = UiKit.text(this, "台账", 13, 0xFF1677FF, false);
+        ledger.setPadding(d(10), d(4), d(6), d(4));
+        ledger.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, RecordListActivity.class)));
+        head.addView(ledger);
+
+        TextView report = UiKit.text(this, "报告", 13, 0xFF1677FF, false);
+        report.setPadding(d(10), d(4), d(4), d(4));
+        report.setOnClickListener(v -> pickForReport());
+        head.addView(report);
+
+        selBtn = UiKit.text(this, "选择", 13, 0xFF1677FF, false);
+        selBtn.setPadding(d(10), d(4), d(2), d(4));
+        selBtn.setOnClickListener(v -> setSelectMode(!selectMode));
+        head.addView(selBtn);
+        normalBtns.add(daily);
+        normalBtns.add(ledger);
+        normalBtns.add(report);
+        normalBtns.add(selBtn);
+
+        delBtn = UiKit.text(this, "删除", 13, 0xFFE8453C, true);
+        delBtn.setPadding(d(10), d(4), d(8), d(4));
+        delBtn.setVisibility(TextView.GONE);
+        delBtn.setOnClickListener(v -> deleteSelected());
+        head.addView(delBtn);
+
+        cancelBtn = UiKit.text(this, "取消", 13, 0xFF8A919E, false);
+        cancelBtn.setPadding(d(2), d(4), d(2), d(4));
+        cancelBtn.setVisibility(TextView.GONE);
+        cancelBtn.setOnClickListener(v -> setSelectMode(false));
+        head.addView(cancelBtn);
+
+        root.addView(head, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+
+        empty = UiKit.text(this, "还没有拍过照片", 15, UiKit.SUB, false);
+        empty.setGravity(Gravity.CENTER);
+        empty.setPadding(0, d(40), 0, 0);
+
+        FrameLayout box = new FrameLayout(this);
+        grid = new GridView(this);
+        grid.setNumColumns(3);
+        grid.setPadding(d(4), d(4), d(4), d(4));
+        grid.setHorizontalSpacing(d(4));
+        grid.setVerticalSpacing(d(4));
+        grid.setSelector(new ColorDrawable(0x00000000));
+        adapter = new Adapter();
+        grid.setAdapter(adapter);
+        grid.setOnItemClickListener((p, v, pos, id) -> {
+            if (selectMode) {
+                toggleSel(pos);
+            } else {
+                openBig(items.get(pos));
+            }
+        });
+        grid.setOnItemLongClickListener((p, v, pos, id) -> {
+            if (!selectMode) {
+                setSelectMode(true);
+                toggleSel(pos);
+            }
+            return true;
+        });
+        box.addView(grid, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
+        box.addView(empty, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        root.addView(box, new LinearLayout.LayoutParams(UiKit.MATCH, 0, 1f));
+
+        setContentView(root);
+        reload();
+    }
+
+    @Override
+    protected void onDestroy() {
+        // 相册退出时把缩略图线程池和缓存清掉，不然每进一次就漏 3 条线程
+        pool.shutdownNow();
+        cache.evictAll();
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        reload();
+    }
+
+    private void reload() {
+        items.clear();
+        names.clear();
+        times.clear();
+        Cursor c = null;
+        try {
+            Uri q = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+            String[] proj = Build.VERSION.SDK_INT >= 29
+                    ? new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH,
+                    MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED}
+                    : new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.DATA,
+                    MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED};
+            String where = Build.VERSION.SDK_INT >= 29
+                    ? MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
+                    : MediaStore.Images.Media.DATA + " LIKE ?";
+            String[] arg = new String[]{"%" + ImageSaver.ALBUM + "%"};
+            c = getContentResolver().query(q, proj, where, arg,
+                    MediaStore.Images.Media.DATE_ADDED + " DESC");
+            if (c != null) {
+                while (c.moveToNext()) {
+                    long id = c.getLong(0);
+                    items.add(ContentUris.withAppendedId(q, id));
+                    String nm = c.getString(2);
+                    names.add(nm == null ? "" : nm);
+                    // DATE_ADDED 是秒，转成毫秒，后面按今天/近7天切段
+                    times.add(c.getLong(3) * 1000L);
+                }
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        adapter.notifyDataSetChanged();
+        empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+        // 列表变了（可能是删了照片），退出多选并清空越界的下标
+        if (selectMode) {
+            for (java.util.Iterator<Integer> it = sel.iterator(); it.hasNext(); ) {
+                if (it.next() >= items.size()) it.remove();
+            }
+            if (sel.isEmpty()) selectMode = false;
+            for (TextView b : normalBtns) b.setVisibility(selectMode ? TextView.GONE : TextView.VISIBLE);
+            delBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
+            cancelBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
+        }
+        updateSelTitle();
+    }
+
+    /** 勾选要进报告的照片，按序号出 A4 影像记录 PDF */
+    private void pickForReport() {
+        if (items.isEmpty()) {
+            toast("还没有照片");
+            return;
+        }
+        // 先按整段选，省得几十张一张张勾；想个别挑就进手动模式
+        final String[] scopes = {"全部照片", "近 7 天", "今天", "手动挑选（逐张勾）",
+                "填写单位与编制人"};
+        new AlertDialog.Builder(this)
+                .setTitle("生成影像记录报告")
+                .setItems(scopes, (d, which) -> {
+                    if (which == 3) {
+                        pickManually();
+                        return;
+                    }
+                    if (which == 4) {
+                        askMeta();
+                        return;
+                    }
+                    long from = which == 0 ? 0L
+                            : which == 1 ? startOfToday() - 6L * 24 * 3600 * 1000
+                            : startOfToday();
+                    List<Uri> picked = new ArrayList<>();
+                    for (int i = 0; i < items.size(); i++) {
+                        if (times.size() > i && times.get(i) >= from) picked.add(items.get(i));
+                        if (picked.size() >= 40) break;
+                    }
+                    if (picked.isEmpty()) {
+                        toast("这个范围内没有照片");
+                        return;
+                    }
+                    new AlertDialog.Builder(this)
+                            .setTitle("将生成 " + picked.size() + " 页")
+                            .setMessage("每页一张照片，A4 竖版。范围外想加的照片可以用「手动挑选」。")
+                            .setPositiveButton("开始生成", (dd, ww) -> makeReport(picked))
+                            .setNegativeButton("取消", null)
+                            .show();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void pickManually() {
+        final int max = Math.min(items.size(), 40);
+        final boolean[] sel = new boolean[max];
+        String[] names = new String[max];
+        for (int i = 0; i < max; i++) {
+            names[i] = (i + 1) + ". " + nameOf(items.get(i));
+            sel[i] = i < 20;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("生成影像记录报告")
+                .setMultiChoiceItems(names, sel, (d, which, checked) -> sel[which] = checked)
+                .setPositiveButton("生成 PDF", (d, w) -> {
+                    List<Uri> picked = new ArrayList<>();
+                    for (int i = 0; i < max; i++) if (sel[i]) picked.add(items.get(i));
+                    if (picked.isEmpty()) {
+                        toast("至少选一张");
+                        return;
+                    }
+                    makeReport(picked);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 工作记录日报：选今天还是昨天，纯表格一页 A4 */
+    private void pickDayForReport() {
+        String[] items = {"今天", "昨天"};
+        new AlertDialog.Builder(this)
+                .setTitle("生成工作记录日报")
+                .setItems(items, (d, which) -> {
+                    long dayStart = startOfToday() - (which == 1 ? 24L * 3600 * 1000 : 0);
+                    genDaily(dayStart, dayStart + 24L * 3600 * 1000 - 1);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void genDaily(final long from, final long to) {
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("生成日报")
+                .setMessage("正在排版…")
+                .setCancelable(false)
+                .create();
+        dlg.show();
+        final WmConfig cfg = WmConfig.load(this);
+        pool.execute(() -> {
+            String msg;
+            boolean ok = false;
+            try {
+                DailyReport.Result r = DailyReport.generate(this, cfg, from, to);
+                msg = r.rows == 0
+                        ? "今日还没拍照片，仍生成了空白日报 · 下载/小羽水印相机"
+                        : "日报已生成：" + r.rows + " 条 · 下载/小羽水印相机/工作记录日报_*.pdf";
+                ok = true;
+            } catch (Throwable t) {
+                msg = "生成失败：" + t.getMessage();
+            }
+            final String m = msg;
+            final boolean done = ok;
+            runOnUiThread(() -> {
+                if (dlg.isShowing()) dlg.dismiss();
+                toast(m);
+            });
+        });
+    }
+
+    /** 导出台账 CSV（拍摄时间/项目/区域/内容/校验码），先选时间范围，Excel 双击就能开 */
+    private void exportLedger() {
+        final List<RecordStore.Rec> recs = RecordStore.list(this);
+        if (recs.isEmpty()) {
+            toast("还没有台账记录，先拍几张照片");
+            return;
+        }
+        final long now = System.currentTimeMillis();
+        final String[] rangeName = {"照片台账_今天", "照片台账_近7天", "照片台账_全部"};
+        String[] rangeLabel = {"今天", "近 7 天", "全部"};
+        new AlertDialog.Builder(this)
+                .setTitle("导出台账（共 " + recs.size() + " 条）")
+                .setItems(rangeLabel, (d, which) -> {
+                    long from;
+                    if (which == 0) from = startOfToday();
+                    else if (which == 1) from = startOfToday() - 6L * 24 * 3600 * 1000;
+                    else from = 0L;
+                    pickProjectThenExport(from, now, rangeName[which], recs);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 这个范围里有多个项目就再问一次按哪个项目导 */
+    private void pickProjectThenExport(long from, long to, String baseName,
+                                       List<RecordStore.Rec> recs) {
+        final List<String> projs = new ArrayList<>();
+        for (RecordStore.Rec r : recs) {
+            if (r.ts < from || r.ts > to) continue;
+            String p = r.project == null ? "" : r.project.trim();
+            if (p.isEmpty()) continue;
+            if (!projs.contains(p)) projs.add(p);
+        }
+        if (projs.size() <= 1) {
+            doExport(from, to, null, baseName);
+            return;
+        }
+        final String[] labels = new String[projs.size() + 1];
+        labels[0] = "全部项目";
+        for (int i = 0; i < projs.size(); i++) labels[i + 1] = projs.get(i);
+        new AlertDialog.Builder(this)
+                .setTitle("按项目导出")
+                .setItems(labels, (d, which) -> {
+                    String proj = which == 0 ? null : projs.get(which - 1);
+                    doExport(from, to, proj, baseName);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private long startOfToday() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        c.set(java.util.Calendar.MINUTE, 0);
+        c.set(java.util.Calendar.SECOND, 0);
+        c.set(java.util.Calendar.MILLISECOND, 0);
+        return c.getTimeInMillis();
+    }
+
+    private void doExport(final long from, final long to, final String project,
+                          final String baseName) {
+        final String name = project == null || project.isEmpty()
+                ? baseName : baseName + "_" + project;
+        pool.execute(() -> {
+            final int n = RecordStore.exportCsv(this, from, to, project, name);
+            runOnUiThread(() -> {
+                if (n > 0) toast("已导出 " + n + " 条 · 下载/小羽水印相机/" + name + "_*.csv");
+                else if (n == 0) toast("这个时间段没有记录");
+                else toast("导出失败，检查存储权限");
+            });
+        });
+    }
+
+    /** 封面上的监理单位 / 编制人，填一次就记住，以后自动带上 */
+    private void askMeta() {
+        final ReportMeta meta = ReportMeta.load(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(d(20), d(8), d(20), 0);
+        final android.widget.EditText eSup = metaField(box, "单位名称", meta.unit);
+        final android.widget.EditText eWho = metaField(box, "编制人", meta.author);
+        TextView note = UiKit.text(this, "只印在报告封面，任何行业都适用；单位名称留空则用照片里记录的单位。",
+                11, 0xFF8A919E, false);
+        note.setPadding(0, d(8), 0, 0);
+        box.addView(note);
+        new AlertDialog.Builder(this)
+                .setTitle("单位与编制人")
+                .setView(box)
+                .setPositiveButton("保存", (d, w) -> {
+                    meta.unit = eSup.getText().toString().trim();
+                    meta.author = eWho.getText().toString().trim();
+                    meta.save(this);
+                    toast("已保存，下次生成报告会自动带上");
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private android.widget.EditText metaField(LinearLayout box, String label, String value) {
+        TextView l = UiKit.text(this, label, 12, 0xFF8A919E, false);
+        l.setPadding(0, d(10), 0, d(4));
+        box.addView(l);
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setText(value == null ? "" : value);
+        e.setTextSize(14);
+        e.setTextColor(UiKit.TEXT);
+        e.setBackground(UiKit.round(0xFFF2F4F7, d(9)));
+        e.setPadding(d(12), d(9), d(12), d(9));
+        box.addView(e, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+        return e;
+    }
+
+    private void makeReport(final List<Uri> picked) {
+        final WmConfig cfg = WmConfig.load(this);
+        final ReportMeta meta = ReportMeta.load(this);
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("生成报告")
+                .setMessage("正在排版 " + picked.size() + " 张照片的 PDF…")
+                .setCancelable(false)
+                .create();
+        dlg.show();
+        pool.execute(() -> {
+            String msg;
+            Uri out = null;
+            try {
+                PdfReport.Result r = PdfReport.generate(this, cfg, picked, meta);
+                out = r.uri;
+                msg = "报告已生成：" + r.pages + " 页，在 下载/小羽水印相机";
+            } catch (Throwable t) {
+                msg = "生成失败：" + t.getMessage();
+            }
+            final String m = msg;
+            final Uri u = out;
+            runOnUiThread(() -> {
+                if (dlg.isShowing()) dlg.dismiss();
+                toast(m);
+                if (u != null) openReport(u);
+            });
+        });
+    }
+
+    private void openReport(Uri u) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(u, "application/pdf");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            toast("没有可打开 PDF 的应用，去 下载/小羽水印相机 里找");
+        }
+    }
+
+    /** 真实文件名：列表里已带出来，查一次缓存就够，别再逐张查库 */
+    private String nameOf(Uri u) {
+        int idx = items.indexOf(u);
+        if (idx >= 0 && idx < names.size()) {
+            String n = names.get(idx);
+            if (!n.isEmpty()) return n;
+        }
+        android.database.Cursor c = null;
+        try {
+            c = getContentResolver().query(u,
+                    new String[]{MediaStore.Images.Media.DISPLAY_NAME}, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                String n = c.getString(0);
+                if (n != null && !n.isEmpty()) return n;
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        try {
+            String n = u.getLastPathSegment();
+            if (n == null) return "";
+            int slash = n.lastIndexOf('/');
+            return slash >= 0 ? n.substring(slash + 1) : n;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private void openBig(Uri uri) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, "image/*");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(i);
+        } catch (Throwable t) {
+            toast("这台手机没有看图的应用");
+        }
+    }
+
+    private void setSelectMode(boolean on) {
+        selectMode = on;
+        if (!on) sel.clear();
+        for (TextView b : normalBtns) b.setVisibility(on ? TextView.GONE : TextView.VISIBLE);
+        delBtn.setVisibility(on ? TextView.VISIBLE : TextView.GONE);
+        cancelBtn.setVisibility(on ? TextView.VISIBLE : TextView.GONE);
+        updateSelTitle();
+        if (adapter != null) adapter.notifyDataSetChanged();
+    }
+
+    private void toggleSel(int pos) {
+        if (sel.contains(pos)) sel.remove(pos);
+        else sel.add(pos);
+        updateSelTitle();
+        if (adapter != null) adapter.notifyDataSetChanged();
+        if (sel.isEmpty()) {
+            // 一个都没选就退出，免得空着
+            return;
+        }
+    }
+
+    private void updateSelTitle() {
+        if (selectMode) {
+            titleView.setText(sel.isEmpty() ? "选择照片" : "已选 " + sel.size() + " 张");
+            delBtn.setText(sel.isEmpty() ? "删除" : "删除(" + sel.size() + ")");
+        } else {
+            titleView.setText(items.size() == 0 ? "我的照片" : "我的照片 " + items.size());
+        }
+    }
+
+    private void deleteSelected() {
+        if (sel.isEmpty()) {
+            toast("先点选要删的照片");
+            return;
+        }
+        final List<Uri> picked = new ArrayList<>();
+        final List<String> pnames = new ArrayList<>();
+        for (Integer i : sel) {
+            if (i >= 0 && i < items.size()) {
+                picked.add(items.get(i));
+                pnames.add(nameOf(items.get(i)));
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("删除 " + picked.size() + " 张照片？")
+                .setMessage("删掉后能从手机相册回收站找回 30 天，台账记录会同步清除。")
+                .setPositiveButton("删除", (d, w) -> {
+                    final android.app.Activity act = this;
+                    pool.execute(() -> {
+                        for (Uri u : picked) {
+                            try {
+                                act.getContentResolver().delete(u, null, null);
+                            } catch (Throwable ignored) { }
+                        }
+                        RecordStore.removeByNames(act, pnames);
+                        runOnUiThread(() -> {
+                            setSelectMode(false);
+                            reload();
+                            toast("已删除 " + picked.size() + " 张");
+                        });
+                    });
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void confirmDelete(Uri uri) {
+        new AlertDialog.Builder(this)
+                .setTitle("删除这张照片？")
+                .setMessage("只从手机相册里删掉，不影响已经归档到电脑上的。")
+                .setPositiveButton("删除", (d, w) -> {
+                    final String nm = nameOf(uri);
+                    try {
+                        getContentResolver().delete(uri, null, null);
+                    } catch (Throwable ignored) { }
+                    pool.execute(() -> RecordStore.removeByName(this, nm));
+                    reload();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void toast(String s) {
+        android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    private int d(float dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
+    }
+
+    private class Adapter extends BaseAdapter {
+        @Override public int getCount() { return items.size(); }
+        @Override public Object getItem(int i) { return items.get(i); }
+        @Override public long getItemId(int i) { return i; }
+
+        @Override
+        public View getView(int pos, View cv, ViewGroup parent) {
+            ImageView iv;
+            if (cv instanceof ImageView) {
+                iv = (ImageView) cv;
+            } else {
+                iv = new ImageView(GalleryActivity.this);
+                iv.setLayoutParams(new GridView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, d(118)));
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iv.setBackgroundColor(0xFFF0F2F5);
+            }
+            final Uri uri = items.get(pos);
+            final String key = uri.toString();
+            if (selectMode && sel.contains(pos)) {
+                iv.setForeground(new ColorDrawable(0x661677FF));
+            } else if (selectMode) {
+                iv.setForeground(null);
+            } else if (iv.getForeground() != null) {
+                iv.setForeground(null);
+            }
+            Bitmap b = cache.get(key);
+            if (b != null) {
+                iv.setImageBitmap(b);
+            } else {
+                iv.setImageBitmap(null);
+                final ImageView target = iv;
+                pool.execute(() -> {
+                    Bitmap t = thumb(uri);
+                    if (t != null) {
+                        cache.put(key, t);
+                        runOnUiThread(() -> {
+                            if (key.equals(String.valueOf(target.getTag()))) target.setImageBitmap(t);
+                        });
+                    }
+                });
+            }
+            iv.setTag(key);
+            return iv;
+        }
+    }
+
+    private Bitmap thumb(Uri uri) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                return getContentResolver().loadThumbnail(uri, new android.util.Size(d(160), d(160)), null);
+            }
+            String path = uri.getPath();
+            if (path != null && new File(path).exists()) {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inSampleSize = 8;
+                return BitmapFactory.decodeFile(path, o);
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+}
