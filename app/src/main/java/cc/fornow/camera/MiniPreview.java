@@ -11,12 +11,29 @@ import android.view.View;
 public class MiniPreview extends View {
 
     private final String template;
+    private final int prim;
+    private final int acc;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
 
     public MiniPreview(Context c, String template) {
+        this(c, template, null);
+    }
+
+    /** 小样按该样式的主色/强调色来画，跟实物配色一致 */
+    public MiniPreview(Context c, String template, WmConfig cfg) {
         super(c);
-        this.template = template == null ? WmConfig.TPL_ENGINEERING : template;
+        String tpl = template == null ? WmConfig.TPL_ENGINEERING : template;
+        this.template = tpl;
+        this.prim = ink(cfg == null ? WmPalette.defaultPrimary(tpl) : WmPalette.primary(cfg));
+        this.acc = cfg == null ? WmPalette.defaultAccent(tpl) : WmPalette.accent(cfg);
+    }
+
+    /** 主色太浅（比如极简的白）时换深灰，否则小样整块发白看不清 */
+    private static int ink(int c) {
+        int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+        float lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f;
+        return lum > 0.72f ? 0xFF3A3F47 : c;
     }
 
     @Override
@@ -24,19 +41,21 @@ public class MiniPreview extends View {
         float w = getWidth(), h = getHeight();
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFFF2F4F7);
-        c.drawRoundRect(new RectF(0, 0, w, h), h * 0.12f, h * 0.12f, p);
+        r.set(0, 0, w, h);
+        c.drawRoundRect(r, h * 0.12f, h * 0.12f, p);
 
         float m = h * 0.10f;
-        RectF box = new RectF(m, m, w - m, h - m);
+        RectF box = r;
+        box.set(m, m, w - m, h - m);
         String t = template;
 
         if (WmConfig.TPL_CLOCK.equals(t)) {
-            p.setColor(0xFF1B1F26);
+            p.setColor(prim);
             c.drawRoundRect(box, h * 0.08f, h * 0.08f, p);
             p.setColor(Color.WHITE);
             r.set(box.left + h * 0.08f, box.top + h * 0.10f, box.left + box.width() * 0.55f, box.top + h * 0.32f);
             c.drawRect(r, p);
-            p.setColor(0xFFFFC83D);
+            p.setColor(acc);
             r.set(box.left + box.width() * 0.60f, box.top + h * 0.12f,
                     box.left + box.width() * 0.62f, box.bottom - h * 0.12f);
             c.drawRect(r, p);
@@ -46,12 +65,12 @@ public class MiniPreview extends View {
             r.set(box.left + h * 0.08f, box.bottom - h * 0.20f, box.left + box.width() * 0.62f, box.bottom - h * 0.14f);
             c.drawRect(r, p);
         } else if (WmConfig.TPL_ATTENDANCE.equals(t)) {
-            p.setColor(0xFF1B1F26);
+            p.setColor(prim);
             c.drawRoundRect(box, h * 0.08f, h * 0.08f, p);
             p.setColor(Color.WHITE);
             r.set(box.left + h * 0.08f, box.top + h * 0.10f, box.left + box.width() * 0.50f, box.top + h * 0.28f);
             c.drawRect(r, p);
-            p.setColor(0xFFFFC83D);
+            p.setColor(acc);
             r.set(box.right - box.width() * 0.26f, box.top + h * 0.10f,
                     box.right - h * 0.06f, box.top + h * 0.22f);
             c.drawRoundRect(r, h * 0.04f, h * 0.04f, p);
@@ -61,9 +80,9 @@ public class MiniPreview extends View {
             r.set(box.left + h * 0.08f, box.top + h * 0.48f, box.left + box.width() * 0.70f, box.top + h * 0.54f);
             c.drawRect(r, p);
         } else if (WmConfig.TPL_CUSTOM.equals(t)) {
-            p.setColor(0xFF23272E);
+            p.setColor(prim);
             c.drawRoundRect(box, h * 0.08f, h * 0.08f, p);
-            p.setColor(0xFFFFC83D);
+            p.setColor(acc);
             r.set(box.left + h * 0.06f, box.top + h * 0.10f, box.left + h * 0.085f, box.bottom - h * 0.10f);
             c.drawRect(r, p);
             p.setColor(Color.WHITE);
@@ -75,9 +94,9 @@ public class MiniPreview extends View {
             r.set(box.left + h * 0.16f, box.top + h * 0.60f, box.left + box.width() * 0.68f, box.top + h * 0.68f);
             c.drawRect(r, p);
         } else if (WmConfig.TPL_DUTY.equals(t)) {
-            p.setColor(0xFF2B47A8);
+            p.setColor(prim);
             c.drawRoundRect(box, h * 0.08f, h * 0.08f, p);
-            p.setColor(0xFFFFC83D);
+            p.setColor(acc);
             r.set(box.left, box.top, box.right, box.top + h * 0.26f);
             c.drawRoundRect(r, h * 0.08f, h * 0.08f, p);
             p.setColor(Color.WHITE);
@@ -88,16 +107,16 @@ public class MiniPreview extends View {
             r.set(box.left + h * 0.08f, box.top + h * 0.70f, box.left + box.width() * 0.60f, box.top + h * 0.78f);
             c.drawRect(r, p);
         } else if (WmConfig.TPL_STOPWATCH.equals(t)) {
-            p.setColor(0xFF0E1116);
+            p.setColor(prim);
             c.drawRoundRect(box, h * 0.08f, h * 0.08f, p);
             p.setColor(Color.WHITE);
             r.set(box.left + h * 0.08f, box.top + h * 0.10f, box.left + box.width() * 0.56f, box.top + h * 0.30f);
             c.drawRect(r, p);
-            p.setColor(0xFFFFC83D);
+            p.setColor(acc);
             r.set(box.left + box.width() * 0.60f, box.top + h * 0.08f,
                     box.left + box.width() * 0.62f, box.bottom - h * 0.08f);
             c.drawRect(r, p);
-            p.setColor(0xFFFFD95C);
+            p.setColor(acc);
             r.set(box.left + h * 0.08f, box.top + h * 0.42f, box.left + box.width() * 0.66f, box.top + h * 0.50f);
             c.drawRect(r, p);
             p.setColor(0xFFC9CED6);
@@ -106,7 +125,7 @@ public class MiniPreview extends View {
         } else if (WmConfig.TPL_BANNER.equals(t)) {
             p.setColor(Color.WHITE);
             c.drawRoundRect(box, h * 0.06f, h * 0.06f, p);
-            p.setColor(0xFF1F4E8C);
+            p.setColor(prim);
             r.set(box.left, box.top, box.left + box.width() * 0.32f, box.bottom);
             c.drawRoundRect(r, h * 0.06f, h * 0.06f, p);
             p.setColor(0xFFC9CED6);
@@ -115,7 +134,7 @@ public class MiniPreview extends View {
             r.set(box.left + box.width() * 0.38f, box.top + h * 0.54f, box.left + box.width() * 0.80f, box.top + h * 0.68f);
             c.drawRect(r, p);
         } else if (WmConfig.TPL_MINIMAL.equals(t)) {
-            p.setColor(0xFF3A3F47);
+            p.setColor(prim);
             c.drawRoundRect(box, h * 0.06f, h * 0.06f, p);
             p.setColor(Color.WHITE);
             r.set(box.left + h * 0.08f, box.top + h * 0.22f, box.left + box.width() * 0.62f, box.top + h * 0.48f);
@@ -124,9 +143,9 @@ public class MiniPreview extends View {
             r.set(box.left + h * 0.08f, box.top + h * 0.58f, box.right - h * 0.10f, box.top + h * 0.72f);
             c.drawRect(r, p);
         } else if (WmConfig.TPL_BADGE.equals(t)) {
-            p.setColor(0xFF101419);
+            p.setColor(prim);
             c.drawRoundRect(box, h * 0.08f, h * 0.08f, p);
-            p.setColor(0xFFFFC83D);
+            p.setColor(acc);
             c.drawCircle(box.left + h * 0.22f, box.centerY(), h * 0.16f, p);
             p.setColor(Color.WHITE);
             r.set(box.left + h * 0.44f, box.top + h * 0.28f, box.right - h * 0.10f, box.top + h * 0.46f);
@@ -135,10 +154,10 @@ public class MiniPreview extends View {
             r.set(box.left + h * 0.44f, box.top + h * 0.56f, box.left + box.width() * 0.78f, box.top + h * 0.70f);
             c.drawRect(r, p);
         } else if (WmConfig.TPL_DUO.equals(t)) {
-            p.setColor(0xFF17191D);
+            p.setColor(prim);
             r.set(box.left, box.top, box.right, box.top + box.height() * 0.48f);
             c.drawRoundRect(r, h * 0.06f, h * 0.06f, p);
-            p.setColor(0xFFFFC83D);
+            p.setColor(acc);
             r.set(box.left, box.top + box.height() * 0.48f, box.right, box.bottom);
             c.drawRoundRect(r, h * 0.06f, h * 0.06f, p);
             p.setColor(Color.WHITE);
@@ -150,7 +169,7 @@ public class MiniPreview extends View {
         } else {
             p.setColor(0xFFFFFFFF);
             c.drawRoundRect(box, h * 0.06f, h * 0.06f, p);
-            p.setColor(0xFF3C79D6);
+            p.setColor(prim);
             r.set(box.left, box.top, box.right, box.top + h * 0.22f);
             c.drawRoundRect(r, h * 0.06f, h * 0.06f, p);
             p.setColor(0xFFE9EBEE);
@@ -162,7 +181,7 @@ public class MiniPreview extends View {
                         box.left + box.width() * 0.72f, box.top + h * 0.34f + i * h * 0.13f);
                 c.drawRect(r, p);
             }
-            p.setColor(0xFF3C79D6);
+            p.setColor(prim);
             r.set(box.left, box.bottom - h * 0.14f, box.right, box.bottom);
             c.drawRoundRect(r, h * 0.06f, h * 0.06f, p);
         }

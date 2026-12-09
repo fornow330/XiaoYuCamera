@@ -35,6 +35,9 @@ public class Watermark {
 
     /* ---------------- 可复用画笔（按卡片宽度 cs 重建） ---------------- */
 
+    /** saveLayerAlpha 用的矩形，复用避免每帧分配 */
+    private static final RectF LAYER = new RectF();
+
     private static final class Pens {
         float cs = -1f;
         final Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -136,11 +139,16 @@ public class Watermark {
 
     /** 水印卡片矩形（左上角为画面原点）；有自定义位置时按归一化中心摆放，并保证不出画 */
     public static RectF cardRect(float W, float H, WmConfig cfg) {
+        return cardRect(W, H, cfg, null);
+    }
+
+    /** 已算过尺寸时直接传 m，省掉一次 measure（预览拖动时每帧都走这里） */
+    private static RectF cardRect(float W, float H, WmConfig cfg, Metrics m) {
         if (cfg != null && cfg.template != null
                 && !WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
             return WatermarkTemplates.rect(W, H, cfg);
         }
-        Metrics m = measure(W, H, cfg);
+        if (m == null) m = measure(W, H, cfg);
         float cw = m.totalW, ch = m.totalH;
         float left, top;
         if (cfg.hasPos()) {
@@ -178,7 +186,7 @@ public class Watermark {
     private static void drawLocked(Canvas canvas, float W, float H, WmConfig cfg,
                                    Metrics m, Bitmap logo, String timeStr) {
         float cs = m.cardW;
-        RectF all = cardRect(W, H, cfg);
+        RectF all = cardRect(W, H, cfg, m);
         float left = all.left;
         float top = all.top;
         float bottom = all.bottom;
@@ -190,9 +198,8 @@ public class Watermark {
         int layerAlpha = (int) (255f * op);
         int layer = -1;
         if (layerAlpha < 255) {
-            layer = canvas.saveLayerAlpha(
-                    new RectF(all.left - 2f, all.top - 2f, all.right + 2f, all.bottom + 2f),
-                    layerAlpha, Canvas.ALL_SAVE_FLAG);
+            LAYER.set(all.left - 2f, all.top - 2f, all.right + 2f, all.bottom + 2f);
+            layer = canvas.saveLayerAlpha(LAYER, layerAlpha, Canvas.ALL_SAVE_FLAG);
         }
 
         float padX = cs * 0.030f;

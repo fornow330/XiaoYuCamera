@@ -1,9 +1,9 @@
 {
-  "versionCode": 44,
-  "versionName": "1.0.43",
+  "versionCode": 45,
+  "versionName": "1.0.44",
   "appName": "小羽水印相机",
-  "notes": "1. 配色不再弹对话框：点「版式配色」在设置项里就地向下展开，选完立刻在预览里能看出效果\n2. 配色列表每行左侧是「主色+强调色」拼在一起的色标，右侧是配色名，当前生效的那套打勾\n3. 改动后列表保持展开状态，方便连着换几套对比\n4. 配色、长按摆位、标注文字都沿用上一版",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.43.apk",
+  "notes": "1. 修了几处体验问题：编辑页展开配色、换配色后列表不再跳回顶部，会停在原来位置\n2. 长按拖动水印时不再重复算尺寸，预览拖动更跟手\n3. 文字标注点到画面靠右/靠下时自动往回收，不会再被裁掉半个字\n4. 样式列表里的小样现在按真实配色画，色块和你选的颜色一致\n5. 连拍同一秒不再互相覆盖，老系统撞名会自动加序号\n6. 退出编辑页时立刻保存配置，关掉历史弹层，不丢设置",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.44.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1137802
+  "size": 1141898
 }

@@ -55,7 +55,23 @@ public class ImageSaver {
         } else {
             File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), folder);
             if (!dir.exists() && !dir.mkdirs()) return false;
+            // 连拍同秒会重名，老系统这里会直接覆盖掉上一张，撞名就加序号
             File f = new File(dir, fileName);
+            if (f.exists()) {
+                String base = fileName, ext = "";
+                int dot = fileName.lastIndexOf('.');
+                if (dot > 0) {
+                    base = fileName.substring(0, dot);
+                    ext = fileName.substring(dot);
+                }
+                for (int i = 1; i < 1000; i++) {
+                    File t = new File(dir, base + "_" + i + ext);
+                    if (!t.exists()) {
+                        f = t;
+                        break;
+                    }
+                }
+            }
             FileOutputStream fos = new FileOutputStream(f);
             bmp.compress(Bitmap.CompressFormat.JPEG, quality, fos);
             fos.flush();

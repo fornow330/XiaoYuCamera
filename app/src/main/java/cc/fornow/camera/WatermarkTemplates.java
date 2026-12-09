@@ -17,10 +17,15 @@ import java.util.Locale;
  */
 public class WatermarkTemplates {
 
+    private static final Typeface BOLD = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
+    private static final Typeface NORMAL = Typeface.DEFAULT;
+
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final RectF R = new RectF();
 
     /** 当前这一帧生效的配色（draw 已用 synchronized(P) 串起来，静态复用是安全的） */
+    private static final RectF LAYER = new RectF();
+
     private static int curPrim = 0xFF3C79D6;
     private static int curAcc = 0xFFFFC83D;
 
@@ -74,17 +79,17 @@ public class WatermarkTemplates {
         c.drawRect(r.left + leftW - cs * 0.02f, r.top, r.left + leftW, r.bottom, P);
 
         P.setColor(Color.WHITE);
-        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTypeface(BOLD);
         P.setTextSize(cs * 0.055f);
         c.drawText("施工记录", r.left + cs * 0.028f, r.centerY() + cs * 0.020f, P);
 
         float x = r.left + leftW + cs * 0.025f;
         P.setTextSize(cs * 0.052f);
         P.setColor(0xFF17181A);
-        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTypeface(BOLD);
         c.drawText((tDate + " " + tTime).trim(), x, r.top + cs * 0.072f, P);
 
-        P.setTypeface(Typeface.DEFAULT);
+        P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.045f);
         P.setColor(0xFF5C636D);
         String l2 = nz(cfg.loc);
@@ -97,7 +102,7 @@ public class WatermarkTemplates {
         float x = r.left + cs * 0.02f;
         float y = r.top + cs * 0.02f;
         P.setStyle(Paint.Style.FILL);
-        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTypeface(BOLD);
         P.setTextSize(cs * 0.13f);
         P.setColor(curPrim);
         P.setShadowLayer(cs * 0.012f, 0, cs * 0.008f, 0xCC000000);
@@ -105,7 +110,7 @@ public class WatermarkTemplates {
         c.drawText(tTime, x, y, P);
 
         P.clearShadowLayer();
-        P.setTypeface(Typeface.DEFAULT);
+        P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.045f);
         P.setColor(0xFFE8EAEE);
         P.setShadowLayer(cs * 0.008f, 0, cs * 0.005f, 0xCC000000);
@@ -127,7 +132,7 @@ public class WatermarkTemplates {
         P.setColor(curAcc);
         c.drawCircle(cir.centerX(), cir.centerY(), d / 2f, P);
         P.setColor(0xFF17181A);
-        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTypeface(BOLD);
         P.setTextSize(cs * 0.032f);
         P.setTextAlign(Paint.Align.CENTER);
         c.drawText("留痕", cir.centerX(), cir.centerY() + cs * 0.011f, P);
@@ -137,7 +142,7 @@ public class WatermarkTemplates {
         P.setColor(Color.WHITE);
         P.setTextSize(cs * 0.058f);
         c.drawText(tTimeSec, x, r.centerY() - cs * 0.006f, P);
-        P.setTypeface(Typeface.DEFAULT);
+        P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.038f);
         P.setColor(0xFFB7BDC7);
         String l = (tDate + "  " + nz(cfg.loc)).trim();
@@ -160,7 +165,7 @@ public class WatermarkTemplates {
         P.setColor(curAcc);
         c.drawRect(r.left, r.top + topH, r.right, r.top + topH + cs * 0.02f, P);
 
-        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTypeface(BOLD);
         P.setTextSize(cs * 0.052f);
         P.setColor(Color.WHITE);
         String head = nz(cfg.project).trim();
@@ -170,12 +175,12 @@ public class WatermarkTemplates {
 
         P.setTextSize(cs * 0.042f);
         P.setColor(0xFF17181A);
-        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTypeface(BOLD);
         c.drawText((tDate + " " + tTimeSec).trim(), r.left + cs * 0.026f,
                 r.bottom - cs * 0.03f, P);
         P.setTextSize(cs * 0.032f);
         P.setColor(0xFF4A4636);
-        P.setTypeface(Typeface.DEFAULT);
+        P.setTypeface(NORMAL);
         String l = nz(cfg.loc);
         if (!l.isEmpty()) {
             c.drawText(ell(P, l, r.width() - cs * 0.05f), r.left + cs * 0.026f,
@@ -282,8 +287,8 @@ public class WatermarkTemplates {
         float op = Math.max(0.05f, Math.min(1f, cfg.opacity));
         int layer = -1;
         if (op < 1f) {
-            layer = canvas.saveLayerAlpha(new RectF(all.left - 4f, all.top - 4f,
-                    all.right + 4f, all.bottom + 4f), (int) (255 * op), Canvas.ALL_SAVE_FLAG);
+            LAYER.set(all.left - 4f, all.top - 4f, all.right + 4f, all.bottom + 4f);
+            layer = canvas.saveLayerAlpha(LAYER, (int) (255 * op), Canvas.ALL_SAVE_FLAG);
         }
         String tpl = cfg.template == null ? WmConfig.TPL_ENGINEERING : cfg.template;
         switch (tpl) {
@@ -334,7 +339,7 @@ public class WatermarkTemplates {
 
         // 时间
         P.setColor(Color.WHITE);
-        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTypeface(BOLD);
         P.setTextSize(cs * 0.15f);
         float h = P.getFontMetrics().descent - P.getFontMetrics().ascent;
         y += h;
@@ -347,7 +352,7 @@ public class WatermarkTemplates {
         c.drawRect(R, P);
 
         y += cs * 0.055f * 0.6f;
-        P.setTypeface(Typeface.DEFAULT);
+        P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.055f);
         P.setColor(Color.WHITE);
         String line2 = (tDate + " " + tWeek).trim();
@@ -369,7 +374,7 @@ public class WatermarkTemplates {
         float y = r.top + cs * 0.02f;
 
         P.setColor(Color.WHITE);
-        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTypeface(BOLD);
         P.setTextSize(cs * 0.10f);
         y += P.getFontMetrics().descent - P.getFontMetrics().ascent;
         c.drawText(tTimeSec, x, y, P);
@@ -386,7 +391,7 @@ public class WatermarkTemplates {
         c.drawText(tag, R.left + cs * 0.018f, R.centerY() + P.getTextSize() * 0.35f, P);
 
         y += cs * 0.055f * 0.55f;
-        P.setTypeface(Typeface.DEFAULT);
+        P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.052f);
         P.setColor(curAcc);
         c.drawText(ell(P, (tDate + " " + tWeek).trim(), r.width() - cs * 0.07f), x,
@@ -417,14 +422,14 @@ public class WatermarkTemplates {
         float y = r.top + cs * 0.02f;
 
         P.setColor(Color.WHITE);
-        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTypeface(BOLD);
         P.setTextSize(cs * 0.075f);
         y += P.getFontMetrics().descent - P.getFontMetrics().ascent;
         String title = nz(cfg.project).trim().isEmpty() ? nz(cfg.content) : cfg.project;
         if (nz(title).trim().isEmpty()) title = "施工记录";
         c.drawText(ell(P, title, r.width() - cs * 0.07f), x, y, P);
 
-        P.setTypeface(Typeface.DEFAULT);
+        P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.05f);
         P.setColor(0xFFD6D9DE);
         y += cs * 0.052f * 0.75f;
@@ -449,7 +454,7 @@ public class WatermarkTemplates {
         c.drawRoundRect(R, cs * 0.018f, cs * 0.018f, P);
 
         P.setTextSize(cs * 0.058f);
-        P.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        P.setTypeface(BOLD);
         P.setColor(0xFF17181A);
         String title = nz(cfg.project).trim();
         if (title.isEmpty()) title = "执勤记录";
@@ -458,7 +463,7 @@ public class WatermarkTemplates {
 
         float x = r.left + cs * 0.03f;
         float y = r.top + headH + cs * 0.012f;
-        P.setTypeface(Typeface.DEFAULT);
+        P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.052f);
         P.setColor(Color.WHITE);
         String l1 = nz(cfg.content).trim().isEmpty() ? nz(cfg.area) : cfg.content;
@@ -490,7 +495,7 @@ public class WatermarkTemplates {
                 x + P.measureText(tTimeSec) + cs * 0.014f + cs * 0.006f, r.bottom - cs * 0.03f);
         c.drawRect(R, P);
 
-        P.setTypeface(Typeface.DEFAULT);
+        P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.048f);
         P.setColor(curAcc);
         y += cs * 0.05f * 0.7f;

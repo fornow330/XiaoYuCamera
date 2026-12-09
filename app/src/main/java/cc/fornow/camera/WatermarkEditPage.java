@@ -86,6 +86,9 @@ public class WatermarkEditPage extends LinearLayout {
     /** 配色列表是否展开（重建列表时保持展开状态） */
     private boolean paletteOpen = false;
 
+    /** 列表滚动位置：重建列表后要回到原处，否则点一下配色整页跳回顶部 */
+    private ScrollView scroll;
+
     private void build() {
         LinearLayout bar = new LinearLayout(ctx);
         bar.setOrientation(HORIZONTAL);
@@ -105,7 +108,8 @@ public class WatermarkEditPage extends LinearLayout {
         line.setBackgroundColor(0xFFEDEFF2);
         addView(line, new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f))));
 
-        ScrollView sv = new ScrollView(ctx);
+        scroll = new ScrollView(ctx);
+        ScrollView sv = scroll;
         sv.setFillViewport(true);
         sv.setBackgroundColor(Color.WHITE);
         list = new LinearLayout(ctx);
@@ -180,6 +184,7 @@ public class WatermarkEditPage extends LinearLayout {
 
     public void rebuildList() {
         if (list == null) return;
+        final int keepY = scroll == null ? 0 : scroll.getScrollY();
         list.removeAllViews();
         Bitmap logo = LogoStore.load(ctx);
 
@@ -280,9 +285,16 @@ public class WatermarkEditPage extends LinearLayout {
         TextView cArrow = UiKit.text(ctx, paletteOpen ? "收起 ▴" : "展开 ▾", 14, 0xFF8A919E, false);
         cArrow.setPadding(d(6), 0, 0, 0);
         colorRow.addView(cArrow);
+        colorRow.setTag("paletteRow");
         colorRow.setOnClickListener(v -> {
             paletteOpen = !paletteOpen;
             rebuildList();
+            if (paletteOpen) {
+                scroll.postDelayed(() -> {
+                    View anchor = list.findViewWithTag("paletteRow");
+                    if (anchor != null) scroll.smoothScrollTo(0, Math.max(0, anchor.getTop() - d(16)));
+                }, 60);
+            }
         });
         styleBox.addView(colorRow);
 
@@ -346,6 +358,13 @@ public class WatermarkEditPage extends LinearLayout {
             return true;
         });
         list.addView(group);
+
+        if (scroll != null) {
+            scroll.post(() -> {
+                int max = Math.max(0, list.getHeight() - scroll.getHeight());
+                scroll.scrollTo(0, Math.max(0, Math.min(keepY, max)));
+            });
+        }
     }
 
     /** 预览立即刷新，落盘延迟合并（连续输入不再每个字都写一次磁盘） */
@@ -503,6 +522,20 @@ public class WatermarkEditPage extends LinearLayout {
         host.onCfgChanged();
         saveHandler.removeCallbacks(persistRunnable);
         saveHandler.postDelayed(persistRunnable, 400);
+    }
+
+    /** 页面被移除时收尾：关掉历史弹层、取消待写盘、马上存一次，避免泄漏和丢配置 */
+    @Override
+    protected void onDetachedFromWindow() {
+        if (histPop != null && histPop.isShowing()) {
+            try {
+                histPop.dismiss();
+            } catch (Throwable ignored) {
+            }
+        }
+        saveHandler.removeCallbacks(persistRunnable);
+        if (cfg != null) cfg.save(getContext());
+        super.onDetachedFromWindow();
     }
 
     /** 离开页面前立刻落盘 */

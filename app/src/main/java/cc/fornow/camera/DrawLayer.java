@@ -34,6 +34,10 @@ public class DrawLayer extends View {
     private Stroke current;
     private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path pathBuf = new Path();
+    private static final Paint TEXT_PEN = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final android.graphics.Typeface TEXT_FACE =
+            android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,
+                    android.graphics.Typeface.BOLD);
 
     /** 只有打开标注模式时才吃触摸，平时让水印能正常拖动 */
     public boolean active = false;
@@ -117,20 +121,27 @@ public class DrawLayer extends View {
     /** 文字标注：黑描边 + 本色填充，压在照片上才看得清 */
     private static void drawText(Canvas c, Stroke s, float k, float ox, float oy) {
         if (s.pts.isEmpty()) return;
-        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tp.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,
-                android.graphics.Typeface.BOLD));
-        float size = Math.max(8f, (s.textSize > 0 ? s.textSize : 40f) * k);
-        tp.setTextSize(size);
-        float x = s.pts.get(0)[0] * k + ox;
-        float y = s.pts.get(0)[1] * k + oy;
-        tp.setStyle(Paint.Style.STROKE);
-        tp.setStrokeWidth(Math.max(1.5f, size * 0.09f));
-        tp.setColor(0xFF101318);
-        c.drawText(s.text, x, y, tp);
-        tp.setStyle(Paint.Style.FILL);
-        tp.setColor(s.color);
-        c.drawText(s.text, x, y, tp);
+        synchronized (TEXT_PEN) {
+            Paint tp = TEXT_PEN;
+            tp.setTypeface(TEXT_FACE);
+            float size = Math.max(8f, (s.textSize > 0 ? s.textSize : 40f) * k);
+            tp.setTextSize(size);
+            // 靠右/靠下时自动往回收，别把字画到照片外面
+            float w = tp.measureText(s.text);
+            float x = s.pts.get(0)[0] * k + ox;
+            float y = s.pts.get(0)[1] * k + oy;
+            int cw = c.getWidth(), ch = c.getHeight();
+            if (cw > 1 && x + w > cw - size * 0.1f) x = Math.max(size * 0.1f, cw - w - size * 0.1f);
+            if (ch > 1 && y > ch - size * 0.2f) y = Math.max(size, ch - size * 0.2f);
+            if (y < size) y = size;
+            tp.setStyle(Paint.Style.STROKE);
+            tp.setStrokeWidth(Math.max(1.5f, size * 0.09f));
+            tp.setColor(0xFF101318);
+            c.drawText(s.text, x, y, tp);
+            tp.setStyle(Paint.Style.FILL);
+            tp.setColor(s.color);
+            c.drawText(s.text, x, y, tp);
+        }
     }
 
     private void drawStroke(Canvas c, Stroke s, float k, float ox, float oy, RectF mapFrom) {
