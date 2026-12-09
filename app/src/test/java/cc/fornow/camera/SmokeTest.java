@@ -14,6 +14,7 @@ import android.widget.TextView;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 
@@ -415,5 +416,31 @@ public class SmokeTest {
             Watermark.Metrics m = Watermark.measure(1080, 1920, cfg);
             assertTrue(st.name + " 配色后尺寸异常", m.totalW > 20 && m.totalH > 20);
         }
+    }
+
+    /** 文字补录没有照片文件名，以前 add 直接丢掉，补录等于白填 */
+    @Test
+    public void manualRecordWithoutPhotoIsSavedAndEditable() {
+        android.content.Context ctx = RuntimeEnvironment.getApplication();
+        RecordStore.clear(ctx);
+
+        RecordStore.Rec r = new RecordStore.Rec();
+        r.ts = 1700000000000L;
+        r.area = "三层";
+        r.content = "梁板钢筋绑扎";
+        r.file = "";
+        r.src = "manual";
+        RecordStore.add(ctx, r);
+
+        java.util.List<RecordStore.Rec> all = RecordStore.list(ctx);
+        assertEquals(1, all.size());
+        assertFalse(all.get(0).key.isEmpty());
+
+        RecordStore.Rec got = all.get(0);
+        got.area = "四层";
+        assertTrue("补录记录应该能改", RecordStore.update(ctx, got));
+        assertEquals("四层", RecordStore.list(ctx).get(0).area);
+
+        RecordStore.clear(ctx);
     }
 }

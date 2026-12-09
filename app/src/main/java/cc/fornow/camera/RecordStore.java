@@ -43,6 +43,8 @@ public class RecordStore {
         public String weather = "";
         public String verify = "";
         public String file = "";
+        /** 唯一键：补录记录没有文件名，改记录时靠它定位 */
+        public String key = "";
         public int w, h;
         /** cam 现场拍 / add 相册补加水印 */
         public String src = "cam";
@@ -60,6 +62,7 @@ public class RecordStore {
                 o.put("weather", weather);
                 o.put("verify", verify);
                 o.put("file", file);
+                o.put("key", key);
                 o.put("w", w);
                 o.put("h", h);
                 o.put("src", src);
@@ -80,6 +83,11 @@ public class RecordStore {
             r.weather = o.optString("weather", "");
             r.verify = o.optString("verify", "");
             r.file = o.optString("file", "");
+            r.key = o.optString("key", "");
+            if (r.key.isEmpty()) {
+                // 老数据没有 key，用时间+内容算一个稳定的，读写都不受影响
+                r.key = "t" + r.ts + "-" + Integer.toHexString((r.area + "|" + r.content).hashCode());
+            }
             r.w = o.optInt("w", 0);
             r.h = o.optInt("h", 0);
             r.src = o.optString("src", "cam");
@@ -93,7 +101,13 @@ public class RecordStore {
 
     /** 追加一条；失败只记日志不打断拍照流程 */
     public static synchronized void add(Context ctx, Rec r) {
-        if (r == null || r.file.isEmpty()) return;
+        if (r == null) return;
+        // 文字补录没有照片文件名，以前这里直接 return，补录的记录根本没落盘
+        if (r.file.isEmpty() && r.area.trim().isEmpty() && r.content.trim().isEmpty()) return;
+        if (r.key.isEmpty()) {
+            r.key = Long.toHexString(System.currentTimeMillis()) + "-"
+                    + Integer.toHexString((r.area + "|" + r.content).hashCode());
+        }
         try (FileOutputStream fos = new FileOutputStream(file(ctx), true)) {
             fos.write((r.toJson().toString() + "\n").getBytes(StandardCharsets.UTF_8));
             fos.flush();
@@ -167,11 +181,15 @@ public class RecordStore {
      * 注意：照片上的水印是烧死的，改台账不会改照片，只在台账/CSV/PDF 里生效。
      */
     public static synchronized boolean update(Context ctx, Rec changed) {
-        if (changed == null || changed.file == null || changed.file.isEmpty()) return false;
+        if (changed == null) return false;
+        if (changed.file == null) changed.file = "";
         List<Rec> all = list(ctx);
         for (int i = 0; i < all.size(); i++) {
             Rec r = all.get(i);
-            if (changed.file.equals(r.file)) {
+            boolean hit = !changed.file.isEmpty()
+                    ? changed.file.equals(r.file)
+                    : (!changed.key.isEmpty() && changed.key.equals(r.key));
+            if (hit) {
                 all.set(i, changed);
                 rewrite(ctx, all);
                 return true;

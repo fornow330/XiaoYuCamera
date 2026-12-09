@@ -9,6 +9,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.Matrix;
 import android.graphics.RectF;
 import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
@@ -300,6 +301,45 @@ public class PdfReport {
         return new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA).format(new Date(ms));
     }
 
+    /** 读 EXIF 原始方向值 1–8；读不到按 1（正常） */
+    private static int exifRaw(ContentResolver cr, Uri uri) {
+        InputStream is = null;
+        try {
+            is = cr.openInputStream(uri);
+            if (is == null) return 1;
+            android.media.ExifInterface ex = new android.media.ExifInterface(is);
+            return ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
+                    android.media.ExifInterface.ORIENTATION_NORMAL);
+        } catch (Throwable t) {
+            return 1;
+        } finally {
+            if (is != null) try { is.close(); } catch (Throwable ignored) { }
+        }
+    }
+
+    /** 按 EXIF 的 8 种方向摆正：含镜像与转置，前摄自拍也不会左右反 */
+    private static Bitmap orient(Bitmap src, int o) {
+        if (o <= 1 || o > 8) return src;
+        Matrix m = new Matrix();
+        switch (o) {
+            case 2: m.postScale(-1, 1); break;
+            case 3: m.postRotate(180); break;
+            case 4: m.postScale(1, -1); break;
+            case 5: m.postRotate(90); m.postScale(-1, 1); break;
+            case 6: m.postRotate(90); break;
+            case 7: m.postRotate(-90); m.postScale(-1, 1); break;
+            case 8: m.postRotate(-90); break;
+            default: return src;
+        }
+        try {
+            Bitmap out = Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, true);
+            if (out != src) src.recycle();
+            return out;
+        } catch (Throwable t) {
+            return src;
+        }
+    }
+
     private static Bitmap decode(Context ctx, Uri uri, int maxSide) {
         try {
             ContentResolver cr = ctx.getContentResolver();
@@ -318,7 +358,9 @@ public class PdfReport {
             is = cr.openInputStream(uri);
             Bitmap bm = BitmapFactory.decodeStream(is, null, o);
             if (is != null) is.close();
-            return bm;
+            if (bm == null) return null;
+            // 相机存的 JPEG 方向记在 EXIF 里，报告里不转就全是横躺的
+            return orient(bm, exifRaw(cr, uri));
         } catch (Throwable t) {
             return null;
         }

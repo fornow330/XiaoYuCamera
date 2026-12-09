@@ -53,6 +53,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private LifecycleRegistry lifecycleRegistry;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    /** 批量加水印这类长任务单独一条线程，不然一次批量就把拍照保存和打开照片全堵住 */
+    private final ExecutorService bulkExec = Executors.newSingleThreadExecutor();
     /** 连拍里疑似糊片的张数，松手时统一提示 */
     private int blurShots;
     /** 正在烧水印+写盘的张数：超过 3 张就先不让拍，免得连拍把内存堆爆 */
@@ -201,7 +203,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
         buildCamPage();
         buildAddPage();
-        buildEditPage();
+        // 编辑页有几十个控件，等第一次点「水印编辑」再建，启动少一次整页测量布局
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -316,6 +318,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         tpp.topMargin = d(52);
         wrap.addView(tipBar, tpp);
+        topBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int want = (b - t) + d(8);
+            if (tpp.topMargin != want) {
+                tpp.topMargin = want;
+                if (tipBar != null) tipBar.setLayoutParams(tpp);
+            }
+        });
 
         holder.addView(wrap, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH, Gravity.CENTER));
         holder.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updatePreviewAspect());
@@ -557,6 +566,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
         pageHost.addView(a, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
     }
 
+    /** 编辑页按需构建，第一次进编辑页才付出建 UI 的开销 */
+    private WatermarkEditPage ensureEditPage() {
+        if (editPageView == null) buildEditPage();
+        return editPageView;
+    }
+
     private void buildEditPage() {
         editPageView = new WatermarkEditPage(this, cfg, new WatermarkEditPage.Host() {
             @Override
@@ -740,6 +755,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                                 ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
             }
         }
+        if (idx == PAGE_EDIT && editPageView == null) ensureEditPage();
         if (idx == PAGE_CAM) ensureCamera();
         boolean land = wantLandscape();
         if (land != uiLandscape) {
@@ -750,7 +766,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void openEditor(int returnPage) {
         editReturn = returnPage;
-        editPageView.rebuildList();
+        ensureEditPage().rebuildList();
         showPage(PAGE_EDIT);
     }
 
@@ -788,6 +804,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (tipHide != null) main.removeCallbacks(tipHide);
         tipBar = null;
         io.shutdown();
+        bulkExec.shutdownNow();
         updExec.shutdownNow();
         if (photoView != null) {
             photoView.releasePreview();
@@ -1467,7 +1484,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             final int added = t == null ? -1 : WmStyleStore.importText(this, t);
             main.post(() -> {
                 if (added > 0) {
-                    editPageView.rebuildList();
+                    if (editPageView != null) editPageView.rebuildList();
                     toast("导入 " + added + " 套样式");
                 } else if (added == 0) {
                     toast("文件里没有可用的样式");
@@ -1769,7 +1786,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 .setCancelable(false)
                 .create();
         dlg.show();
-        io.execute(() -> {
+        bulkExec.execute(() -> {
             int ok = 0, fail = 0;
             for (int i = 0; i < uris.size(); i++) {
                 if (stop[0]) break;
@@ -1860,7 +1877,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     camOverlay.invalidate();
                     photoView.logo = logo;
                     photoView.invalidate();
-                    editPageView.rebuildList();
+                    if (editPageView != null) editPageView.rebuildList();
                     toast("logo 已更新");
                 });
             });
@@ -1890,7 +1907,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (!ink.isEmpty()) {
                 final android.graphics.RectF ir = photoView.visibleImageRect();
                 final int vw = photoView.getWidth(), vh = photoView.getHeight();
-                main.post(() -> { });   // 保持顺序无副作用
                 DrawLayer.burn(cv, ink, ir, mutable.getWidth(), mutable.getHeight(), vw, vh);
             }
             Watermark.draw(cv, mutable.getWidth(), mutable.getHeight(), snap, LogoS, fmt.format(t));

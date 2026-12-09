@@ -1,9 +1,9 @@
 {
-  "versionCode": 70,
-  "versionName": "1.0.69",
+  "versionCode": 71,
+  "versionName": "1.0.70",
   "appName": "小羽水印相机",
-  "notes": "1. 修好竖拍照片转向被处理两次的 bug：以前从相册选竖拍照片加水印，方向会多转一次（90° 变 180°），现在按 EXIF 只转一次\n2. 批量加水印也给每张补上了方向处理，镜像拍的照片不会再躺着\n3. 相册打开不再卡白屏：照片查询挪到后台，几千张也是一点就进去，先显示「正在读取照片…」\n4. 相册缩略图快速滑动不再重复解码同一张，读不出来的照片记下来不再反复重试\n5. 退出相机页时清掉提示条的延时任务，不再在销毁后再去动界面",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.69.apk",
+  "notes": "1. 修好文字补录存不进去的 bug：补录没有照片文件名，以前写完就被丢掉，重启台账里就没了；现在补录会落盘，也能在台账里再改\n2. 每条台账记录加了唯一键，补录记录改名不再错改到别的记录上\n3. 影像报告里的照片也按 EXIF 摆正了，原来打印出来全是横躺的；前摄自拍左右反也一起修了\n4. 启动更快：水印编辑页几十个控件改成第一次点进去才建，不再拖慢首屏\n5. 批量加水印走单独线程，批量处理时拍照保存不再排队卡住",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.70.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1162454
 }
