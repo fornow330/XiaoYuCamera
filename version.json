@@ -1,9 +1,9 @@
 {
-  "versionCode": 57,
-  "versionName": "1.0.56",
+  "versionCode": 58,
+  "versionName": "1.0.57",
   "appName": "小羽水印相机",
-  "notes": "1. 台账记录可以改了：长按一条 → 修改记录，直接改施工区域/内容/检查问题，适合拍完发现填错、漏填的情况\n2. 改完立刻生效，导出的 CSV、生成的日报 PDF 都按新内容走，不用删照片重拍\n3. 修改弹窗里明确提示：只改台账文字，照片上印好的水印不会变，要改水印得重拍\n4. 长按菜单整理成：查看详情 / 修改记录 / 打开照片",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.56.apk",
+  "notes": "1. 新增「文字补录」：现场漏拍、晚上没灯拍不了的时候，台账里直接登记一条（区域/内容/问题），不用非得有照片\n2. 补录的记录在列表里标「【补录】」和「无照片」，一眼能分清哪些是拍的、哪些是登记的文字\n3. 补录同样进 CSV 导出、进施工记录日报，项目部要的那份日报不会因为漏拍而少一条\n4. 点补录的记录会明确提示「这条是文字补录，没有照片」",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.57.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1158358
 }

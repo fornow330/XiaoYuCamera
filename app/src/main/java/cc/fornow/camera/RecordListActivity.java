@@ -67,6 +67,11 @@ public class RecordListActivity extends Activity {
         titleView = UiKit.text(this, "照片台账", 17, UiKit.TEXT, true);
         head.addView(titleView, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
 
+        TextView add = UiKit.text(this, "补录", 13, 0xFF1677FF, false);
+        add.setPadding(d(8), d(4), d(6), d(4));
+        add.setOnClickListener(v -> manualAdd());
+        head.addView(add);
+
         TextView export = UiKit.text(this, "导出", 13, 0xFF1677FF, false);
         export.setPadding(d(8), d(4), d(2), d(4));
         export.setOnClickListener(v -> promptExport());
@@ -241,6 +246,10 @@ public class RecordListActivity extends Activity {
 
     /** 按文件名反查相册里的 uri，找到了就打开看大图 */
     private void openRecord(RecordStore.Rec r) {
+        if (r.file == null || r.file.isEmpty()) {
+            toast("这条是文字补录，没有照片");
+            return;
+        }
         Uri u = uriOf(r.file);
         if (u == null) {
             toast("这张照片在相册里找不到了，可能已被删除");
@@ -270,6 +279,54 @@ public class RecordListActivity extends Activity {
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    /**
+     * 文字补录：现场漏了、晚上巡视没灯拍不了，就手工登记一条，
+     * 台账、CSV、日报里都算进去，只是没有照片。
+     */
+    private void manualAdd() {
+        final WmConfig cfg = WmConfig.load(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(d(20), d(8), d(20), 0);
+
+        final android.widget.EditText eArea = field(box, "施工区域", cfg.area);
+        final android.widget.EditText eContent = field(box, "施工内容", cfg.content);
+        final android.widget.EditText eProblem = field(box, "检查问题（没有问题就留空）", cfg.problem);
+
+        TextView note = UiKit.text(this, "这条没有照片，只是在台账里登记文字，导出 CSV 和生成日报时会算进去。",
+                11, 0xFF8A919E, false);
+        note.setPadding(0, d(8), 0, 0);
+        box.addView(note);
+
+        new AlertDialog.Builder(this)
+                .setTitle("文字补录")
+                .setView(new android.widget.ScrollView(this) {{ addView(box); }})
+                .setPositiveButton("登记", (d, w) -> {
+                    String area = eArea.getText().toString().trim();
+                    String content = eContent.getText().toString().trim();
+                    if (area.isEmpty() && content.isEmpty()) {
+                        toast("区域和内容至少填一个，不然日报里认不出是什么");
+                        return;
+                    }
+                    RecordStore.Rec r = new RecordStore.Rec();
+                    r.ts = System.currentTimeMillis();
+                    r.project = ProjectStore.currentName(this, cfg);
+                    r.unit = cfg.unit == null ? "" : cfg.unit;
+                    r.area = area;
+                    r.content = content;
+                    r.problem = eProblem.getText().toString().trim();
+                    r.loc = cfg.loc == null ? "" : cfg.loc;
+                    r.weather = cfg.weather == null ? "" : cfg.weather;
+                    r.file = "";
+                    r.src = "manual";
+                    RecordStore.add(this, r);
+                    toast("已登记到台账");
+                    load();
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     /** 长按一条：看详情 / 改记录 / 打开照片 */
@@ -465,11 +522,15 @@ public class RecordListActivity extends Activity {
             h.time.setText(timeFmt.format(new Date(r.ts)));
             String a = nz(r.area);
             String c = nz(r.content);
-            h.main.setText(a.equals("—") ? c : a + " · " + c);
+            boolean manual = r.file == null || r.file.isEmpty();
+            h.main.setText((manual ? "【补录】" : "") + (a.equals("—") ? c : a + " · " + c));
             String pj = nz(r.project);
             if (r.problem != null && !r.problem.trim().isEmpty()) {
                 h.sub.setText(pj + " · 问题：" + r.problem.trim());
                 h.sub.setTextColor(0xFFE8453C);
+            } else if (manual) {
+                h.sub.setText(pj + " · 无照片");
+                h.sub.setTextColor(0xFF8A919E);
             } else if (nz(r.loc).equals("—")) {
                 h.sub.setText(pj);
                 h.sub.setTextColor(0xFF8A919E);
