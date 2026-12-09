@@ -95,24 +95,6 @@ public class WatermarkEditPage extends LinearLayout {
     private ScrollView scroll;
 
     private void build() {
-        LinearLayout bar = new LinearLayout(ctx);
-        bar.setOrientation(HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(Color.WHITE);
-        bar.setPadding(d(18), d(12), d(14), d(12));
-        TextView title = UiKit.text(ctx, "水印编辑 ✎", 19, 0xFF17181A, true);
-        bar.addView(title, new LayoutParams(0, UiKit.WRAP, 1f));
-        TextView close = UiKit.text(ctx, "✕", 20, 0xFF17181A, false);
-        close.setGravity(Gravity.CENTER);
-        close.setPadding(d(10), 0, d(4), 0);
-        close.setOnClickListener(v -> host.onDone());
-        bar.addView(close);
-        addView(bar, new LayoutParams(UiKit.MATCH, UiKit.WRAP));
-
-        View line = new View(ctx);
-        line.setBackgroundColor(0xFFEDEFF2);
-        addView(line, new LayoutParams(UiKit.MATCH, Math.max(1, d(0.6f))));
-
         scroll = new ScrollView(ctx);
         ScrollView sv = scroll;
         sv.setFillViewport(true);
@@ -142,7 +124,7 @@ public class WatermarkEditPage extends LinearLayout {
         bottom.setOrientation(HORIZONTAL);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         bottom.setBackgroundColor(Color.WHITE);
-        bottom.setPadding(d(14), d(10), d(14), d(12));
+        bottom.setPadding(d(20), d(10), d(20), d(12));
 
         TextView reset = UiKit.text(ctx, "恢复默认", 12, 0xFFAAB1BB, false);
         reset.setGravity(Gravity.CENTER);
@@ -195,6 +177,7 @@ public class WatermarkEditPage extends LinearLayout {
 
         boolean isEng = WmConfig.TPL_ENGINEERING.equals(cfg.template);
         addStyleSection();
+        addSettingsSection();
         addRow(rowProject());
         if (isEng) {
             addRow(rowLogo(logo));
@@ -216,10 +199,53 @@ public class WatermarkEditPage extends LinearLayout {
                 cfg.unit = s; save(); }, false, "unit"));
         }
 
+
+        // 检查更新
+        TextView upd = UiKit.text(ctx, "检查更新 · 当前 v" + BuildConfig.VERSION_NAME, 14, 0xFF1677FF, false);
+        upd.setGravity(Gravity.CENTER);
+        upd.setPadding(d(4), d(18), d(4), d(18));
+        upd.setOnClickListener(v -> host.onCheckUpdate());
+        list.addView(upd);
+        TextView tip = UiKit.text(ctx, "小羽水印相机 · fornow", 12, 0xFFAAB1BB, false);
+        tip.setGravity(Gravity.CENTER);
+        tip.setPadding(d(4), 0, d(4), d(2));
+        list.addView(tip);
+
+        TextView group = UiKit.text(ctx, "交流群：728403008", 12, 0xFFAAB1BB, false);
+        group.setGravity(Gravity.CENTER);
+        group.setPadding(d(4), 0, d(4), d(22));
+        group.setOnLongClickListener(v -> {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                        ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("QQ群", "728403008"));
+                android.widget.Toast.makeText(ctx, "群号已复制", android.widget.Toast.LENGTH_SHORT).show();
+            } catch (Throwable ignored) { }
+            return true;
+        });
+        list.addView(group);
+
+        if (scroll != null) {
+            final int targetY = keepY;
+            scroll.post(() -> scroll.getViewTreeObserver().addOnGlobalLayoutListener(
+                    new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+                        @Override public void onGlobalLayout() {
+                            scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                            int max = Math.max(0, list.getHeight() - scroll.getHeight());
+                            scroll.scrollTo(0, Math.max(0, Math.min(targetY, max)));
+                        }
+                    }));
+        }
+    }
+
+    /** 预览立即刷新，落盘延迟合并（连续输入不再每个字都写一次磁盘） */
+    /* ---------------- 水印样式方案 ---------------- */
+
+    private void addSettingsSection() {
         LinearLayout styleHead = new LinearLayout(ctx);
         styleHead.setOrientation(HORIZONTAL);
         styleHead.setGravity(Gravity.CENTER_VERTICAL);
-        styleHead.setPadding(d(18), d(14), d(16), d(14));
+        styleHead.setPadding(d(24), d(20), d(22), d(14));
         TextView st = UiKit.text(ctx, "水印样式设置", 16, 0xFF17181A, true);
         styleHead.addView(st, new LayoutParams(0, UiKit.WRAP, 1f));
         TextView arrow = UiKit.text(ctx, styleOpen ? "收起 ▴" : "展开 ▾", 14, 0xFF8A919E, false);
@@ -233,7 +259,7 @@ public class WatermarkEditPage extends LinearLayout {
 
         styleBox = new LinearLayout(ctx);
         styleBox.setOrientation(VERTICAL);
-        styleBox.setPadding(d(18), 0, d(18), d(18));
+        styleBox.setPadding(d(24), 0, d(24), d(24));
         styleBox.setVisibility(styleOpen ? VISIBLE : GONE);
 
         TextView label = UiKit.text(ctx, "水印大小  " + Math.round(cfg.widthRatio * 100) + "%（占图片宽度）",
@@ -353,47 +379,7 @@ public class WatermarkEditPage extends LinearLayout {
         styleBox.addView(ioRow);
 
         list.addView(styleBox);
-
-        // 检查更新
-        TextView upd = UiKit.text(ctx, "检查更新 · 当前 v" + BuildConfig.VERSION_NAME, 14, 0xFF1677FF, false);
-        upd.setGravity(Gravity.CENTER);
-        upd.setPadding(d(4), d(18), d(4), d(18));
-        upd.setOnClickListener(v -> host.onCheckUpdate());
-        list.addView(upd);
-        TextView tip = UiKit.text(ctx, "小羽水印相机 · fornow", 12, 0xFFAAB1BB, false);
-        tip.setGravity(Gravity.CENTER);
-        tip.setPadding(d(4), 0, d(4), d(2));
-        list.addView(tip);
-
-        TextView group = UiKit.text(ctx, "交流群：728403008", 12, 0xFFAAB1BB, false);
-        group.setGravity(Gravity.CENTER);
-        group.setPadding(d(4), 0, d(4), d(22));
-        group.setOnLongClickListener(v -> {
-            try {
-                android.content.ClipboardManager cm = (android.content.ClipboardManager)
-                        ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("QQ群", "728403008"));
-                android.widget.Toast.makeText(ctx, "群号已复制", android.widget.Toast.LENGTH_SHORT).show();
-            } catch (Throwable ignored) { }
-            return true;
-        });
-        list.addView(group);
-
-        if (scroll != null) {
-            final int targetY = keepY;
-            scroll.post(() -> scroll.getViewTreeObserver().addOnGlobalLayoutListener(
-                    new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
-                        @Override public void onGlobalLayout() {
-                            scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-                            int max = Math.max(0, list.getHeight() - scroll.getHeight());
-                            scroll.scrollTo(0, Math.max(0, Math.min(targetY, max)));
-                        }
-                    }));
-        }
     }
-
-    /** 预览立即刷新，落盘延迟合并（连续输入不再每个字都写一次磁盘） */
-    /* ---------------- 水印样式方案 ---------------- */
 
     private void addStyleSection() {
         java.util.List<WmStyleStore.Style> styles = WmStyleStore.load(ctx);
@@ -401,7 +387,7 @@ public class WatermarkEditPage extends LinearLayout {
         LinearLayout head = new LinearLayout(ctx);
         head.setOrientation(HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(d(18), d(14), d(16), d(14));
+        head.setPadding(d(24), d(20), d(22), d(14));
         TextView t = UiKit.text(ctx, "水印样式方案", 16, 0xFF17181A, true);
         head.addView(t, new LayoutParams(0, UiKit.WRAP, 1f));
         TextView cur = UiKit.text(ctx, "当前：" + curStyleName(styles), 13, 0xFF1677FF, false);
@@ -424,7 +410,7 @@ public class WatermarkEditPage extends LinearLayout {
             LinearLayout row = new LinearLayout(ctx);
             row.setOrientation(HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(d(18), d(10), d(16), d(10));
+            row.setPadding(d(24), d(10), d(22), d(10));
 
             boolean active = st.name.equals(cfg.styleName);
             TextView dot = UiKit.text(ctx, active ? "●" : "○", 14,
@@ -488,7 +474,7 @@ public class WatermarkEditPage extends LinearLayout {
         TextView tip = UiKit.text(ctx,
                 "样式只管版式和项目信息，检查问题与天气按当前内容保留；拖动改过的位置和大小会记到当前样式。",
                 12, 0xFFAAB1BB, false);
-        tip.setPadding(d(18), 0, d(18), d(12));
+        tip.setPadding(d(24), 0, d(24), d(12));
         stylePanel.addView(tip);
 
         list.addView(stylePanel);
@@ -652,7 +638,7 @@ public class WatermarkEditPage extends LinearLayout {
         row.setOrientation(HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setBackgroundColor(Color.WHITE);
-        row.setPadding(d(14), 0, d(12), 0);
+        row.setPadding(d(20), 0, d(18), 0);
         row.setMinimumHeight(d(58));
         row.setLayoutParams(new LayoutParams(UiKit.MATCH, UiKit.WRAP));
         return row;
@@ -788,7 +774,7 @@ public class WatermarkEditPage extends LinearLayout {
         LinearLayout box = new LinearLayout(ctx);
         box.setOrientation(HORIZONTAL);
         box.setGravity(Gravity.CENTER_VERTICAL);
-        box.setPadding(d(18), d(12), d(16), d(12));
+        box.setPadding(d(24), d(12), d(22), d(12));
 
         LinearLayout col = new LinearLayout(ctx);
         col.setOrientation(VERTICAL);
@@ -881,7 +867,7 @@ public class WatermarkEditPage extends LinearLayout {
         LinearLayout box = new LinearLayout(ctx);
         box.setOrientation(HORIZONTAL);
         box.setGravity(Gravity.CENTER_VERTICAL);
-        box.setPadding(d(18), d(12), d(16), d(12));
+        box.setPadding(d(24), d(12), d(22), d(12));
         TextView t1 = UiKit.text(ctx, "清空内容", 15, 0xFF17181A, true);
         box.addView(t1, new LayoutParams(0, UiKit.WRAP, 1f));
         TextView t2 = UiKit.text(ctx, "清掉内容与问题", 12, 0xFF8A919E, false);
@@ -1032,7 +1018,7 @@ public class WatermarkEditPage extends LinearLayout {
     private void addRowsSection() {
         LinearLayout head = new LinearLayout(ctx);
         head.setOrientation(VERTICAL);
-        head.setPadding(d(18), d(16), d(16), d(8));
+        head.setPadding(d(24), d(22), d(22), d(8));
         TextView t = UiKit.text(ctx, "水印栏目", 16, 0xFF17181A, true);
         head.addView(t);
         boolean isEng = WmConfig.TPL_ENGINEERING.equals(cfg.template);

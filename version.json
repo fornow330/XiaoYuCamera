@@ -1,9 +1,9 @@
 {
-  "versionCode": 77,
-  "versionName": "1.0.76",
+  "versionCode": 78,
+  "versionName": "1.0.77",
   "appName": "小羽水印相机",
-  "notes": "1. 修：点「模板配色」的展开/收起不再把页面滚回最上面，原地展开收起\n2. 点色卡直接原地换色（勾选、顶部色标、配色名立刻变），不再整页重建，滚动位置不丢\n3. 「模板配色」默认展开，进编辑页就能选色，不用先点展开\n4. 配色和「水印样式设置」在同一个折叠区里，收起这块就连配色一起收起\n5. 文案改成「水印位置复位」，点了把水印挪回左下角",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.76.apk",
+  "notes": "1. 「水印样式设置」整块挪到「水印样式方案」下方：先挑方案，紧接着调大小/透明度/配色，顺序更顺\n2. 编辑页最顶上那行「水印编辑 ✎」标题栏去掉了，改成直接进入内容，屏幕多出一行空间\n3. 加水印页顶部的「给照片加水印」标题文字也去掉了，只留 视频/批量/我的照片/样式/换一张 那排按钮\n4. 编辑页每行左右留白加大，行内容整体变窄，长文本和滑块看着没那么挤",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.77.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1162454
 }

@@ -426,8 +426,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(d(18), d(14), d(14), d(14));
-        TextView t = UiKit.text(this, "给照片加水印", 17, UiKit.TEXT, true);
-        head.addView(t, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
+        // 标题文字已去掉，只留右侧操作按钮；用一条空的占位把按钮推到右边
+        View headSpacer = new View(this);
+        head.addView(headSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
         TextView videoBtn = UiKit.text(this, "视频", 13, 0xFF1677FF, false);
         videoBtn.setPadding(d(10), d(4), d(6), d(4));
         videoBtn.setOnClickListener(v -> pickVideoForWatermark());
