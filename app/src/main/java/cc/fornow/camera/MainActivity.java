@@ -176,6 +176,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        installCrashLog();
         lifecycleRegistry = new LifecycleRegistry(this);
         lifecycleRegistry.setCurrentState(Lifecycle.State.CREATED);
         installCrashHandler();
@@ -237,6 +238,29 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (currentPage == PAGE_EDIT) return;
         ensureEditPage();
         if (pages[PAGE_EDIT] != null) pages[PAGE_EDIT].setVisibility(View.GONE);
+    }
+
+    /**
+     * 崩了先把现场写进 files/crash.log（只在本地，不联网）。
+     * 用户反馈时把日志发过来就能定位，不用靠"我这里复现不了"。
+     */
+    private void installCrashLog() {
+        final Thread.UncaughtExceptionHandler def = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            try {
+                java.io.File f = new java.io.File(getFilesDir(), "crash.log");
+                if (f.length() > 512 * 1024) f.delete();
+                java.io.StringWriter sw = new java.io.StringWriter();
+                e.printStackTrace(new java.io.PrintWriter(sw));
+                String head = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date())
+                        + "  v" + BuildConfig.VERSION_NAME + "  " + e.getClass().getSimpleName() + "\n";
+                try (java.io.FileOutputStream fos = new java.io.FileOutputStream(f, true)) {
+                    fos.write((head + sw + "\n\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+            } catch (Throwable ignored) {
+            }
+            if (def != null) def.uncaughtException(t, e);
+        });
     }
 
     private void buildCamPage() {

@@ -237,6 +237,7 @@ public class GalleryActivity extends Activity {
 
     /** 勾选要进报告的照片，按序号出 A4 影像记录 PDF */
     private void pickForReport() {
+        if (isFinishing() || isDestroyed()) return;
         if (items.isEmpty()) {
             toast("还没有照片");
             return;
@@ -269,7 +270,10 @@ public class GalleryActivity extends Activity {
                     }
                     new AlertDialog.Builder(this)
                             .setTitle("将生成 " + picked.size() + " 页")
-                            .setMessage("每页一张照片，A4 竖版。范围外想加的照片可以用「手动挑选」。")
+                            .setMessage("每页一张照片，A4 竖版，一次最多 40 页"
+                                    + (items.size() > picked.size() && which != 3
+                                    ? "；这次取的是最近 " + picked.size() + " 张，更多请分批生成" : "")
+                                    + "。范围外想加的照片可以用「手动挑选」。")
                             .setPositiveButton("开始生成", (dd, ww) -> makeReport(picked))
                             .setNegativeButton("取消", null)
                             .show();
@@ -287,7 +291,7 @@ public class GalleryActivity extends Activity {
             sel[i] = i < 20;
         }
         new AlertDialog.Builder(this)
-                .setTitle("生成影像记录报告")
+                .setTitle("选择照片（最多 40 张，默认勾前 20 张）")
                 .setMultiChoiceItems(names, sel, (d, which, checked) -> sel[which] = checked)
                 .setPositiveButton("生成 PDF", (d, w) -> {
                     List<Uri> picked = new ArrayList<>();
@@ -437,7 +441,9 @@ public class GalleryActivity extends Activity {
                     meta.unit = eSup.getText().toString().trim();
                     meta.author = eWho.getText().toString().trim();
                     meta.save(this);
-                    toast("已保存，下次生成报告会自动带上");
+                    toast("已保存，接着选报告范围");
+                    // 保存完直接把上一步的范围选择再弹出来，不用再点一次「报告」
+                    grid.postDelayed(this::pickForReport, 260);
                 })
                 .setNegativeButton("取消", null)
                 .show();

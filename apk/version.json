@@ -1,9 +1,9 @@
 {
-  "versionCode": 75,
-  "versionName": "1.0.74",
+  "versionCode": 76,
+  "versionName": "1.0.75",
   "appName": "小羽水印相机",
-  "notes": "1. 切到「加水印」「水印编辑」时会把相机放掉，不再在看不见的页面上持续取景，长时间停留更省电、手机不发烫；回拍照页自动重新接上\n2. 导出 CSV 的来源列修好：文字补录以前被标成「相册加水印」，现在单独标「文字补录」\n3. 相机切回更稳：重新绑定前先解绑，避免个别机型切页后预览黑屏",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.74.apk",
+  "notes": "1. 影像报告流程顺手多了：在「填写单位与编制人」里保存后，直接接着弹范围选择，不用退出来再点一次「报告」\n2. 报告范围弹窗会说明一次最多 40 页，照片超过 40 张会提示这次只取最近多少张，避免以为漏了页\n3. 手动挑照片的标题写清「最多 40 张，默认勾前 20 张」\n4. 台账新增记录不再重新解析整个记录文件，拍完马上刷新台账/缩略图更快\n5. 万一崩溃会把现场写到手机本地 files/crash.log（只在本地，不联网），反馈问题时能直接定位",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.75.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1162454
 }

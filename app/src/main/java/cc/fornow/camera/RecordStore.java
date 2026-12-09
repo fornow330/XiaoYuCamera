@@ -111,7 +111,20 @@ public class RecordStore {
         try (FileOutputStream fos = new FileOutputStream(file(ctx), true)) {
             fos.write((r.toJson().toString() + "\n").getBytes(StandardCharsets.UTF_8));
             fos.flush();
-            invalidate();
+            File f = file(ctx);
+            long stamp = f.length() * 31L + f.lastModified();
+            // 缓存还热着就直接插到最前，省掉「拍一张就重新解析几千行」的开销；
+            // 补录的时间可能比最新一条更早，那种情况老实作废重读
+            if (cache != null) {
+                if (cache.isEmpty() || r.ts >= cache.get(0).ts) {
+                    cache.add(0, r);
+                    cacheStamp = stamp;
+                } else {
+                    invalidate();
+                }
+            } else {
+                invalidate();
+            }
         } catch (Throwable ignored) {
         }
     }
