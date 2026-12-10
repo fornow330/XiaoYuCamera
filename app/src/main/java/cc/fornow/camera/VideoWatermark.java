@@ -51,32 +51,92 @@ public class VideoWatermark {
     public static void run(Context ctx, Uri src, WmConfig cfg,
                           java.util.concurrent.atomic.AtomicBoolean cancel, Callback cb) {
         Throwable first = null;
-        String[] names = {"硬件编码器/size0", "软件编码器/size0", "硬件编码器/满缓冲"};
-        for (int attempt = 0; attempt < 3 && first == null; attempt++) {
+        String[] names = {"软件编码器/平面字节", "软件编码器/整块容量", "硬件编码器/平面字节", "硬件编码器/整块容量"};
+        boolean[] sw = {true, true, false, false};
+        int[] mode = {0, 1, 0, 1};
+        boolean anyWorking = false;
+        for (int attempt = 0; attempt < names.length; attempt++) {
+            int got = probe(sw[attempt], mode[attempt]);
+            if (got <= 0) {
+                lastFail = names[attempt] + " → 试跑" + (got == 0 ? "无输出" : "失败");
+                continue;
+            }
+            anyWorking = true;
             try {
-                doRun(ctx, src, cfg, cancel, cb, attempt == 1, attempt < 2);
+                doRun(ctx, src, cfg, cancel, cb, sw[attempt], mode[attempt]);
                 return;
             } catch (Throwable t) {
                 if (cancel != null && cancel.get()) {
                     cb.onDone(false, "视频加水印失败：" + t.getMessage(), null);
                     return;
                 }
-                first = t;
+                if (first == null) first = t;
                 lastFail = names[attempt] + " → " + t.getMessage();
             }
         }
-        try {
-            // CPU 那几条都不行，最后试 GPU 管线
-            VideoWatermarkGl.run(ctx, src, cfg, cancel, cb);
-        } catch (Throwable t2) {
-            String last = lastFail != null ? lastFail : "";
-            String keep = salvage(ctx, src, cfg);
-            cb.onDone(false, "视频加水印失败：" + last + " ；GPU 路径：" + t2.getMessage() + keep, null);
-        }
+        if (!anyWorking) lastFail = "这台机器的视频编码器试用时都没有输出（" + lastFail + "）";
+        String keep = salvage(ctx, src, cfg);
+        cb.onDone(false, "视频加水印失败：" + lastFail + keep, null);
     }
 
     /** 记录最后一次失败原因，方便提示里带上 */
     private static volatile String lastFail;
+
+    static int probe(boolean software, int sizeMode) {
+        MediaCodec enc = null;
+        Bitmap bmp = null;
+        try {
+            String name = software ? pickSoftwareEncoder() : null;
+            enc = name != null ? MediaCodec.createByCodecName(name)
+                    : MediaCodec.createEncoderByType("video/avc");
+            int w = 160, h = 96;
+            MediaFormat f = MediaFormat.createVideoFormat("video/avc", w, h);
+            f.setInteger(MediaFormat.KEY_COLOR_FORMAT,
+                    MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
+            f.setInteger(MediaFormat.KEY_BIT_RATE, 1_000_000);
+            f.setInteger(MediaFormat.KEY_FRAME_RATE, 30);
+            f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+            enc.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            enc.start();
+            bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            new Canvas(bmp).drawColor(0xFF336699);
+            for (int i = 0; i < 3; i++) feedEncoder(enc, bmp, i * 30_000L, sizeMode);
+            for (int k = 0; k < 20; k++) {
+                int in = enc.dequeueInputBuffer(500);
+                if (in >= 0) {
+                    enc.queueInputBuffer(in, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                    break;
+                }
+            }
+            int samples = 0;
+            MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo();
+            long deadline = System.currentTimeMillis() + 3000;
+            while (System.currentTimeMillis() < deadline) {
+                int oi = enc.dequeueOutputBuffer(bi, 300);
+                if (oi >= 0) {
+                    if (bi.size > 0 && (bi.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) samples++;
+                    boolean eos = (bi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+                    enc.releaseOutputBuffer(oi, false);
+                    if (eos) break;
+                }
+            }
+            return samples;
+        } catch (Throwable t) {
+            return -1;
+        } finally {
+            if (bmp != null && !bmp.isRecycled()) bmp.recycle();
+            if (enc != null) {
+                try {
+                    enc.stop();
+                } catch (Throwable ignored) {
+                }
+                try {
+                    enc.release();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
 
     static Uri publishPublic(Context ctx, File f, String name) throws Exception {
         return publish(ctx, f, name);
@@ -233,7 +293,7 @@ public class VideoWatermark {
 
     private static void doRun(Context ctx, Uri src, WmConfig cfg,
                               java.util.concurrent.atomic.AtomicBoolean cancel, Callback cb,
-                              boolean software, boolean zeroFeed) throws Exception {
+                              boolean software, int sizeMode) throws Exception {
         cleanCache(ctx);
         ContentResolver cr = ctx.getContentResolver();
 
@@ -403,7 +463,7 @@ public class VideoWatermark {
                     }
                     Watermark.draw(cv, outW, outH, cfg, logo, tText);
 
-                    feedEncoder(enc, out, info.presentationTimeUs, zeroFeed);
+                    feedEncoder(enc, out, info.presentationTimeUs, sizeMode);
                     if (frame != null && !frame.isRecycled()) frame.recycle();
                     frames++;
 
@@ -570,7 +630,11 @@ public class VideoWatermark {
         }
     }
 
-    private static void feedEncoder(MediaCodec enc, Bitmap bmp, long pts, boolean zeroFeed) throws Exception {
+    /**
+     * 喂一帧给编码器。sizeMode：0=按 Image 三个平面的实际字节数（最贴合规范），
+     * 1=整块缓冲容量，2=传 0（部分厂商编码器只认这种）。
+     */
+    private static void feedEncoder(MediaCodec enc, Bitmap bmp, long pts, int sizeMode) throws Exception {
         int idx = enc.dequeueInputBuffer(TIMEOUT);
         if (idx < 0) throw new Exception("编码器没给输入槽");
         ByteBuffer buf = enc.getInputBuffer(idx);
@@ -579,9 +643,17 @@ public class VideoWatermark {
         Image img = enc.getInputImage(idx);
         if (img != null && img.getPlanes() != null && img.getPlanes().length >= 3) {
             bitmapToYuv(bmp, img);
-            // 走 Image 这条路时，很多厂商编码器只认 size=0（数据在 Image 里），
-            // 早期版本正是这么写的，用户那边能正常出片；也保留按容量提交的写法作为备选
-            enc.queueInputBuffer(idx, 0, zeroFeed ? 0 : buf.capacity(), pts, 0);
+            int size;
+            if (sizeMode == 2) {
+                size = 0;
+            } else if (sizeMode == 1) {
+                size = buf.capacity();
+            } else {
+                int n = 0;
+                for (Image.Plane pl : img.getPlanes()) n += pl.getBuffer().remaining();
+                size = n > 0 ? Math.min(n, buf.capacity()) : buf.capacity();
+            }
+            enc.queueInputBuffer(idx, 0, size, pts, 0);
             return;
         }
         I420 i420 = rgbToI420(bmp);

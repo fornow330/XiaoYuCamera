@@ -1,9 +1,9 @@
 {
-  "versionCode": 105,
-  "versionName": "1.0.103",
+  "versionCode": 106,
+  "versionName": "1.0.104",
   "appName": "小羽水印相机",
-  "notes": "1. 关键发现：查了 1.0.40 那版代码，当初喂帧用的是「Image + queueInputBuffer 的 size 传 0」，我这几个版本为了修所谓空帧，改成了「size 传整块缓冲容量」，很可能正是从这里开始把成品做坏的\n2. 恢复当初写法作为第一条路径：硬件编码器 + size 传 0（和你记得能用的那版一致）\n3. 后面依次兜底：软件编码器 + size 0 → 硬件编码器 + 满缓冲 → GPU 路径，任一条通过就出片\n4. 每一次失败的具体原因都会记下来，最终提示会写「硬件编码器/size0 → 具体原因」，能看出是哪一步坏",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.103.apk",
+  "notes": "1. 加试跑探测：先用 160×96 的小画面喂 3 帧，几秒内确认「这个编码器 + 这种提交方式」会不会吐数据，不吐的直接跳过，不再让你陪着跑完整段视频\n2. 修正上一版只有一条路径被真正尝试的循环 bug\n3. 软件编码器（Google c2.android）改成首选，硬件 c2.qti 放后面；提交方式同时试「按平面字节数」和「整块容量」两种\n4. 全都不行时，提示会写清每种组合的试跑结果，并留下带水印封面图和原视频",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.104.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1178870
 }
