@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 与前景同一组图形，整体绕中心收 6%，避开圆形/圆角遮罩的安全区 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#ffffff"
+        android:pathData="M34.26,29.56 L47.42,29.56 L47.42,78.44 L34.26,78.44 Z" />
+    <path android:fillColor="#e60012"
+        android:pathData="M54,29.56 L67.16,29.56 L78.44,78.44 L65.28,78.44 Z" />
+    <path android:fillColor="#e60012"
+        android:pathData="M34.26,54 L47.42,54 L47.42,65.28 L34.26,65.28 Z" />
+</vector>

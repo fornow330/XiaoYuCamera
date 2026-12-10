@@ -2554,8 +2554,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /* ======================= 自动更新 ======================= */
 
-    /** 每次启动都在后台查一次，不打扰（只有真发现新版本才提示） */
+    /** 启动时在后台查一次版本；12 小时内查过的就跳过，别让每次冷启动都去挨个撞 6 个源 */
     private void checkUpdateOnLaunch() {
+        android.content.SharedPreferences up = getSharedPreferences("update", MODE_PRIVATE);
+        long last = up.getLong("lastCheck", 0);
+        if (System.currentTimeMillis() - last < 12L * 60 * 60 * 1000) return;
         updExec.execute(() -> {
             final UpdateChecker.Info info = UpdateChecker.fetchLatest();
             getSharedPreferences("update", MODE_PRIVATE).edit()
