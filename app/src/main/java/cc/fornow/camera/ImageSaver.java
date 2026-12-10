@@ -78,7 +78,7 @@ public class ImageSaver {
             fos.flush();
             fos.close();
             try {
-                android.media.ExifInterface exif = new android.media.ExifInterface(f.getAbsolutePath());
+                androidx.exifinterface.media.ExifInterface exif = new androidx.exifinterface.media.ExifInterface(f);
                 applyExif(exif, nameTimeMs(fileName));
                 exif.saveAttributes();
             } catch (Throwable ignored) {
@@ -105,14 +105,14 @@ public class ImageSaver {
         return System.currentTimeMillis();
     }
 
-    private static void applyExif(android.media.ExifInterface exif, long ms) {
+    private static void applyExif(androidx.exifinterface.media.ExifInterface exif, long ms) {
         String dt = new java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.US)
                 .format(new java.util.Date(ms));
-        exif.setAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL, dt);
-        exif.setAttribute(android.media.ExifInterface.TAG_DATETIME, dt);
-        exif.setAttribute(android.media.ExifInterface.TAG_MAKE, "fornow");
-        exif.setAttribute(android.media.ExifInterface.TAG_MODEL, "小羽水印相机");
-        exif.setAttribute(android.media.ExifInterface.TAG_SOFTWARE, "小羽水印相机");
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL, dt);
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME, dt);
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MAKE, "fornow");
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MODEL, "小羽水印相机");
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_SOFTWARE, "小羽水印相机");
     }
 
     /**
@@ -120,12 +120,11 @@ public class ImageSaver {
      * 失败就放弃，不影响照片本身。
      */
     private static void writeExif(Context ctx, Uri uri, long ms) {
-        if (Build.VERSION.SDK_INT < 24) return;
         try (android.os.ParcelFileDescriptor pfd =
                      ctx.getContentResolver().openFileDescriptor(uri, "rw")) {
             if (pfd == null) return;
-            android.media.ExifInterface exif =
-                    new android.media.ExifInterface(pfd.getFileDescriptor());
+            androidx.exifinterface.media.ExifInterface exif =
+                    new androidx.exifinterface.media.ExifInterface(pfd.getFileDescriptor());
             applyExif(exif, ms);
             exif.saveAttributes();
         } catch (Throwable ignored) {

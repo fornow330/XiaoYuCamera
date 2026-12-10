@@ -307,9 +307,9 @@ public class PdfReport {
         try {
             is = cr.openInputStream(uri);
             if (is == null) return 1;
-            android.media.ExifInterface ex = new android.media.ExifInterface(is);
-            return ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
-                    android.media.ExifInterface.ORIENTATION_NORMAL);
+            androidx.exifinterface.media.ExifInterface ex = new androidx.exifinterface.media.ExifInterface(is);
+            return ex.getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                    androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL);
         } catch (Throwable t) {
             return 1;
         } finally {

@@ -1,0 +1,3 @@
+1. 所有 EXIF 读写统一换成 AndroidX ExifInterface（新增 androidx.exifinterface:1.3.7）：平台自带那套在部分机型、部分格式上读不出方向与拍摄时间，照片会横躺或时间不对；换过来后兼容性更宽
+2. 上一版补的 EXIF 回写也走 AndroidX，写不进去仍是静默跳过
+3. 顺手清掉一处永远不成立的版本判断（minSdk 24 下 SDK_INT<24 恒为假）

@@ -2418,9 +2418,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** EXIF 原始方向值 1~8，没读到按 1（正常） */
     private static int exifOrientation(String path) {
         try {
-            android.media.ExifInterface ex = new android.media.ExifInterface(path);
-            int o = ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
-                    android.media.ExifInterface.ORIENTATION_NORMAL);
+            androidx.exifinterface.media.ExifInterface ex = new androidx.exifinterface.media.ExifInterface(new java.io.File(path));
+            int o = ex.getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                    androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL);
             return o < 1 || o > 8 ? 1 : o;
         } catch (Throwable ignored) {
         }
@@ -2433,9 +2433,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         try {
             in = getContentResolver().openInputStream(uri);
             if (in == null) return 1;
-            android.media.ExifInterface ex = new android.media.ExifInterface(in);
-            int o = ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
-                    android.media.ExifInterface.ORIENTATION_NORMAL);
+            androidx.exifinterface.media.ExifInterface ex = new androidx.exifinterface.media.ExifInterface(in);
+            int o = ex.getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                    androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL);
             return o < 1 || o > 8 ? 1 : o;
         } catch (Throwable ignored) {
             return 1;
@@ -2473,8 +2473,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private static Date readDate(String path) {
         try {
-            android.media.ExifInterface ex = new android.media.ExifInterface(path);
-            String s = ex.getAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL);
+            androidx.exifinterface.media.ExifInterface ex = new androidx.exifinterface.media.ExifInterface(new java.io.File(path));
+            String s = ex.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL);
             if (s != null) return new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(s);
         } catch (Throwable ignored) {
         }
@@ -2485,8 +2485,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
         try {
             InputStream is = getContentResolver().openInputStream(uri);
             if (is == null) return null;
-            android.media.ExifInterface ex = new android.media.ExifInterface(is);
-            String s = ex.getAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL);
+            androidx.exifinterface.media.ExifInterface ex = new androidx.exifinterface.media.ExifInterface(is);
+            String s = ex.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL);
             is.close();
             if (s != null) return new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(s);
         } catch (Throwable ignored) {

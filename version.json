@@ -1,9 +1,9 @@
 {
-  "versionCode": 117,
-  "versionName": "1.0.115",
+  "versionCode": 118,
+  "versionName": "1.0.116",
   "appName": "小羽水印相机",
-  "notes": "跑了一遍静态扫描（lint），把报出来的高危项逐个处理：\n1. 视频编码器探测里用了只存在于 Android 10 及以上的 isAlias()，Android 7~9 的机型点视频加水印会当场 NoSuchMethodError 闪退——现在按系统版本判断，低版本自动跳过\n2. 音轨样本的时间戳信息里，把「上一段是否加密」的标志直接塞给了封装器，和 MediaCodec 的「参数集」标志撞值，可能把正常音频帧当参数集丢掉；现在只保留真正的关键帧标志\n3. 取定位前补一道显式权限判断，未授权时不再碰系统定位接口",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.115.apk",
+  "notes": "1. 所有 EXIF 读写统一换成 AndroidX ExifInterface（新增 androidx.exifinterface:1.3.7）：平台自带那套在部分机型、部分格式上读不出方向与拍摄时间，照片会横躺或时间不对；换过来后兼容性更宽\n2. 上一版补的 EXIF 回写也走 AndroidX，写不进去仍是静默跳过\n3. 顺手清掉一处永远不成立的版本判断（minSdk 24 下 SDK_INT<24 恒为假）",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.116.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1178870
 }
