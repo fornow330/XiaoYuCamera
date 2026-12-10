@@ -61,7 +61,7 @@ public class VideoWatermarkGlCpu {
         MediaCodec enc = null;
         MediaMuxer mux = null;
         Egl egl = null;
-        Bitmap video = null, layer = null;
+        Bitmap video = null, layer = null, rawBmp = null;
         File cacheFile = null;
         try {
             ex.setDataSource(ctx, src, null);
@@ -152,6 +152,7 @@ public class VideoWatermarkGlCpu {
             String tText = FMT.format(new Date());
             long lastWmStamp = Long.MIN_VALUE;
             long basePts = -1, lastPts = -1;
+            int lastPct = -1;
             int frames = 0;
             boolean decEos = false, eos = false;
             Mux m = new Mux();
@@ -186,7 +187,15 @@ public class VideoWatermarkGlCpu {
                     Bitmap bmp = null;
                     if (info.size > 0) {
                         Image img = dec.getOutputImage(dIdx);
-                        if (img != null) bmp = VideoWatermark.yuvToBitmap(img, img.getWidth(), img.getHeight());
+                        if (img != null) {
+                            int iw = img.getWidth(), ih = img.getHeight();
+                            if (rawBmp == null || rawBmp.getWidth() != iw || rawBmp.getHeight() != ih) {
+                                if (rawBmp != null) rawBmp.recycle();
+                                rawBmp = Bitmap.createBitmap(iw, ih, Bitmap.Config.ARGB_8888);
+                            }
+                            VideoWatermark.yuvToBitmapInto(img, rawBmp);
+                            bmp = rawBmp;
+                        }
                     }
                     dec.releaseOutputBuffer(dIdx, false);
 
@@ -255,12 +264,14 @@ public class VideoWatermarkGlCpu {
                         egl.swap();
                         drain(enc, m);
 
-                        bmp.recycle();
                         frames++;
                         lastAct = System.currentTimeMillis();
                         if (durUs > 0) {
                             int pct = (int) Math.min(99, (info.presentationTimeUs * 100) / durUs);
-                            cb.onProgress(pct, "已处理 " + pct + "%");
+                            if (pct != lastPct) {
+                                lastPct = pct;
+                                cb.onProgress(pct, "已处理 " + pct + "%");
+                            }
                         }
                     }
                     if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) eos = true;
@@ -293,6 +304,7 @@ public class VideoWatermarkGlCpu {
             cb.onDone(true, "视频已保存：" + frames + " 帧，在 相片/小羽水印相机", outUri);
         } finally {
             if (layer != null && !layer.isRecycled()) layer.recycle();
+            if (rawBmp != null && !rawBmp.isRecycled()) rawBmp.recycle();
             if (video != null && !video.isRecycled()) video.recycle();
             if (egl != null) egl.release();
             if (dec != null) {

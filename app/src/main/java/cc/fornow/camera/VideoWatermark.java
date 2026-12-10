@@ -6,6 +6,8 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.ImageFormat;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.media.Image;
 import android.media.MediaCodec;
@@ -150,10 +152,14 @@ public class VideoWatermark {
         }
         // 很多手机视频不写日期元数据，退一步读媒体库里的拍摄时间
         try (android.database.Cursor c = ctx.getContentResolver()
-                .query(src, new String[]{"datetaken"}, null, null, null)) {
+                .query(src, new String[]{"datetaken", "date_modified"}, null, null, null)) {
             if (c != null && c.moveToFirst()) {
-                long ms = c.getLong(0);
+                long ms = c.getLong(0);                 // datetaken 单位毫秒
                 if (ms > 0) return ms;
+                if (c.getColumnCount() > 1) {
+                    long sec = c.getLong(1);            // date_modified 单位秒
+                    if (sec > 0) return sec * 1000L;
+                }
             }
         } catch (Throwable ignored) {
         }
@@ -398,7 +404,7 @@ public class VideoWatermark {
 
         MediaCodec dec = null, enc = null;
         MediaMuxer mux = null;
-        Bitmap out = null;
+        Bitmap out = null, rawBmp = null, rotBmp = null, wmLayerRes = null;
         try {
         dec = MediaCodec.createDecoderByType(mime);
         dec.configure(vFmt, null, null, 0);
@@ -452,8 +458,15 @@ public class VideoWatermark {
         // 同一尺寸的输出位图和画布整段复用；时间文本按秒缓存，格式化器只建一次
         out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(out);
+        // 水印层单独一层：只有秒数变了才重画，每帧只做一次贴图，省掉每帧全套文字排版
+        Bitmap wmLayer = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
+        wmLayerRes = wmLayer;
+        Canvas wmCv = new Canvas(wmLayer);
+        boolean wmDirty = true;
+        Paint rotPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
         long lastStamp = Long.MIN_VALUE;
         String tText = "";
+        int lastPct = -1;
 
         while (!encEos) {
             if (cancel != null && cancel.get()) throw new Exception("已取消");
@@ -481,33 +494,60 @@ public class VideoWatermark {
                 if (info.size > 0) {
                     Image img = dec.getOutputImage(dIdx);
                     if (img == null) throw new Exception("解码器没给出图像，这台机器不支持此方案");
-                    frame = yuvToBitmap(img, img.getWidth(), img.getHeight());
+                    int iw = img.getWidth(), ih = img.getHeight();
+                    if (rawBmp == null || rawBmp.getWidth() != iw || rawBmp.getHeight() != ih) {
+                        if (rawBmp != null) rawBmp.recycle();
+                        rawBmp = Bitmap.createBitmap(iw, ih, Bitmap.Config.ARGB_8888);
+                    }
+                    yuvToBitmapInto(img, rawBmp);
+                    frame = rawBmp;
                 }
                 dec.releaseOutputBuffer(dIdx, false);
 
                 if (frame != null) {
                     if (rot != 0) {
-                        Bitmap before = frame;
-                        frame = rotate(frame, rot);
-                        if (before != frame && !before.isRecycled()) before.recycle();
+                        int rw = frame.getWidth(), rh = frame.getHeight();
+                        if (rot == 90 || rot == 270) {
+                            int t = rw;
+                            rw = rh;
+                            rh = t;
+                        }
+                        if (rotBmp == null || rotBmp.getWidth() != rw || rotBmp.getHeight() != rh) {
+                            if (rotBmp != null) rotBmp.recycle();
+                            rotBmp = Bitmap.createBitmap(rw, rh, Bitmap.Config.ARGB_8888);
+                        }
+                        rotateInto(frame, rot, rotBmp, rotPaint);
+                        frame = rotBmp;
                     }
-                    cv.drawColor(0xFF000000);
-                    cv.drawBitmap(frame, new Rect(0, 0, frame.getWidth(), frame.getHeight()),
-                            new Rect(0, 0, outW, outH), null);
+                    if (frame.getWidth() == outW && frame.getHeight() == outH) {
+                        cv.drawBitmap(frame, 0f, 0f, null);   // 正好铺满，省掉一次整屏清黑
+                    } else {
+                        cv.drawColor(0xFF000000);
+                        cv.drawBitmap(frame, new Rect(0, 0, frame.getWidth(), frame.getHeight()),
+                                new Rect(0, 0, outW, outH), null);
+                    }
                     long stamp = info.presentationTimeUs / 1_000_000L;
                     if (stamp != lastStamp) {
                         lastStamp = stamp;
                         tText = VIDEO_FMT.format(new Date(baseWall + info.presentationTimeUs / 1000L));
+                        wmDirty = true;
                     }
-                    Watermark.draw(cv, outW, outH, cfg, logo, tText);
+                    if (wmDirty) {
+                        wmCv.drawColor(0, PorterDuff.Mode.CLEAR);
+                        Watermark.draw(wmCv, outW, outH, cfg, logo, tText);
+                        wmDirty = false;
+                    }
+                    cv.drawBitmap(wmLayer, 0f, 0f, null);
 
                     feedEncoder(enc, out, info.presentationTimeUs, sizeMode);
-                    if (frame != null && !frame.isRecycled()) frame.recycle();
                     frames++;
 
                     if (durationUs > 0) {
                         int pct = (int) Math.min(99, info.presentationTimeUs * 100 / durationUs);
-                        cb.onProgress(pct, "已处理 " + pct + "%");
+                        if (pct != lastPct) {   // 只在百分比变化时回报，别每帧都碰界面
+                            lastPct = pct;
+                            cb.onProgress(pct, "已处理 " + pct + "%");
+                        }
                     }
                 } else if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 && !encEosSent) {
                     // 结束信号要保证送达：编码器一时没空就再等，不然会一直空转、出不来结尾
@@ -660,6 +700,9 @@ public class VideoWatermark {
             } catch (Throwable ignored) {
             }
             if (out != null && !out.isRecycled()) out.recycle();
+            if (wmLayerRes != null && !wmLayerRes.isRecycled()) wmLayerRes.recycle();
+            if (rawBmp != null && !rawBmp.isRecycled()) rawBmp.recycle();
+            if (rotBmp != null && !rotBmp.isRecycled()) rotBmp.recycle();
         }
     }
 
@@ -912,6 +955,52 @@ public class VideoWatermark {
             }
         }
         return Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888);
+    }
+
+    /** 同上，但把结果写进已有的位图：整段视频只分配一块，省掉每帧 3MB 的新建/回收 */
+    static void yuvToBitmapInto(Image img, Bitmap target) {
+        int w = Math.min(img.getWidth(), target.getWidth());
+        int h = Math.min(img.getHeight(), target.getHeight());
+        int[] argb = argbBuf(w * h);
+        Image.Plane[] planes = img.getPlanes();
+        ByteBuffer yb = planes[0].getBuffer();
+        ByteBuffer ub = planes[1].getBuffer();
+        ByteBuffer vb = planes[2].getBuffer();
+        int yRow = planes[0].getRowStride();
+        int yPix = planes[0].getPixelStride();
+        int uRow = planes[1].getRowStride();
+        int uPix = planes[1].getPixelStride();
+        int vRow = planes[2].getRowStride();
+        int vPix = planes[2].getPixelStride();
+
+        int idx = 0;
+        for (int y = 0; y < h; y++) {
+            int yOff = y * yRow;
+            int uOff = (y / 2) * uRow;
+            int vOff = (y / 2) * vRow;
+            for (int x = 0; x < w; x++) {
+                int Y = (yb.get(yOff + x * yPix) & 0xFF) - 16;
+                int U = (ub.get(uOff + (x / 2) * uPix) & 0xFF) - 128;
+                int V = (vb.get(vOff + (x / 2) * vPix) & 0xFF) - 128;
+                if (Y < 0) Y = 0;
+                int r = (int) ((298 * Y + 409 * V + 128) >> 8);
+                int g = (int) ((298 * Y - 100 * U - 208 * V + 128) >> 8);
+                int b = (int) ((298 * Y + 516 * U + 128) >> 8);
+                argb[idx++] = 0xFF000000 | (clamp(r) << 16) | (clamp(g) << 8) | clamp(b);
+            }
+        }
+        target.setPixels(argb, 0, w, 0, 0, w, h);
+    }
+
+    /** 旋转到已有的目标位图（90/270 宽高互换），不再每帧新建 */
+    static void rotateInto(Bitmap src, int deg, Bitmap dst, Paint paint) {
+        Canvas c = new Canvas(dst);
+        c.drawColor(0, PorterDuff.Mode.CLEAR);
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.postRotate(deg, src.getWidth() / 2f, src.getHeight() / 2f);
+        m.postTranslate((dst.getWidth() - src.getWidth()) / 2f,
+                (dst.getHeight() - src.getHeight()) / 2f);
+        c.drawBitmap(src, m, paint);
     }
 
     private static int clamp(int v) {
