@@ -41,7 +41,7 @@ public class VideoWatermark {
 
     private static final int MAX_SIDE = 1280;
     /** 音轨封装在这台机器上有风险，先只保证视频能打开 */
-    private static final boolean KEEP_AUDIO = false;
+    private static final boolean KEEP_AUDIO = true;
     private static final int TIMEOUT = 12000;
 
     public static void run(Context ctx, Uri src, WmConfig cfg, Callback cb) {
@@ -52,8 +52,8 @@ public class VideoWatermark {
                           java.util.concurrent.atomic.AtomicBoolean cancel, Callback cb) {
         Throwable first = null;
         try {
-            // 首选：CPU 解码 + GPU 绘制，交给编码器的 Surface（编码器最拿手的输入方式）
-            VideoWatermarkGlCpu.run(ctx, src, cfg, cancel, cb);
+            // 首选：昨晚能成功的那条 CPU 路径
+            doRun(ctx, src, cfg, cancel, cb, false, 1);
             return;
         } catch (Throwable t) {
             if (cancel != null && cancel.get()) {
@@ -61,18 +61,17 @@ public class VideoWatermark {
                 return;
             }
             first = t;
-            lastFail = "Surface 编码路径 → " + t.getMessage();
+            lastFail = "CPU 路径 → " + t.getMessage();
         }
         try {
-            // 备选：老的缓冲喂帧方式
-            doRun(ctx, src, cfg, cancel, cb, false, 0);
+            VideoWatermarkGlCpu.run(ctx, src, cfg, cancel, cb);
             return;
         } catch (Throwable t2) {
             if (cancel != null && cancel.get()) {
                 cb.onDone(false, "视频加水印失败：" + t2.getMessage(), null);
                 return;
             }
-            lastFail = lastFail + " ；缓冲编码路径 → " + t2.getMessage();
+            lastFail = lastFail + " ；Surface 路径 → " + t2.getMessage();
         }
         String keep = salvage(ctx, src, cfg);
         cb.onDone(false, "视频加水印失败：" + lastFail + keep, null);
@@ -388,7 +387,6 @@ public class VideoWatermark {
             try {
                 aTrackOut = mux.addTrack(aFmt);
             } catch (Throwable t) {
-                // 音频塞不进去就干脆不要音轨，先保证视频能打开
                 aTrackOut = -1;
                 aFmt = null;
             }
@@ -501,12 +499,9 @@ public class VideoWatermark {
                     }
                 } else if (info.size > 0) {
                     if (vTrackOut < 0) {
+                        // 直接用编码器公布的格式（它自带 csd-0/csd-1）。
+                        // 之前手工把参数集塞进去，会把带起始码的数据写成 avcC，反而破坏封装头
                         MediaFormat ef = enc.getOutputFormat();
-                        if (!ef.containsKey("csd-0") && cfgBytes != null) {
-                            byte[][] nal = splitNal(cfgBytes);
-                            if (nal.length > 0) ef.setByteBuffer("csd-0", ByteBuffer.wrap(nal[0]));
-                            if (nal.length > 1) ef.setByteBuffer("csd-1", ByteBuffer.wrap(nal[1]));
-                        }
                         vTrackOut = mux.addTrack(ef);
                         mux.start();
                         muxStarted = true;
@@ -520,9 +515,9 @@ public class VideoWatermark {
                     if (bb != null) {
                         bb.position(info.offset);
                         bb.limit(info.offset + info.size);
-                        MediaCodec.BufferInfo clean = new MediaCodec.BufferInfo();
-                        clean.set(info.offset, info.size, pts, 0);
-                        mux.writeSampleData(vTrackOut, bb, clean);
+                        // 直接用编码器给的 info：关键帧标记和时间戳一个字都别动，
+                        // 之前把它们清零重排，封装器就建不出索引，最后只剩一个 3KB 空壳
+                        mux.writeSampleData(vTrackOut, bb, info);
                         outSamples++;
                         outBytes += info.size;
                     }
@@ -537,8 +532,7 @@ public class VideoWatermark {
         if (frames == 0) throw new Exception("这段视频没解出画面，换一段试试");
 
         // ---------- 搬运音频 ----------
-        if (KEEP_AUDIO && aFmt != null && muxStarted) {
-            long baseA = -1;
+        if (aFmt != null && muxStarted && aTrackOut >= 0) {
             ByteBuffer aBuf = ByteBuffer.allocate(256 * 1024);
             while (true) {
                 int size = aEx.readSampleData(aBuf, 0);
@@ -546,10 +540,9 @@ public class VideoWatermark {
                 MediaCodec.BufferInfo ai = new MediaCodec.BufferInfo();
                 ai.offset = 0;
                 ai.size = size;
-                if (baseA < 0) baseA = aEx.getSampleTime();
-                ai.presentationTimeUs = Math.max(0, aEx.getSampleTime() - baseA);
-                ai.flags = 0;
-                if (aTrackOut >= 0) mux.writeSampleData(aTrackOut, aBuf, ai);
+                ai.presentationTimeUs = aEx.getSampleTime();
+                ai.flags = aEx.getSampleFlags();
+                mux.writeSampleData(aTrackOut, aBuf, ai);
                 aEx.advance();
             }
         }

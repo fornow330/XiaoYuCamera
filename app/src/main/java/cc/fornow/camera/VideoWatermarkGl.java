@@ -171,8 +171,10 @@ public class VideoWatermarkGl {
             int uTex = GLES20.glGetUniformLocation(prog, "sTex");
             int uAlpha = GLES20.glGetUniformLocation(prog, "uAlpha");
 
-            FloatBuffer posBuf = FloatBuffer.allocate(8);
-            FloatBuffer texBuf = FloatBuffer.allocate(8);
+            FloatBuffer posBuf = java.nio.ByteBuffer.allocateDirect(8 * 4)
+                    .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+            FloatBuffer texBuf = java.nio.ByteBuffer.allocateDirect(8 * 4)
+                    .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
 
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             Mux mux_holder = new Mux();
@@ -477,6 +479,7 @@ public class VideoWatermarkGl {
         int vt = -1;
         boolean started;
         boolean encDone;
+        int samples;
     }
 
     /**
@@ -519,8 +522,12 @@ public class VideoWatermarkGl {
                     bb.position(info.offset);
                     bb.limit(info.offset + info.size);
                     MediaCodec.BufferInfo clean = new MediaCodec.BufferInfo();
-                    clean.set(info.offset, info.size, info.presentationTimeUs, 0);
+                    int fl = (info.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0
+                            ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0;
+                    if (m.samples == 0) fl = MediaCodec.BUFFER_FLAG_KEY_FRAME;
+                    clean.set(info.offset, info.size, info.presentationTimeUs, fl);
                     m.mux.writeSampleData(m.vt, bb, clean);
+                    m.samples++;
                 }
             }
             boolean eos = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;

@@ -131,11 +131,13 @@ public class VideoWatermarkGlCpu {
             int aTex = GLES20.glGetAttribLocation(prog, "aTex");
             int uTex = GLES20.glGetUniformLocation(prog, "sTex");
 
-            FloatBuffer pos = FloatBuffer.allocate(8);
+            FloatBuffer pos = java.nio.ByteBuffer.allocateDirect(8 * 4)
+                    .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
             pos.put(-1f).put(-1f).put(1f).put(-1f).put(-1f).put(1f).put(1f).put(1f);
             pos.position(0);
             // Bitmap 上传后是上下颠倒的，纹理坐标把 v 翻过来
-            FloatBuffer texc = FloatBuffer.allocate(8);
+            FloatBuffer texc = java.nio.ByteBuffer.allocateDirect(8 * 4)
+                    .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
             texc.put(0f).put(1f).put(1f).put(1f).put(0f).put(0f).put(1f).put(0f);
             texc.position(0);
 
@@ -338,6 +340,7 @@ public class VideoWatermarkGlCpu {
         int vt = -1;
         boolean started;
         boolean encDone;
+        int samples;
     }
 
     private static boolean drain(MediaCodec enc, Mux m) {
@@ -369,8 +372,12 @@ public class VideoWatermarkGlCpu {
                     bb.position(bi.offset);
                     bb.limit(bi.offset + bi.size);
                     MediaCodec.BufferInfo c = new MediaCodec.BufferInfo();
-                    c.set(bi.offset, bi.size, bi.presentationTimeUs, 0);
+                    int fl = (bi.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0
+                            ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0;
+                    if (m.samples == 0) fl = MediaCodec.BUFFER_FLAG_KEY_FRAME;
+                    c.set(bi.offset, bi.size, bi.presentationTimeUs, fl);
                     m.mux.writeSampleData(m.vt, bb, c);
+                    m.samples++;
                 }
             }
             boolean eos = (bi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
