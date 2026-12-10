@@ -1,9 +1,9 @@
 {
-  "versionCode": 120,
-  "versionName": "1.0.118",
+  "versionCode": 121,
+  "versionName": "1.0.119",
   "appName": "小羽水印相机",
-  "notes": "1. 修 EXIF 拍摄时间的老 bug：照片文件名是「小羽水印_20261210_093512.jpg」，取时间时按最后一个下划线截 15 位，截出来是「093512.jpg」，解析必然失败、退回到保存时刻，于是照片属性里的拍摄时间总比水印上的时间差几十秒。改成按 yyyyMMdd_HHmmss 整段识别\n2. EXIF 里补写 DateTimeDigitized：Windows 资源管理器、部分看图工具优先读这一项，拷到电脑上也能直接看到拍摄时间\n3. 重名照逻辑不变，只影响属性里的时间字段",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.118.apk",
+  "notes": "1. 照片加水印页的「点一下改时间」改为隐藏彩蛋：默认不显示时间胶囊，选完照片也看不到改时间的入口\n2. 解锁方式：在编辑页底部连点「交流群：728403008」7 次（两次点击间隔超过 2 秒会重新计数），会出现「已开启：选照片后点时间胶囊可以改时间」的提示\n3. 解锁一次永久生效，存在本机（卸载重装才回到默认关闭）；长按群号复制群号的功能不变",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.119.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1179494
 }

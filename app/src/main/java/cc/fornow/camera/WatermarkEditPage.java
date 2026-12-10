@@ -33,6 +33,9 @@ public class WatermarkEditPage extends LinearLayout {
         void onCheckUpdate();
         void onExportStyles();
         void onImportStyles();
+
+        /** 解锁了「点一下改时间」（连续点 7 次交流群），让照片页立刻把时间胶囊显示出来 */
+        void onTimeEditUnlocked();
     }
 
     private final Context ctx;
@@ -221,6 +224,24 @@ public class WatermarkEditPage extends LinearLayout {
         TextView group = UiKit.text(ctx, "交流群：728403008", 12, UiKit.fgSub(), false);
         group.setGravity(Gravity.CENTER);
         group.setPadding(d(4), 0, d(4), d(22));
+        // 隐藏开关：连续点 7 次交流群才放出行时间胶囊，解锁一次就永久保留
+        final int[] taps = {0};
+        final Runnable resetTaps = () -> taps[0] = 0;
+        group.setOnClickListener(v -> {
+            taps[0]++;
+            group.removeCallbacks(resetTaps);
+            group.postDelayed(resetTaps, 2000);
+            if (taps[0] >= 7) {
+                taps[0] = 0;
+                if (DevFlags.timeEditUnlocked(ctx)) {
+                    UiKit.hint(ctx, "时间修改本来就是开着的");
+                } else {
+                    DevFlags.unlockTimeEdit(ctx);
+                    UiKit.hint(ctx, "已开启：选照片后点时间胶囊可以改时间");
+                }
+                host.onTimeEditUnlocked();
+            }
+        });
         group.setOnLongClickListener(v -> {
             try {
                 android.content.ClipboardManager cm = (android.content.ClipboardManager)

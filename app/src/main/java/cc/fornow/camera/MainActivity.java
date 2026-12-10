@@ -560,7 +560,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         timeChip.setBackground(UiKit.round(0xCC0E1418, d(16)));
         timeChip.setPadding(d(12), d(6), d(12), d(6));
         timeChip.setVisibility(View.GONE);
-        timeChip.setOnClickListener(v -> editShotTime());
+        timeChip.setOnClickListener(v -> {
+            if (!DevFlags.timeEditUnlocked(this)) return;   // 默认关着，连续点交流群 7 次才会出现
+            editShotTime();
+        });
         timeChip.setOnLongClickListener(v -> {
             if (originalShotTime == null) return false;
             photoView.time = originalShotTime;
@@ -676,6 +679,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
             }
 
             @Override
+            public void onTimeEditUnlocked() {
+                updateTimeChip();
+            }
+
+            @Override
             public void onDone() {
                 editPageView.flush();
                 cfg.save(MainActivity.this);
@@ -760,13 +768,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 viewHint.setVisibility(uiLandscape ? View.GONE : View.VISIBLE);
                 addEmpty.setVisibility(View.GONE);
                 addBottom.setVisibility(View.VISIBLE);
-                timeChip.setVisibility(View.VISIBLE);
+                timeChip.setVisibility(DevFlags.timeEditUnlocked(this) ? View.VISIBLE : View.GONE);
             });
         });
     }
 
     private void updateTimeChip() {
         if (timeChip == null) return;
+        if (!DevFlags.timeEditUnlocked(this)) {
+            timeChip.setVisibility(View.GONE);
+            return;
+        }
         if (photoView == null || photoView.bmp == null) {
             timeChip.setVisibility(View.GONE);
             return;
