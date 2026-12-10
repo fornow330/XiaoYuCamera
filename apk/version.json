@@ -1,9 +1,9 @@
 {
-  "versionCode": 106,
-  "versionName": "1.0.104",
+  "versionCode": 107,
+  "versionName": "1.0.105",
   "appName": "小羽水印相机",
-  "notes": "1. 加试跑探测：先用 160×96 的小画面喂 3 帧，几秒内确认「这个编码器 + 这种提交方式」会不会吐数据，不吐的直接跳过，不再让你陪着跑完整段视频\n2. 修正上一版只有一条路径被真正尝试的循环 bug\n3. 软件编码器（Google c2.android）改成首选，硬件 c2.qti 放后面；提交方式同时试「按平面字节数」和「整块容量」两种\n4. 全都不行时，提示会写清每种组合的试跑结果，并留下带水印封面图和原视频",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.104.apk",
+  "notes": "1. 换根本实现：不再往编码器缓冲里塞像素（试跑已证实这台机器的编码器在这条路上完全不吐数据），改成 CPU 解码 → 上传 GPU 纹理 → 画到编码器的输入 Surface，用编码器最拿手的输入方式\n2. 水印按画面旋转方向预先旋转绘制，配合视频旋转信息，回放时水印是正的\n3. 每帧画完立刻抽走编码器输出，避免队列塞满卡死；20 秒无进展自动放弃\n4. 这条路径不行才退回老的缓冲方式；都不行仍保留带水印封面图和原视频",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.105.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1178870
 }

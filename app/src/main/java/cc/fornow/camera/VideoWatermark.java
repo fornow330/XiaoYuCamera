@@ -51,30 +51,29 @@ public class VideoWatermark {
     public static void run(Context ctx, Uri src, WmConfig cfg,
                           java.util.concurrent.atomic.AtomicBoolean cancel, Callback cb) {
         Throwable first = null;
-        String[] names = {"软件编码器/平面字节", "软件编码器/整块容量", "硬件编码器/平面字节", "硬件编码器/整块容量"};
-        boolean[] sw = {true, true, false, false};
-        int[] mode = {0, 1, 0, 1};
-        boolean anyWorking = false;
-        for (int attempt = 0; attempt < names.length; attempt++) {
-            int got = probe(sw[attempt], mode[attempt]);
-            if (got <= 0) {
-                lastFail = names[attempt] + " → 试跑" + (got == 0 ? "无输出" : "失败");
-                continue;
-            }
-            anyWorking = true;
-            try {
-                doRun(ctx, src, cfg, cancel, cb, sw[attempt], mode[attempt]);
+        try {
+            // 首选：CPU 解码 + GPU 绘制，交给编码器的 Surface（编码器最拿手的输入方式）
+            VideoWatermarkGlCpu.run(ctx, src, cfg, cancel, cb);
+            return;
+        } catch (Throwable t) {
+            if (cancel != null && cancel.get()) {
+                cb.onDone(false, "视频加水印失败：" + t.getMessage(), null);
                 return;
-            } catch (Throwable t) {
-                if (cancel != null && cancel.get()) {
-                    cb.onDone(false, "视频加水印失败：" + t.getMessage(), null);
-                    return;
-                }
-                if (first == null) first = t;
-                lastFail = names[attempt] + " → " + t.getMessage();
             }
+            first = t;
+            lastFail = "Surface 编码路径 → " + t.getMessage();
         }
-        if (!anyWorking) lastFail = "这台机器的视频编码器试用时都没有输出（" + lastFail + "）";
+        try {
+            // 备选：老的缓冲喂帧方式
+            doRun(ctx, src, cfg, cancel, cb, false, 0);
+            return;
+        } catch (Throwable t2) {
+            if (cancel != null && cancel.get()) {
+                cb.onDone(false, "视频加水印失败：" + t2.getMessage(), null);
+                return;
+            }
+            lastFail = lastFail + " ；缓冲编码路径 → " + t2.getMessage();
+        }
         String keep = salvage(ctx, src, cfg);
         cb.onDone(false, "视频加水印失败：" + lastFail + keep, null);
     }
