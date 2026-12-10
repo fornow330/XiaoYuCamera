@@ -1,9 +1,9 @@
 {
-  "versionCode": 119,
-  "versionName": "1.0.117",
+  "versionCode": 120,
+  "versionName": "1.0.118",
   "appName": "小羽水印相机",
-  "notes": "1. 启动时检查新版本加了 12 小时节流：之前每次冷启动都会并发去撞 6 个镜像源，弱网下白白耗流量、也让启动后台线程常驻；现在一天最多查两次，手动检查不受影响\n2. 应用图标做了两处调整：前景图形整体内缩 6%，不再被圆形/圆角遮罩切到边角；同时补上 Android 13 的主题图标（monochrome），跟随系统主题染色",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.117.apk",
+  "notes": "1. 修 EXIF 拍摄时间的老 bug：照片文件名是「小羽水印_20261210_093512.jpg」，取时间时按最后一个下划线截 15 位，截出来是「093512.jpg」，解析必然失败、退回到保存时刻，于是照片属性里的拍摄时间总比水印上的时间差几十秒。改成按 yyyyMMdd_HHmmss 整段识别\n2. EXIF 里补写 DateTimeDigitized：Windows 资源管理器、部分看图工具优先读这一项，拷到电脑上也能直接看到拍摄时间\n3. 重名照逻辑不变，只影响属性里的时间字段",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.118.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1178870
+  "size": 1179494
 }

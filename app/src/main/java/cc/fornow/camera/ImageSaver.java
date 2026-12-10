@@ -90,17 +90,27 @@ public class ImageSaver {
     }
 
     /** 从「小羽水印_20261210_233116.jpg」这样的文件名里取回拍摄时刻，取不到用当前时间 */
+    /**
+     * 从「小羽水印_20261210_093512.jpg」里取拍摄时刻。
+     * 旧写法用 lastIndexOf('_') 截 15 位，但名字里有两个下划线，截出来是「093512.jpg」，
+     * 解析必然失败、回落到保存时刻，EXIF 里的拍摄时间就一直差几十秒。改成认 yyyyMMdd_HHmmss 这整段。
+     */
     private static long nameTimeMs(String fileName) {
-        try {
-            int i = fileName.lastIndexOf('_');
-            if (i > 0 && i + 16 <= fileName.length()) {
-                String tag = fileName.substring(i + 1, i + 1 + 15);
-                java.text.SimpleDateFormat f =
-                        new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US);
-                java.util.Date d = f.parse(tag);
-                if (d != null) return d.getTime();
+        if (fileName != null && !fileName.isEmpty()) {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("(\\d{8})_(\\d{6})").matcher(fileName);
+            String tag = null;
+            while (m.find()) tag = m.group(1) + "_" + m.group(2);
+            if (tag != null) {
+                try {
+                    java.text.SimpleDateFormat f =
+                            new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US);
+                    f.setLenient(false);
+                    java.util.Date d = f.parse(tag);
+                    if (d != null) return d.getTime();
+                } catch (Throwable ignored) {
+                }
             }
-        } catch (Throwable ignored) {
         }
         return System.currentTimeMillis();
     }
@@ -110,6 +120,7 @@ public class ImageSaver {
                 .format(new java.util.Date(ms));
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL, dt);
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME, dt);
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_DIGITIZED, dt);
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MAKE, "fornow");
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MODEL, "小羽水印相机");
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_SOFTWARE, "小羽水印相机");
