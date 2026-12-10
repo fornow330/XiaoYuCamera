@@ -2025,11 +2025,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
             @Override public void onDone(boolean ok, String msg, Uri out) {
                 main.post(() -> {
-                    if (isFinishing() || isDestroyed()) return;
+                    releaseTaskWake();
+                    if (isFinishing() || isDestroyed()) {
+                        // 界面已经没了，留个记录，重建后补弹
+                        pendingDoneGlobal = new String[]{ok ? "视频加水印完成" : "视频加水印失败", msg};
+                        return;
+                    }
                     if (dlg.isShowing()) dlg.dismiss();
                     hideTaskTip();
                     toast(msg);
-                    releaseTaskWake();
                     final Uri open = ok ? out : null;
                     noticeDone(ok ? "视频加水印完成" : "视频加水印失败", msg, open == null ? null : () -> {
                         try {
@@ -2148,12 +2152,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
             final int o = ok, f = fail;
             final boolean stopped = stop[0];
             main.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                if (dlg.isShowing()) dlg.dismiss();
+                releaseTaskWake();
                 String msg = stopped ? ("已取消，已完成 " + o + " 张")
                         : ("批量完成：成功 " + o + " 张，失败 " + f + " 张");
+                if (isFinishing() || isDestroyed()) {
+                    pendingDoneGlobal = new String[]{"批量加水印", msg};
+                    return;
+                }
+                if (dlg.isShowing()) dlg.dismiss();
                 toast(msg);
-                releaseTaskWake();
                 noticeDone("批量加水印", msg, null);
             });
         });

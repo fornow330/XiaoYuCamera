@@ -1,0 +1,506 @@
+package cc.fornow.camera;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.SurfaceTexture;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMuxer;
+import android.net.Uri;
+import android.opengl.EGL14;
+import android.opengl.EGLConfig;
+import android.opengl.EGLContext;
+import android.opengl.EGLDisplay;
+import android.opengl.EGLSurface;
+import android.opengl.GLES20;
+import android.opengl.GLUtils;
+import android.view.Surface;
+
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * 视频加水印的第二条实现：解码到 GPU 纹理，用 OpenGL 画到编码器的输入 Surface。
+ * 不走 CPU 的 YUV 手工填缓冲，避开各家编码器对 buffer 输入的颜色格式差异，
+ * 这是系统相机类应用的标准做法。
+ */
+public class VideoWatermarkGl {
+
+    private static final String VS =
+            "attribute vec2 aPos;\n" +
+                    "attribute vec2 aTex;\n" +
+                    "varying vec2 vTex;\n" +
+                    "void main(){ gl_Position = vec4(aPos,0,1); vTex = aTex; }\n";
+
+    private static final String FS =
+            "precision mediump float;\n" +
+                    "varying vec2 vTex;\n" +
+                    "uniform sampler2D sTex;\n" +
+                    "uniform float uAlpha;\n" +
+                    "void main(){ vec4 c = texture2D(sTex, vTex); gl_FragColor = vec4(c.rgb, c.a*uAlpha); }\n";
+
+    private static final SimpleDateFormat FMT =
+            new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA);
+
+    private static final int TIMEOUT = 10000;
+    private static final int EGL_RECORDABLE_ANDROID = 0x3142;
+
+    public static void run(Context ctx, Uri src, WmConfig cfg,
+                           AtomicBoolean cancel, VideoWatermark.Callback cb) throws Exception {
+        MediaExtractor ex = new MediaExtractor();
+        MediaCodec dec = null, enc = null;
+        MediaMuxer mux = null;
+        Surface decSurface = null;
+        SurfaceTexture st = null;
+        Egl egl = null;
+        Bitmap wmLayer = null;
+        File cacheFile = null;
+        try {
+            ex.setDataSource(ctx, src, null);
+            int vt = -1;
+            MediaFormat vf = null;
+            for (int i = 0; i < ex.getTrackCount(); i++) {
+                MediaFormat f = ex.getTrackFormat(i);
+                String m = f.getString(MediaFormat.KEY_MIME);
+                if (m != null && m.startsWith("video/")) {
+                    vt = i;
+                    vf = f;
+                    break;
+                }
+            }
+            if (vt < 0) throw new Exception("这个文件里没有视频轨");
+            ex.selectTrack(vt);
+
+            String mime = vf.getString(MediaFormat.KEY_MIME);
+            int sw = vf.getInteger(MediaFormat.KEY_WIDTH);
+            int sh = vf.getInteger(MediaFormat.KEY_HEIGHT);
+            int rot = vf.containsKey(MediaFormat.KEY_ROTATION) ? vf.getInteger(MediaFormat.KEY_ROTATION) : 0;
+            long durUs = vf.containsKey(MediaFormat.KEY_DURATION) ? vf.getLong(MediaFormat.KEY_DURATION) : 0;
+
+            float scale = Math.min(1f, 1280f / (float) Math.max(sw, sh));
+            int outW = Math.max(2, even((int) (sw * scale)));
+            int outH = Math.max(2, even((int) (sh * scale)));
+
+            // ---- 编码器：Surface 输入 ----
+            enc = MediaCodec.createEncoderByType("video/avc");
+            MediaFormat ef = MediaFormat.createVideoFormat("video/avc", outW, outH);
+            ef.setInteger(MediaFormat.KEY_COLOR_FORMAT,
+                    MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+            ef.setInteger(MediaFormat.KEY_BIT_RATE, Math.max(2_000_000, outW * outH / 6));
+            ef.setInteger(MediaFormat.KEY_FRAME_RATE, 30);
+            ef.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+            enc.configure(ef, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            Surface encSurface = enc.createInputSurface();
+            enc.start();
+
+            cacheFile = new File(ctx.getCacheDir(), "wmg_" + System.currentTimeMillis() + ".mp4");
+            mux = new MediaMuxer(cacheFile.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            if (rot == 90 || rot == 180 || rot == 270) {
+                try {
+                    mux.setOrientationHint(rot);
+                } catch (Throwable ignored) {
+                }
+            }
+
+            // ---- EGL + 纹理 ----
+            egl = new Egl(encSurface);
+            int[] tex = new int[1];
+            GLES20.glGenTextures(1, tex, 0);
+            final int texId = tex[0];
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+
+            st = new SurfaceTexture(texId);
+            st.setDefaultBufferSize(sw, sh);
+            final Object lock = new Object();
+            final boolean[] frameReady = {false};
+            st.setOnFrameAvailableListener(s -> {
+                synchronized (lock) {
+                    frameReady[0] = true;
+                    lock.notifyAll();
+                }
+            });
+            decSurface = new Surface(st);
+
+            // ---- 解码器 ----
+            dec = MediaCodec.createDecoderByType(mime);
+            dec.configure(vf, decSurface, null, 0);
+            dec.start();
+
+            // ---- 水印层纹理（按秒重建） ----
+            int[] wmTex = new int[1];
+            GLES20.glGenTextures(1, wmTex, 0);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, wmTex[0]);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+
+            int prog = buildProgram();
+            int aPos = GLES20.glGetAttribLocation(prog, "aPos");
+            int aTex = GLES20.glGetAttribLocation(prog, "aTex");
+            int uTex = GLES20.glGetUniformLocation(prog, "sTex");
+            int uAlpha = GLES20.glGetUniformLocation(prog, "uAlpha");
+
+            FloatBuffer posBuf = FloatBuffer.allocate(8);
+            FloatBuffer texBuf = FloatBuffer.allocate(8);
+
+            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            Bitmap logo = LogoStore.load(ctx);
+            String lastText = null;
+            long lastStamp = Long.MIN_VALUE;
+            long basePts = -1, lastPts = -1;
+            int frames = 0;
+            boolean eos = false;
+            long lastWmSec = Long.MIN_VALUE / 2;
+
+            while (!eos) {
+                if (cancel != null && cancel.get()) throw new Exception("已取消");
+                int idx = dec.dequeueOutputBuffer(info, TIMEOUT);
+                if (idx >= 0) {
+                    boolean isEnd = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+                    boolean hasPic = info.size != 0;
+                    dec.releaseOutputBuffer(idx, hasPic);
+                    if (hasPic) {
+                        synchronized (lock) {
+                            long until = System.currentTimeMillis() + 3000;
+                            while (!frameReady[0] && System.currentTimeMillis() < until) {
+                                try {
+                                    lock.wait(until - System.currentTimeMillis());
+                                } catch (InterruptedException ignored) {
+                                }
+                            }
+                            frameReady[0] = false;
+                        }
+                        st.updateTexImage();
+                        float[] tr = new float[16];
+                        st.getTransformMatrix(tr);
+
+                        long stamp = info.presentationTimeUs / 1_000_000L;
+                        if (stamp != lastStamp) {
+                            lastStamp = stamp;
+                            lastText = FMT.format(new Date());
+                        }
+                        if (wmLayer == null) {
+                            wmLayer = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
+                            lastWmSec = Long.MIN_VALUE / 2;
+                        }
+                        if (lastWmSec != stamp && wmLayer != null) {
+                            lastWmSec = stamp;
+                            drawWatermarkLayer(wmLayer, outW, outH, rot, cfg, logo, lastText);
+                            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, wmTex[0]);
+                            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, wmLayer, 0);
+                        }
+
+                        // 视频帧：按 SurfaceTexture 的变换矩阵校正方向与裁剪
+                        Matrix mtx = new Matrix();
+                        mtx.setValues(new float[]{tr[0], tr[4], tr[12], tr[1], tr[5], tr[13], tr[3], tr[7], tr[15]});
+                        float[] tcs = {0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f};
+                        mtx.mapPoints(tcs);
+
+                        long pts = info.presentationTimeUs;
+                        if (basePts < 0) basePts = pts;
+                        pts -= basePts;
+                        if (pts <= lastPts) pts = lastPts + 1_000;
+                        lastPts = pts;
+
+                        GLES20.glViewport(0, 0, outW, outH);
+                        GLES20.glClearColor(0f, 0f, 0f, 1f);
+                        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+                        GLES20.glUseProgram(prog);
+
+                        // 第一层：视频
+                        GLES20.glDisable(GLES20.GL_BLEND);
+                        fillQuad(posBuf, texBuf, tcs);
+                        bindAttr(aPos, aTex, posBuf, texBuf);
+                        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId);
+                        GLES20.glUniform1i(uTex, 0);
+                        GLES20.glUniform1f(uAlpha, 1f);
+                        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+
+                        // 第二层：水印（透明叠加）
+                        GLES20.glEnable(GLES20.GL_BLEND);
+                        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+                        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, wmTex[0]);
+                        GLES20.glUniform1f(uAlpha, 1f);
+                        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+                        GLES20.glDisable(GLES20.GL_BLEND);
+
+                        egl.setPresentationTime(pts * 1000L);
+                        egl.swap();
+
+                        frames++;
+                        if (durUs > 0) {
+                            int pct = (int) Math.min(99, (info.presentationTimeUs * 100) / durUs);
+                            cb.onProgress(pct, "已处理 " + pct + "%");
+                        }
+                    }
+                    if (isEnd) eos = true;
+                } else if (idx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    // 忽略，尺寸已按源算好
+                }
+            }
+
+            // ---- 结束编码 ----
+            enc.signalEndOfInputStream();
+            if (wmLayer != null) {
+                wmLayer.recycle();
+                wmLayer = null;
+            }
+
+            int vtOut = -1;
+            boolean started = false;
+            MediaCodec.BufferInfo outInfo = new MediaCodec.BufferInfo();
+            boolean encEos = false;
+            while (!encEos) {
+                int oi = enc.dequeueOutputBuffer(outInfo, TIMEOUT);
+                if (oi >= 0) {
+                    if ((outInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+                        if (!started) {
+                            MediaFormat f2 = enc.getOutputFormat();
+                            vtOut = mux.addTrack(f2);
+                            mux.start();
+                            started = true;
+                        }
+                    } else if (outInfo.size > 0) {
+                        if (!started) {
+                            MediaFormat f2 = enc.getOutputFormat();
+                            vtOut = mux.addTrack(f2);
+                            mux.start();
+                            started = true;
+                        }
+                        ByteBuffer bb = enc.getOutputBuffer(oi);
+                        if (bb != null) {
+                            bb.position(outInfo.offset);
+                            bb.limit(outInfo.offset + outInfo.size);
+                            MediaCodec.BufferInfo clean = new MediaCodec.BufferInfo();
+                            clean.set(outInfo.offset, outInfo.size, outInfo.presentationTimeUs, 0);
+                            mux.writeSampleData(vtOut, bb, clean);
+                        }
+                    }
+                    enc.releaseOutputBuffer(oi, false);
+                    if ((outInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) encEos = true;
+                } else if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    if (!started) {
+                        MediaFormat f2 = enc.getOutputFormat();
+                        vtOut = mux.addTrack(f2);
+                        mux.start();
+                        started = true;
+                    }
+                }
+            }
+
+            if (frames == 0) throw new Exception("这段视频没解出画面，换一段试试");
+            if (!started) throw new Exception("编码器没有输出画面");
+
+            mux.stop();
+            MediaMuxer done = mux;
+            mux = null;
+            done.release();
+
+            String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                    .format(new Date()) + ".mp4";
+            Uri outUri = VideoWatermark.publishPublic(ctx, cacheFile, name);
+            File f = cacheFile;
+            cacheFile = null;
+            f.delete();
+            cb.onDone(true, "视频已保存：" + frames + " 帧，在 相片/小羽水印相机", outUri);
+        } finally {
+            if (wmLayer != null && !wmLayer.isRecycled()) wmLayer.recycle();
+            if (st != null) st.release();
+            if (decSurface != null) decSurface.release();
+            if (egl != null) egl.release();
+            if (enc != null) {
+                try {
+                    enc.stop();
+                } catch (Throwable ignored) {
+                }
+                try {
+                    enc.release();
+                } catch (Throwable ignored) {
+                }
+            }
+            if (dec != null) {
+                try {
+                    dec.stop();
+                } catch (Throwable ignored) {
+                }
+                try {
+                    dec.release();
+                } catch (Throwable ignored) {
+                }
+            }
+            if (mux != null) {
+                try {
+                    mux.stop();
+                } catch (Throwable ignored) {
+                }
+                try {
+                    mux.release();
+                } catch (Throwable ignored) {
+                }
+            }
+            try {
+                ex.release();
+            } catch (Throwable ignored) {
+            }
+            if (cacheFile != null) {
+                //noinspection ResultOfMethodCallIgnored
+                cacheFile.delete();
+            }
+        }
+    }
+
+    /** 把水印画到透明层上；画面带旋转元数据，这里先反向转，播放器转回来才正立 */
+    private static void drawWatermarkLayer(Bitmap layer, int outW, int outH, int rot,
+                                           WmConfig cfg, Bitmap logo, String time) {
+        Canvas c = new Canvas(layer);
+        c.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR);
+        c.save();
+        if (rot == 90) {
+            c.translate(0, outH);
+            c.rotate(-90);
+            Watermark.draw(c, outH, outW, cfg, logo, time);
+        } else if (rot == 270) {
+            c.translate(outW, 0);
+            c.rotate(90);
+            Watermark.draw(c, outH, outW, cfg, logo, time);
+        } else if (rot == 180) {
+            c.translate(outW, outH);
+            c.rotate(180);
+            Watermark.draw(c, outW, outH, cfg, logo, time);
+        } else {
+            Watermark.draw(c, outW, outH, cfg, logo, time);
+        }
+        c.restore();
+    }
+
+    private static void fillQuad(FloatBuffer pos, FloatBuffer tex, float[] tcs) {
+        pos.clear();
+        pos.put(-1f).put(-1f);
+        pos.put(1f).put(-1f);
+        pos.put(-1f).put(1f);
+        pos.put(1f).put(1f);
+        pos.position(0);
+        tex.clear();
+        tex.put(tcs[0]).put(tcs[1]);
+        tex.put(tcs[2]).put(tcs[3]);
+        tex.put(tcs[4]).put(tcs[5]);
+        tex.put(tcs[6]).put(tcs[7]);
+        tex.position(0);
+    }
+
+    private static void bindAttr(int aPos, int aTex, FloatBuffer pos, FloatBuffer tex) {
+        GLES20.glEnableVertexAttribArray(aPos);
+        GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 0, pos);
+        GLES20.glEnableVertexAttribArray(aTex);
+        GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 0, tex);
+    }
+
+    private static int buildProgram() throws Exception {
+        int vs = compile(GLES20.GL_VERTEX_SHADER, VS);
+        int fs = compile(GLES20.GL_FRAGMENT_SHADER, FS);
+        int p = GLES20.glCreateProgram();
+        GLES20.glAttachShader(p, vs);
+        GLES20.glAttachShader(p, fs);
+        GLES20.glLinkProgram(p);
+        int[] ok = new int[1];
+        GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0);
+        if (ok[0] != GLES20.GL_TRUE) throw new Exception("着色器链接失败：" + GLES20.glGetProgramInfoLog(p));
+        GLES20.glDeleteShader(vs);
+        GLES20.glDeleteShader(fs);
+        return p;
+    }
+
+    private static int compile(int type, String src) throws Exception {
+        int s = GLES20.glCreateShader(type);
+        GLES20.glShaderSource(s, src);
+        GLES20.glCompileShader(s);
+        int[] ok = new int[1];
+        GLES20.glGetShaderiv(s, GLES20.GL_COMPILE_STATUS, ok, 0);
+        if (ok[0] != GLES20.GL_TRUE) throw new Exception("着色器编译失败：" + GLES20.glGetShaderInfoLog(s));
+        return s;
+    }
+
+    private static int even(int v) {
+        return v % 2 == 0 ? v : v - 1;
+    }
+
+    /** 一小段 EGL 封装：目标就是编码器的输入 Surface */
+    private static final class Egl {
+        private EGLDisplay dpy = EGL14.EGL_NO_DISPLAY;
+        private EGLContext ctx = EGL14.EGL_NO_CONTEXT;
+        private EGLSurface surf = EGL14.EGL_NO_SURFACE;
+
+        Egl(Surface window) throws Exception {
+            dpy = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+            int[] ver = new int[2];
+            if (!EGL14.eglInitialize(dpy, ver, 0, ver, 1)) throw new Exception("EGL 初始化失败");
+            int[] attr = {
+                    EGL14.EGL_RED_SIZE, 8,
+                    EGL14.EGL_GREEN_SIZE, 8,
+                    EGL14.EGL_BLUE_SIZE, 8,
+                    EGL14.EGL_ALPHA_SIZE, 8,
+                    EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                    EGL_RECORDABLE_ANDROID, 1,
+                    EGL14.EGL_NONE
+            };
+            EGLConfig[] cfgs = new EGLConfig[1];
+            int[] num = new int[1];
+            if (!EGL14.eglChooseConfig(dpy, attr, 0, cfgs, 0, 1, num, 0) || num[0] <= 0) {
+                throw new Exception("找不到可用的 EGL 配置");
+            }
+            int[] cattr = {EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE};
+            ctx = EGL14.eglCreateContext(dpy, cfgs[0], EGL14.EGL_NO_CONTEXT, cattr, 0);
+            int[] sattr = {EGL14.EGL_NONE};
+            surf = EGL14.eglCreateWindowSurface(dpy, cfgs[0], window, sattr, 0);
+            if (ctx == null || ctx == EGL14.EGL_NO_CONTEXT) throw new Exception("EGL 上下文创建失败");
+            if (surf == null || surf == EGL14.EGL_NO_SURFACE) throw new Exception("EGL 画面创建失败");
+            if (!EGL14.eglMakeCurrent(dpy, surf, surf, ctx)) throw new Exception("EGL 绑定失败");
+        }
+
+        void setPresentationTime(long ns) {
+            EGLExtPresentationTime.set(dpy, surf, ns);
+        }
+
+        void swap() {
+            EGL14.eglSwapBuffers(dpy, surf);
+        }
+
+        void release() {
+            try {
+                EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE,
+                        EGL14.EGL_NO_CONTEXT);
+                if (surf != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(dpy, surf);
+                if (ctx != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(dpy, ctx);
+                EGL14.eglTerminate(dpy);
+            } catch (Throwable ignored) {
+            }
+            dpy = EGL14.EGL_NO_DISPLAY;
+            ctx = EGL14.EGL_NO_CONTEXT;
+            surf = EGL14.EGL_NO_SURFACE;
+        }
+    }
+
+    /** 单独抽出来方便平台判断 */
+    private static final class EGLExtPresentationTime {
+        static void set(EGLDisplay dpy, EGLSurface surf, long ns) {
+            android.opengl.EGLExt.eglPresentationTimeANDROID(dpy, surf, ns);
+        }
+    }
+}

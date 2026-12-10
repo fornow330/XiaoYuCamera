@@ -1,9 +1,9 @@
 {
-  "versionCode": 99,
-  "versionName": "1.0.97",
+  "versionCode": 100,
+  "versionName": "1.0.98",
   "appName": "小羽水印相机",
-  "notes": "1. 修：视频成品打不开的根因——编码器参数集(SPS/PPS)被跳过又没补进封装头，播放器根本没参数可解码；现在从配置样本里解析出来补上\n2. 修：写样本时把 EOS/关键帧标记一起交给了封装器，会写坏索引；现在只用干净的时间戳和长度\n3. 新：自检不过时自动把音轨摘掉重封装一次，多数播放器是被坏音轨卡住的，摘掉就能播\n4. 改：后台处理失败同样弹结果框，回到 App 也能看到失败原因",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.97.apk",
+  "notes": "1. 换方案：视频加水印改走 OpenGL 显卡管线——解码画面直接进 GPU 纹理，叠完水印交给编码器的输入画面，不再手工拼 YUV 字节，从根上绕开各机型编码器对 CPU 输入的颜色格式差异\n2. 新：第二条独立实现，GPU 这条万一失败会自动退回原来的 CPU 路径，两条都失败才报错\n3. 改：先只保视频能正常打开，音轨暂时不并（音轨封装是打不开的常见元凶），后续再补\n4. 修：后台处理完成/失败都一定留记录，界面被系统回收后重新打开也会补弹结果框\n5. 修：写样本时不改偏移量，避免封装器把数据读到错位",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.98.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1170678
+  "size": 1174774
 }

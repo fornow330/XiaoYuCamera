@@ -40,6 +40,8 @@ public class VideoWatermark {
     }
 
     private static final int MAX_SIDE = 1280;
+    /** 音轨封装在这台机器上有风险，先只保证视频能打开 */
+    private static final boolean KEEP_AUDIO = false;
     private static final int TIMEOUT = 12000;
 
     public static void run(Context ctx, Uri src, WmConfig cfg, Callback cb) {
@@ -48,11 +50,30 @@ public class VideoWatermark {
 
     public static void run(Context ctx, Uri src, WmConfig cfg,
                           java.util.concurrent.atomic.AtomicBoolean cancel, Callback cb) {
+        Throwable first = null;
+        try {
+            // 优先走 GL 管线（GPU 绘制 + 编码器 Surface 输入），这是最稳的一条路
+            VideoWatermarkGl.run(ctx, src, cfg, cancel, cb);
+            return;
+        } catch (Throwable t) {
+            first = t;
+            if (cancel != null && cancel.get()) {
+                cb.onDone(false, "视频加水印失败：" + t.getMessage(), null);
+                return;
+            }
+        }
         try {
             doRun(ctx, src, cfg, cancel, cb);
-        } catch (Throwable t) {
-            cb.onDone(false, "视频加水印失败：" + t.getMessage(), null);
+        } catch (Throwable t2) {
+            String m = t2.getMessage();
+            if (first != null && first.getMessage() != null
+                    && (m == null || m.isEmpty())) m = first.getMessage();
+            cb.onDone(false, "视频加水印失败：" + m, null);
         }
+    }
+
+    static Uri publishPublic(Context ctx, File f, String name) throws Exception {
+        return publish(ctx, f, name);
     }
 
     private static byte[] concat(byte[] a, byte[] b) {
@@ -294,7 +315,7 @@ public class VideoWatermark {
                 MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
 
         int aTrackOut = -1;
-        if (aFmt != null) {
+        if (KEEP_AUDIO && aFmt != null) {
             try {
                 aTrackOut = mux.addTrack(aFmt);
             } catch (Throwable t) {
@@ -427,7 +448,7 @@ public class VideoWatermark {
                         bb.position(info.offset);
                         bb.limit(info.offset + info.size);
                         MediaCodec.BufferInfo clean = new MediaCodec.BufferInfo();
-                        clean.set(0, info.size, pts, 0);
+                        clean.set(info.offset, info.size, pts, 0);
                         mux.writeSampleData(vTrackOut, bb, clean);
                     }
                 }
@@ -441,7 +462,7 @@ public class VideoWatermark {
         if (frames == 0) throw new Exception("这段视频没解出画面，换一段试试");
 
         // ---------- 搬运音频 ----------
-        if (aFmt != null && muxStarted) {
+        if (KEEP_AUDIO && aFmt != null && muxStarted) {
             long baseA = -1;
             ByteBuffer aBuf = ByteBuffer.allocate(256 * 1024);
             while (true) {
@@ -467,7 +488,8 @@ public class VideoWatermark {
                 useFile = noAudio;
             } else {
                 if (noAudio != null) noAudio.delete();
-                throw new Exception("这台机器的编码器输出异常，生成的视频打不开");
+                long kb = cacheFile.length() / 1024;
+                throw new Exception("成品校验不通过（" + frames + " 帧 / " + kb + "KB），这台机器的编码器输出异常");
             }
         }
 
