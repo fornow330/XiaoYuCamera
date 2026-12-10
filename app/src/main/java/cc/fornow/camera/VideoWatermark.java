@@ -52,8 +52,7 @@ public class VideoWatermark {
                           java.util.concurrent.atomic.AtomicBoolean cancel, Callback cb) {
         Throwable first = null;
         try {
-            // 优先走 GL 管线（GPU 绘制 + 编码器 Surface 输入），这是最稳的一条路
-            VideoWatermarkGl.run(ctx, src, cfg, cancel, cb);
+            doRun(ctx, src, cfg, cancel, cb);
             return;
         } catch (Throwable t) {
             first = t;
@@ -63,12 +62,15 @@ public class VideoWatermark {
             }
         }
         try {
-            doRun(ctx, src, cfg, cancel, cb);
+            // CPU 那条不行再试 GPU 管线
+            VideoWatermarkGl.run(ctx, src, cfg, cancel, cb);
         } catch (Throwable t2) {
             String m = t2.getMessage();
             if (first != null && first.getMessage() != null
                     && (m == null || m.isEmpty())) m = first.getMessage();
-            cb.onDone(false, "视频加水印失败：" + m, null);
+            String both = (first != null && first.getMessage() != null)
+                    ? ("两条路径都失败：" + first.getMessage() + " / " + m) : m;
+            cb.onDone(false, "视频加水印失败：" + both, null);
         }
     }
 
@@ -476,6 +478,16 @@ public class VideoWatermark {
                 ai.flags = 0;
                 if (aTrackOut >= 0) mux.writeSampleData(aTrackOut, aBuf, ai);
                 aEx.advance();
+            }
+        }
+
+        // 必须先把封装器收尾（写 moov、落盘），否则文件只剩一个头，自检必然说打不开
+        if (muxStarted) {
+            try {
+                mux.stop();
+            } finally {
+                mux.release();
+                mux = null;
             }
         }
 

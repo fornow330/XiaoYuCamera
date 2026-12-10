@@ -192,7 +192,7 @@ public class VideoWatermarkGl {
                     } catch (InterruptedException e) {
                         return;
                     }
-                    if (System.currentTimeMillis() - beat > 30000) {
+                    if (System.currentTimeMillis() - beat > 15000) {
                         // 卡在不可中断的调用里：直接停掉编解码器，让主线程抛出来好回退
                         try {
                             if (decRef != null) decRef.stop();

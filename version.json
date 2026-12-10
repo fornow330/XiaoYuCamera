@@ -1,9 +1,9 @@
 {
-  "versionCode": 102,
-  "versionName": "1.0.100",
+  "versionCode": 103,
+  "versionName": "1.0.101",
   "appName": "小羽水印相机",
-  "notes": "1. 修：不再盲等解码帧——没等到新画面就不去调纹理更新，避开在等帧上死等\n2. 新：独立看门狗线程，30 秒没新帧就直接掐掉编解码器，强制跳出阻塞调用，转 CPU 路径或给出明确原因\n3. 新：全程记录当前步骤，卡住时提示会写成「卡在「建立显卡连接」/「等解码器出画面」这类具体位置，方便一眼定位\n4. 保留：每帧抽走编码器输出、编码尺寸 16 对齐、视频暂不并音轨",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.100.apk",
+  "notes": "1. 找到真正的根因：成品自检放在了封装器收尾之前——文件这时候只有个空头（就是那个 3KB），当然判「打不开」，于是辛苦做出来的视频被当垃圾扔掉。现在先让封装器写完 moov 落盘，再自检\n2. 改顺序：先走原来的 CPU 渲染路径（现在自检口径正确了），它不行再试 GPU 那条\n3. GPU 路径看门狗由 30 秒缩到 15 秒，少等\n4. 失败时会把两条路径各自的原因一起报出来，方便定位",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.101.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1178870
 }
