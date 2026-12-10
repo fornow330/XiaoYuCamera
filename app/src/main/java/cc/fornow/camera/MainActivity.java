@@ -1181,13 +1181,23 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void switchCamera() {
         camFront = !camFront;
+        torchOffQuiet();
         if (cameraProvider != null) {
             cameraProvider.unbindAll();
+            camera = null;
             imageCapture = null;
             previewUseCase = null;
             startCamera();
         }
         toast(camFront ? "前置摄像头" : "后置摄像头");
+    }
+
+    /** 解绑相机前先关手电：不然切页面/切前后摄的空档里手电还亮着，白耗电还刺眼 */
+    private void torchOffQuiet() {
+        try {
+            if (camera != null) camera.getCameraControl().enableTorch(false);
+        } catch (Throwable ignored) {
+        }
     }
 
     /** 双指缩放画面（0.5x ~ 相机上限） */
@@ -1607,6 +1617,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
      */
     private void releaseCameraForOtherPage() {
         if (cameraProvider == null && camera == null) return;
+        torchOffQuiet();
         try {
             if (cameraProvider != null) cameraProvider.unbindAll();
         } catch (Throwable ignored) {
@@ -1640,6 +1651,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                             preview, imageCapture);
                     applyFlash();
                 } catch (Throwable t) {
+                    // 绑定失败要把占位的 use case 清掉，否则下次 startCamera 会以为"已经启动"直接返回
+                    camera = null;
+                    imageCapture = null;
+                    previewUseCase = null;
                     toast("相机启动失败：" + t.getMessage());
                 }
             }, command -> runOnUiThread(command));

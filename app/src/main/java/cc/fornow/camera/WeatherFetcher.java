@@ -67,7 +67,19 @@ public class WeatherFetcher {
     }
 
     /** 经纬度 + 海拔的文字，取不到返回空串 */
+    private static String geoCache;
+    private static long geoCacheAt;
+
     public static String geoText(Context ctx) {
+        // 快门手感优先：3 秒内的定位文本直接复用，不再每次挨个查三个 provider
+        long now = System.currentTimeMillis();
+        if (geoCache != null && now - geoCacheAt < 3000) return geoCache;
+        geoCacheAt = now;
+        geoCache = geoTextNow(ctx);
+        return geoCache;
+    }
+
+    private static String geoTextNow(Context ctx) {
         try {
             if (!hasPermission(ctx)) return "";
             Location l = lastLocation(ctx);
