@@ -26,6 +26,14 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageCapture;
+import androidx.camera.video.FileOutputOptions;
+import androidx.camera.video.PendingRecording;
+import androidx.camera.video.Quality;
+import androidx.camera.video.QualitySelector;
+import androidx.camera.video.Recorder;
+import androidx.camera.video.Recording;
+import androidx.camera.video.VideoCapture;
+import androidx.camera.video.VideoRecordEvent;
 import androidx.camera.core.ImageCaptureException;
 import androidx.camera.core.Preview;
 import androidx.camera.lifecycle.ProcessCameraProvider;
@@ -402,8 +410,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         topBar.addView(flashBtn, new LinearLayout.LayoutParams(d(38), d(38)));
         gridBtn = camToolButton("▦", v -> toggleGrid());
         comboBtn = camToolButton("拼3", v -> toggleCombo());
+        motionBtn = camToolButton("过程", v -> toggleMotion());
         topBar.addView(gridBtn);
         topBar.addView(comboBtn);
+        topBar.addView(motionBtn);
         rotTargets.add(gridBtn);
         rotTargets.add(comboBtn);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP);
@@ -898,6 +908,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     @Override
     protected void onPause() {
+        stopMotionQuiet();
         appForeground = false;
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE);
         super.onPause();
@@ -1089,8 +1100,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private FrameLayout previewGravityHolder;
     private android.view.OrientationEventListener orientListener;
     private FlashIcon flashBtn;
-    private TextView gridBtn, comboBtn;
+    private TextView gridBtn, comboBtn, motionBtn;
     private boolean comboMode = false;
+
+    /* ---- 过程记录：录一小段现场视频，录完自动走视频加水印 ---- */
+    private VideoCapture<Recorder> videoCapture;
+    private Recording motionRec;
+    /** 这台机器的相机组合不了「预览+拍照+录像」，过程记录就整体关掉 */
+    private boolean motionUnsupported = false;
+    private Runnable motionAutoStop;
+    private static final int MOTION_MAX_MS = 15000;
     private final java.util.List<Bitmap> comboBuf = new java.util.ArrayList<>();
     private static final int COMBO_COUNT = 3;
     private DrawLayer drawLayer;
@@ -1234,6 +1253,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void switchCamera() {
+        stopMotionQuiet();
         camFront = !camFront;
         torchOffQuiet();
         if (cameraProvider != null) {
@@ -1394,6 +1414,92 @@ public class MainActivity extends Activity implements LifecycleOwner {
         cfg.save(this);
         camGrid.setVisibility(cfg.gridOn ? View.VISIBLE : View.GONE);
         gridBtn.setTextColor(cfg.gridOn ? 0xFF7FB4FF : 0xDDFFFFFF);
+    }
+
+    /** 点一下开始记录，再点一下提前结束；最长 15 秒自动停 */
+    private void toggleMotion() {
+        if (motionRec != null) {
+            try {
+                motionRec.stop();
+            } catch (Throwable ignored) { }
+            tip("结束记录，正在合成…");
+            return;
+        }
+        if (imageCapture == null) {
+            tip("相机还没准备好，稍等一下");
+            return;
+        }
+        if (videoCapture == null) {
+            tip(motionUnsupported ? "这台设备的相机组合不支持录像" : "录像还没准备好，稍等一下");
+            return;
+        }
+        final File out = new File(getCacheDir(), "motion_" + System.currentTimeMillis() + ".mp4");
+        try {
+            FileOutputOptions fo = new FileOutputOptions.Builder(out).build();
+            PendingRecording pr = videoCapture.getOutput().prepareRecording(this, fo);
+            if (motionBtn != null) {
+                motionBtn.setText("停");
+                motionBtn.setTextColor(0xFFFF6B6B);
+            }
+            tip("记录中，再点一下「停」可提前结束");
+            final Recording rec = pr.start(io, event -> {
+                if (event instanceof VideoRecordEvent.Finalize) {
+                    final VideoRecordEvent.Finalize fin = (VideoRecordEvent.Finalize) event;
+                    main.post(() -> {
+                        resetMotionBtn();
+                        motionRec = null;
+                        if (motionAutoStop != null) {
+                            main.removeCallbacks(motionAutoStop);
+                            motionAutoStop = null;
+                        }
+                        if (fin.hasError()) {
+                            tip("录制失败（错误码 " + fin.getError() + "），这次没出片");
+                            if (out.exists()) out.delete();
+                            return;
+                        }
+                        Uri u = fin.getOutputResults().getOutputUri();
+                        if (u == null) {
+                            tip("录制没有生成文件");
+                            return;
+                        }
+                        tip("录像完成，正在加水印");
+                        runVideoWatermark(u);
+                    });
+                }
+            });
+            motionRec = rec;
+            motionAutoStop = () -> {
+                if (motionRec != null) {
+                    try { motionRec.stop(); } catch (Throwable ignored) { }
+                }
+            };
+            main.postDelayed(motionAutoStop, MOTION_MAX_MS);
+        } catch (Throwable t) {
+            resetMotionBtn();
+            motionRec = null;
+            tip("录像启动失败：" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()));
+        }
+    }
+
+    /** 切相机、离开相机页、退到后台时把正在录的收掉，别让一段录像丢在半路 */
+    private void stopMotionQuiet() {
+        if (motionAutoStop != null) {
+            main.removeCallbacks(motionAutoStop);
+            motionAutoStop = null;
+        }
+        if (motionRec != null) {
+            try {
+                motionRec.stop();
+            } catch (Throwable ignored) { }
+        }
+        resetMotionBtn();
+    }
+
+    private void resetMotionBtn() {
+        if (motionBtn != null) {
+            motionBtn.setText("过程");
+            motionBtn.setTextColor(0xDDFFFFFF);
+        }
     }
 
     private void toggleCombo() {
@@ -1670,6 +1776,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
      * 回来后 ensureCamera 会重新绑上。
      */
     private void releaseCameraForOtherPage() {
+        stopMotionQuiet();
         if (cameraProvider == null && camera == null) return;
         torchOffQuiet();
         try {
@@ -1700,9 +1807,33 @@ public class MainActivity extends Activity implements LifecycleOwner {
                             .setTargetRotation(rotation)
                             .build();
                     cameraProvider.unbindAll();
-                    camera = cameraProvider.bindToLifecycle(MainActivity.this,
-                            camFront ? CameraSelector.DEFAULT_FRONT_CAMERA : CameraSelector.DEFAULT_BACK_CAMERA,
-                            preview, imageCapture);
+                    final androidx.camera.core.CameraSelector sel = camFront
+                            ? CameraSelector.DEFAULT_FRONT_CAMERA : CameraSelector.DEFAULT_BACK_CAMERA;
+                    if (!motionUnsupported && videoCapture == null) {
+                        videoCapture = VideoCapture.withOutput(new Recorder.Builder()
+                                .setQualitySelector(QualitySelector.from(Quality.HD,
+                                        androidx.camera.video.FallbackStrategy
+                                                .lowerQualityOrHigherThan(Quality.SD)))
+                                .build());
+                    }
+                    androidx.camera.core.Camera cam;
+                    if (videoCapture != null) {
+                        try {
+                            // 预览 + 拍照 + 录像三路；有些机型组合不了，退了就当没有过程记录
+                            cam = cameraProvider.bindToLifecycle(MainActivity.this, sel,
+                                    preview, imageCapture, videoCapture);
+                        } catch (Throwable t3) {
+                            cameraProvider.unbindAll();
+                            videoCapture = null;
+                            motionUnsupported = true;
+                            cam = cameraProvider.bindToLifecycle(MainActivity.this, sel,
+                                    preview, imageCapture);
+                        }
+                    } else {
+                        cam = cameraProvider.bindToLifecycle(MainActivity.this, sel,
+                                preview, imageCapture);
+                    }
+                    camera = cam;
                     applyFlash();
                     // 后台把经纬度算好，快门按下时直接取，不用等定位查询
                     warmGeo();
@@ -2191,6 +2322,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         showTaskTip("正在批量加水印 0/" + uris.size(), () -> {
             if (!isFinishing() && !isDestroyed() && !dlg.isShowing()) dlg.show();
         });
+        final java.util.List<Uri> made = new java.util.ArrayList<>();
         bulkExec.execute(() -> {
             int ok = 0, fail = 0;
             for (int i = 0; i < uris.size(); i++) {
@@ -2219,8 +2351,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
                         + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(d)
                         + "_b" + (i + 1) + ".jpg";
                 try {
-                    if (ImageSaver.saveJpeg(this, m, name, 94, albumSubDir())) ok++;
-                    else fail++;
+                    Uri got = ImageSaver.saveJpegUri(this, m, name, 94, albumSubDir());
+                    if (got != null) {
+                        ok++;
+                        made.add(got);
+                    } else fail++;
                 } catch (Throwable t) {
                     fail++;
                 }
@@ -2251,8 +2386,61 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 if (dlg.isShowing()) dlg.dismiss();
                 toast(msg);
                 noticeDone("批量加水印", msg, null);
+                if (made.size() >= 2) askReport(new java.util.ArrayList<>(made));
             });
         });
+    }
+
+    /** 批量出图完顺手问一句要不要排 PDF：不给就什么都不做 */
+    private void askReport(final java.util.List<Uri> made) {
+        if (isFinishing() || isDestroyed()) return;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("这批照片已打好水印")
+                .setMessage("顺手排一份 PDF 报告？" + made.size() + " 张，带封面和每张一页。")
+                .setPositiveButton("生成报告", (d, w) -> genReport(made))
+                .setNegativeButton("不用", null)
+                .show();
+    }
+
+    private void genReport(final java.util.List<Uri> made) {
+        holdTaskWake("小羽水印:报告");
+        showTaskTip("正在排 PDF 报告…", () -> { });
+        final WmConfig snap = cfg.copy();
+        bulkExec.execute(() -> {
+            String msg;
+            Uri out = null;
+            try {
+                PdfReport.Result r = PdfReport.generate(MainActivity.this, snap, made,
+                        ReportMeta.load(MainActivity.this));
+                out = r.uri;
+                msg = "报告已生成：" + r.pages + " 页，在 下载/小羽水印相机";
+            } catch (Throwable t) {
+                msg = "生成失败：" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
+            }
+            final String m = msg;
+            final Uri u = out;
+            main.post(() -> {
+                releaseTaskWake();
+                if (isFinishing() || isDestroyed()) {
+                    pendingDoneGlobal = new String[]{"PDF 报告", m};
+                    return;
+                }
+                toast(m);
+                noticeDone("PDF 报告", m, null);
+                if (u != null) openReport(u);
+            });
+        });
+    }
+
+    private void openReport(Uri u) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(u, "application/pdf");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            toast("没有能打开 PDF 的应用，去 下载/小羽水印相机 里找");
+        }
     }
 
     private void pickLogo() {

@@ -25,7 +25,16 @@ public class ImageSaver {
     /** subDir：相对「小羽水印相机」的子目录，一般就是项目简称 */
     public static boolean saveJpeg(Context ctx, Bitmap bmp, String fileName, int quality, String subDir)
             throws Exception {
-        if (bmp == null || bmp.isRecycled()) return false;
+        return saveJpegUri(ctx, bmp, fileName, quality, subDir) != null;
+    }
+
+    /**
+     * 同 saveJpeg，但把写进去的那张图返回出来（批量出图后接着排 PDF 要用）。
+     * 失败返回 null。
+     */
+    public static Uri saveJpegUri(Context ctx, Bitmap bmp, String fileName, int quality, String subDir)
+            throws Exception {
+        if (bmp == null || bmp.isRecycled()) return null;
         String folder = (subDir == null || subDir.trim().isEmpty()) ? ALBUM : ALBUM + "/" + subDir;
 
         if (Build.VERSION.SDK_INT >= 29) {
@@ -35,7 +44,7 @@ public class ImageSaver {
             v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + folder);
             v.put(MediaStore.Images.Media.IS_PENDING, 1);
             Uri uri = ctx.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
-            if (uri == null) return false;
+            if (uri == null) return null;
             boolean done = false;
             try {
                 OutputStream os = ctx.getContentResolver().openOutputStream(uri);
@@ -52,10 +61,10 @@ public class ImageSaver {
                 ctx.getContentResolver().update(uri, finish, null, null);
                 if (!done) ctx.getContentResolver().delete(uri, null, null);
             }
-            return done;
+            return done ? uri : null;
         } else {
             File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), folder);
-            if (!dir.exists() && !dir.mkdirs()) return false;
+            if (!dir.exists() && !dir.mkdirs()) return null;
             // 连拍同秒会重名，老系统这里会直接覆盖掉上一张，撞名就加序号
             File f = new File(dir, fileName);
             if (f.exists()) {
@@ -85,7 +94,7 @@ public class ImageSaver {
             }
             MediaScannerConnection.scanFile(ctx, new String[]{f.getAbsolutePath()},
                     new String[]{"image/jpeg"}, null);
-            return true;
+            return Uri.fromFile(f);
         }
     }
 

@@ -1,9 +1,9 @@
 {
-  "versionCode": 122,
-  "versionName": "1.0.120",
+  "versionCode": 123,
+  "versionName": "1.0.121",
   "appName": "小羽水印相机",
-  "notes": "1. 修天气描述和温度可能对不上：原来天气代码存在一个共用的静态变量里，两次刷新同时跑时，后一次可能读到前一次的代码，水印上会出现「暴雨 22℃」这种组合。现在温度与代码一次取回，不再共享状态\n2. 快门不再现场查定位：坐标改成后台提前算好（进入相机、每次拍完各预热一次），按快门时直接读缓存。以前每一张都要在主线程挨个查 GPS/网络/被动三个定位源，工地现场信号弱时快门会明显迟滞\n3. io 线程池只留给拍照和存盘，坐标预热单开线程，不和拍照抢线程",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.120.apk",
+  "notes": "【新增】过程记录：相机页顶栏多了「过程」按钮，点一下开始录一段现场视频（最长 15 秒，再点一下可提前结束），录完自动接着做视频加水印，成品直接进相册和台账。适合记录浇筑、吊装、隐蔽验收这类有过程的活儿，比一张静态照片更说明问题。\n【新增】批量出图后顺手排 PDF：在「批量」里一次套水印完成后，会问一句要不要把这一批直接排成 PDF 报告（带封面和每张一页），一份文件就能交给监理。\n【说明】过程记录不带声音，所以不需要录音权限；手机不支持「预览+拍照+录像」三路组合时会自动退回到原来的两路，按钮会提示不支持。",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.121.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1179490
+  "size": 1179494
 }
