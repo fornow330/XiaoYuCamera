@@ -1,9 +1,9 @@
 {
-  "versionCode": 100,
-  "versionName": "1.0.98",
+  "versionCode": 101,
+  "versionName": "1.0.99",
   "appName": "小羽水印相机",
-  "notes": "1. 换方案：视频加水印改走 OpenGL 显卡管线——解码画面直接进 GPU 纹理，叠完水印交给编码器的输入画面，不再手工拼 YUV 字节，从根上绕开各机型编码器对 CPU 输入的颜色格式差异\n2. 新：第二条独立实现，GPU 这条万一失败会自动退回原来的 CPU 路径，两条都失败才报错\n3. 改：先只保视频能正常打开，音轨暂时不并（音轨封装是打不开的常见元凶），后续再补\n4. 修：后台处理完成/失败都一定留记录，界面被系统回收后重新打开也会补弹结果框\n5. 修：写样本时不改偏移量，避免封装器把数据读到错位",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.98.apk",
+  "notes": "1. 修：GPU 管线卡在 0% 的根因——每帧画完没去取编码器已经产出的数据，编码器输出队列塞满后，画帧交换就永远等下去（死锁）。现在每帧立刻抽走编码器输出\n2. 修：编码尺寸按 16 对齐，硬件编码器对不齐的宽高会拒绝或吐坏流\n3. 新：处理停滞超过 25 秒自动放弃 GPU 路径转 CPU 路径，并给明确提示（不会再有干等 0%）\n4. 保留：视频仍暂不并音轨，先确保能正常打开",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.99.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1174774
+  "size": 1178870
 }

@@ -159,6 +159,9 @@ public class VideoWatermarkGl {
             FloatBuffer texBuf = FloatBuffer.allocate(8);
 
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            Mux mux_holder = new Mux();
+            mux_holder.mux = mux;
+            long lastMove = System.currentTimeMillis();
             Bitmap logo = LogoStore.load(ctx);
             String lastText = null;
             long lastStamp = Long.MIN_VALUE;
@@ -169,6 +172,9 @@ public class VideoWatermarkGl {
 
             while (!eos) {
                 if (cancel != null && cancel.get()) throw new Exception("已取消");
+                if (System.currentTimeMillis() - lastMove > 25000) {
+                    throw new Exception("处理停住了（已出 " + frames + " 帧），换个视频再试");
+                }
                 int idx = dec.dequeueOutputBuffer(info, TIMEOUT);
                 if (idx >= 0) {
                     boolean isEnd = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
@@ -243,8 +249,11 @@ public class VideoWatermarkGl {
 
                         egl.setPresentationTime(pts * 1000L);
                         egl.swap();
+                        // 每帧都要把编码器吐出的数据取走：不取，输出队列塞满后 swap 会一直等下去
+                        drain(enc, mux_holder);
 
                         frames++;
+                        lastMove = System.currentTimeMillis();
                         if (durUs > 0) {
                             int pct = (int) Math.min(99, (info.presentationTimeUs * 100) / durUs);
                             cb.onProgress(pct, "已处理 " + pct + "%");
@@ -262,51 +271,18 @@ public class VideoWatermarkGl {
                 wmLayer.recycle();
                 wmLayer = null;
             }
-
-            int vtOut = -1;
-            boolean started = false;
-            MediaCodec.BufferInfo outInfo = new MediaCodec.BufferInfo();
+            mux_holder.encDone = true;
             boolean encEos = false;
+            long lastOut = System.currentTimeMillis();
             while (!encEos) {
-                int oi = enc.dequeueOutputBuffer(outInfo, TIMEOUT);
-                if (oi >= 0) {
-                    if ((outInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
-                        if (!started) {
-                            MediaFormat f2 = enc.getOutputFormat();
-                            vtOut = mux.addTrack(f2);
-                            mux.start();
-                            started = true;
-                        }
-                    } else if (outInfo.size > 0) {
-                        if (!started) {
-                            MediaFormat f2 = enc.getOutputFormat();
-                            vtOut = mux.addTrack(f2);
-                            mux.start();
-                            started = true;
-                        }
-                        ByteBuffer bb = enc.getOutputBuffer(oi);
-                        if (bb != null) {
-                            bb.position(outInfo.offset);
-                            bb.limit(outInfo.offset + outInfo.size);
-                            MediaCodec.BufferInfo clean = new MediaCodec.BufferInfo();
-                            clean.set(outInfo.offset, outInfo.size, outInfo.presentationTimeUs, 0);
-                            mux.writeSampleData(vtOut, bb, clean);
-                        }
-                    }
-                    enc.releaseOutputBuffer(oi, false);
-                    if ((outInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) encEos = true;
-                } else if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    if (!started) {
-                        MediaFormat f2 = enc.getOutputFormat();
-                        vtOut = mux.addTrack(f2);
-                        mux.start();
-                        started = true;
-                    }
+                encEos = drain(enc, mux_holder);
+                if (!encEos) {
+                    if (System.currentTimeMillis() - lastOut > 60000) throw new Exception("编码器长时间没有输出");
                 }
             }
 
             if (frames == 0) throw new Exception("这段视频没解出画面，换一段试试");
-            if (!started) throw new Exception("编码器没有输出画面");
+            if (!mux_holder.started) throw new Exception("编码器没有输出画面");
 
             mux.stop();
             MediaMuxer done = mux;
@@ -437,8 +413,68 @@ public class VideoWatermarkGl {
         return s;
     }
 
+    /** 编码尺寸按 16 对齐，硬件编码器对不齐的宽高会直接拒绝或吐坏流 */
     private static int even(int v) {
-        return v % 2 == 0 ? v : v - 1;
+        int r = v & ~15;
+        return r < 32 ? 32 : r;
+    }
+
+    /** 封装状态：编码器只要输出被取走，就能继续吃输入 */
+    private static final class Mux {
+        MediaMuxer mux;
+        int vt = -1;
+        boolean started;
+        boolean encDone;
+    }
+
+    /**
+     * 抽走编码器已经吐出的数据。endOfStream 为 true 时一直等到 EOS，
+     * 否则只做非阻塞的一次，返回是否已经收到 EOS。
+     */
+    private static boolean drain(MediaCodec enc, Mux m) {
+        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        long deadline = 0;
+        while (true) {
+            int oi = enc.dequeueOutputBuffer(info, m.encDone ? TIMEOUT : 0);
+            if (oi == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                if (!m.encDone) return false;
+                if (deadline == 0) deadline = System.currentTimeMillis() + 60000;
+                if (System.currentTimeMillis() > deadline) return true;
+                continue;
+            }
+            if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                if (!m.started) {
+                    m.vt = m.mux.addTrack(enc.getOutputFormat());
+                    m.mux.start();
+                    m.started = true;
+                }
+                continue;
+            }
+            if (oi < 0) continue;
+            if ((info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+                // 参数集已由 getOutputFormat() 交给封装器，这里只释放
+                enc.releaseOutputBuffer(oi, false);
+                continue;
+            }
+            if (info.size > 0) {
+                if (!m.started) {
+                    m.vt = m.mux.addTrack(enc.getOutputFormat());
+                    m.mux.start();
+                    m.started = true;
+                }
+                ByteBuffer bb = enc.getOutputBuffer(oi);
+                if (bb != null && m.vt >= 0) {
+                    bb.position(info.offset);
+                    bb.limit(info.offset + info.size);
+                    MediaCodec.BufferInfo clean = new MediaCodec.BufferInfo();
+                    clean.set(info.offset, info.size, info.presentationTimeUs, 0);
+                    m.mux.writeSampleData(m.vt, bb, clean);
+                }
+            }
+            boolean eos = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+            enc.releaseOutputBuffer(oi, false);
+            if (eos) return true;
+        }
     }
 
     /** 一小段 EGL 封装：目标就是编码器的输入 Surface */
