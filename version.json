@@ -1,9 +1,9 @@
 {
-  "versionCode": 116,
-  "versionName": "1.0.114",
+  "versionCode": 117,
+  "versionName": "1.0.115",
   "appName": "小羽水印相机",
-  "notes": "修复：\n1. 照片现在会写回 EXIF：DateTimeOriginal / DateTime / Make / Model / Software，时间取自文件名里的拍摄时刻。之前烧完印只存了像素，照片拷到电脑或发进微信，属性里看不到拍摄时间，工程留痕场景下很掉价\n2. Android 10 以下走文件路径那条也补了同样一段，两条保存路径一致\n3. EXIF 写失败就静默跳过，绝不影响照片本身\n性能：\n4. 存图线程从单线程改成两条：连拍或连续给照片加水印时，第二张不用排队等第一张烧印完，出图节奏更快",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.114.apk",
+  "notes": "跑了一遍静态扫描（lint），把报出来的高危项逐个处理：\n1. 视频编码器探测里用了只存在于 Android 10 及以上的 isAlias()，Android 7~9 的机型点视频加水印会当场 NoSuchMethodError 闪退——现在按系统版本判断，低版本自动跳过\n2. 音轨样本的时间戳信息里，把「上一段是否加密」的标志直接塞给了封装器，和 MediaCodec 的「参数集」标志撞值，可能把正常音频帧当参数集丢掉；现在只保留真正的关键帧标志\n3. 取定位前补一道显式权限判断，未授权时不再碰系统定位接口",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.115.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1178870
 }

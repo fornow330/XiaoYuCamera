@@ -622,7 +622,9 @@ public class VideoWatermark {
                 ai.offset = 0;
                 ai.size = size;
                 ai.presentationTimeUs = aEx.getSampleTime();
-                ai.flags = aEx.getSampleFlags();
+                // MediaExtractor 的 flags（SAMPLE_FLAG_*）不能直接塞给封装器：
+                // 它的 2 是"加密样本"，撞上 MediaCodec 的 CODEC_CONFIG，会被当成参数集丢掉
+                ai.flags = (aEx.getSampleFlags() & 1) != 0 ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0;
                 mux.writeSampleData(aTrackOut, aBuf, ai);
                 aEx.advance();
             }
@@ -847,7 +849,9 @@ public class VideoWatermark {
         try {
             for (android.media.MediaCodecInfo ci : new android.media.MediaCodecList(
                     android.media.MediaCodecList.ALL_CODECS).getCodecInfos()) {
-                if (!ci.isEncoder() || ci.isAlias()) continue;
+                if (!ci.isEncoder()) continue;
+                // isAlias 是 API 29 才有的方法，Android 7~9 上直接调会抛 NoSuchMethodError
+                if (Build.VERSION.SDK_INT >= 29 && ci.isAlias()) continue;
                 boolean avc = false;
                 for (String t : ci.getSupportedTypes()) {
                     if ("video/avc".equalsIgnoreCase(t)) {

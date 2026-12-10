@@ -98,6 +98,7 @@ public class WeatherFetcher {
 
     private static Location lastLocation(Context ctx) {
         try {
+            if (!hasPermission(ctx)) return null;   // 没授权就别碰定位接口，免得被系统拒
             LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
             if (lm == null) return null;
             Location best = null;
