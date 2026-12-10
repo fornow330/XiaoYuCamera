@@ -51,29 +51,32 @@ public class VideoWatermark {
     public static void run(Context ctx, Uri src, WmConfig cfg,
                           java.util.concurrent.atomic.AtomicBoolean cancel, Callback cb) {
         Throwable first = null;
-        try {
-            doRun(ctx, src, cfg, cancel, cb);
-            return;
-        } catch (Throwable t) {
-            first = t;
-            if (cancel != null && cancel.get()) {
-                cb.onDone(false, "视频加水印失败：" + t.getMessage(), null);
+        String[] names = {"硬件编码器/size0", "软件编码器/size0", "硬件编码器/满缓冲"};
+        for (int attempt = 0; attempt < 3 && first == null; attempt++) {
+            try {
+                doRun(ctx, src, cfg, cancel, cb, attempt == 1, attempt < 2);
                 return;
+            } catch (Throwable t) {
+                if (cancel != null && cancel.get()) {
+                    cb.onDone(false, "视频加水印失败：" + t.getMessage(), null);
+                    return;
+                }
+                first = t;
+                lastFail = names[attempt] + " → " + t.getMessage();
             }
         }
         try {
-            // CPU 那条不行再试 GPU 管线
+            // CPU 那几条都不行，最后试 GPU 管线
             VideoWatermarkGl.run(ctx, src, cfg, cancel, cb);
         } catch (Throwable t2) {
-            String m = t2.getMessage();
-            if (first != null && first.getMessage() != null
-                    && (m == null || m.isEmpty())) m = first.getMessage();
-            String both = (first != null && first.getMessage() != null)
-                    ? ("两条路径都失败：" + first.getMessage() + " / " + m) : m;
+            String last = lastFail != null ? lastFail : "";
             String keep = salvage(ctx, src, cfg);
-            cb.onDone(false, "视频加水印失败：" + both + keep, null);
+            cb.onDone(false, "视频加水印失败：" + last + " ；GPU 路径：" + t2.getMessage() + keep, null);
         }
     }
+
+    /** 记录最后一次失败原因，方便提示里带上 */
+    private static volatile String lastFail;
 
     static Uri publishPublic(Context ctx, File f, String name) throws Exception {
         return publish(ctx, f, name);
@@ -229,7 +232,8 @@ public class VideoWatermark {
     }
 
     private static void doRun(Context ctx, Uri src, WmConfig cfg,
-                              java.util.concurrent.atomic.AtomicBoolean cancel, Callback cb) throws Exception {
+                              java.util.concurrent.atomic.AtomicBoolean cancel, Callback cb,
+                              boolean software, boolean zeroFeed) throws Exception {
         cleanCache(ctx);
         ContentResolver cr = ctx.getContentResolver();
 
@@ -302,7 +306,7 @@ public class VideoWatermark {
         dec.configure(vFmt, null, null, 0);
         dec.start();
 
-        String encName = pickSoftwareEncoder();
+        String encName = software ? pickSoftwareEncoder() : null;
         enc = encName != null
                 ? MediaCodec.createByCodecName(encName)
                 : MediaCodec.createEncoderByType("video/avc");
@@ -399,7 +403,7 @@ public class VideoWatermark {
                     }
                     Watermark.draw(cv, outW, outH, cfg, logo, tText);
 
-                    feedEncoder(enc, out, info.presentationTimeUs);
+                    feedEncoder(enc, out, info.presentationTimeUs, zeroFeed);
                     if (frame != null && !frame.isRecycled()) frame.recycle();
                     frames++;
 
@@ -566,25 +570,24 @@ public class VideoWatermark {
         }
     }
 
-    private static void feedEncoder(MediaCodec enc, Bitmap bmp, long pts) throws Exception {
+    private static void feedEncoder(MediaCodec enc, Bitmap bmp, long pts, boolean zeroFeed) throws Exception {
         int idx = enc.dequeueInputBuffer(TIMEOUT);
         if (idx < 0) throw new Exception("编码器没给输入槽");
         ByteBuffer buf = enc.getInputBuffer(idx);
         if (buf == null) throw new Exception("编码器没给输入缓冲");
         buf.clear();
         Image img = enc.getInputImage(idx);
-        int size;
         if (img != null && img.getPlanes() != null && img.getPlanes().length >= 3) {
             bitmapToYuv(bmp, img);
-            size = buf.capacity();
-        } else {
-            // 有些编码器不提供 Image，就自己按 I420 写进 ByteBuffer
-            I420 i420 = rgbToI420(bmp);
-            buf.put(i420.y).put(i420.u).put(i420.v);
-            size = i420.size();
+            // 走 Image 这条路时，很多厂商编码器只认 size=0（数据在 Image 里），
+            // 早期版本正是这么写的，用户那边能正常出片；也保留按容量提交的写法作为备选
+            enc.queueInputBuffer(idx, 0, zeroFeed ? 0 : buf.capacity(), pts, 0);
+            return;
         }
+        I420 i420 = rgbToI420(bmp);
+        buf.put(i420.y).put(i420.u).put(i420.v);
+        int size = i420.size();
         if (size <= 0 || size > buf.capacity()) size = buf.capacity();
-        // 关键：以前这里塞了 size=0 的空缓冲，编码器当成空帧，出来的就是 0 秒黑屏
         enc.queueInputBuffer(idx, 0, size, pts, 0);
     }
 
