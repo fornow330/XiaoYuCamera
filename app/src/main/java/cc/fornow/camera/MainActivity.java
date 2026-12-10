@@ -773,6 +773,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
         });
     }
 
+    /** 坐标预热单开线程：io 池要留给 takePicture 和存盘，别抢 */
+    private void warmGeo() {
+        new Thread(() -> WeatherFetcher.geoText(this), "geo-warm").start();
+    }
+
     private void updateTimeChip() {
         if (timeChip == null) return;
         if (!DevFlags.timeEditUnlocked(this)) {
@@ -1699,6 +1704,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
                             camFront ? CameraSelector.DEFAULT_FRONT_CAMERA : CameraSelector.DEFAULT_BACK_CAMERA,
                             preview, imageCapture);
                     applyFlash();
+                    // 后台把经纬度算好，快门按下时直接取，不用等定位查询
+                    warmGeo();
                 } catch (Throwable t) {
                     // 绑定失败要把占位的 use case 清掉，否则下次 startCamera 会以为"已经启动"直接返回
                     camera = null;
@@ -1989,8 +1996,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
             }
         };
         main.postDelayed(shotGuard, 6000);
-        // 拍前刷一次经纬度，写进「经纬度」栏
-        String g = WeatherFetcher.geoText(this);
+        // 拍前取坐标：用后台预热好的文本，快门不再等 LocationManager 挨个查 provider
+        String g = WeatherFetcher.geoTextCached();
+        if (g.isEmpty()) g = WeatherFetcher.geoText(this);   // 冷启动第一次还没预热到
         if (!g.isEmpty() && cfg.hasRow(WmConfig.ID_LOC)) {
             cfg.loc = g;
             cfg.save(this);
@@ -1999,6 +2007,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         final File f = new File(getCacheDir(), "shot_" + System.currentTimeMillis() + ".jpg");
         ImageCapture.OutputFileOptions opts =
                 new ImageCapture.OutputFileOptions.Builder(f).build();
+        warmGeo();   // 拍完就预热下张要用的坐标
         imageCapture.takePicture(opts, io, new ImageCapture.OnImageSavedCallback() {
             @Override
             public void onImageSaved(@NonNull ImageCapture.OutputFileResults outputFileResults) {

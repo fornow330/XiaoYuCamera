@@ -46,13 +46,13 @@ public class WeatherFetcher {
                     post(cb, null, "取不到当前位置");
                     return;
                 }
-                float t2 = queryTemp(ctx, loc.getLatitude(), loc.getLongitude());
-                if (Float.isNaN(t2)) {
+                float[] tc = queryTemp(ctx, loc.getLatitude(), loc.getLongitude());
+                if (tc == null || Float.isNaN(tc[0])) {
                     post(cb, null, "天气服务连不上");
                     return;
                 }
-                int code = queryCode();
-                text = (desc(code).isEmpty() ? "" : desc(code) + " ") + Math.round(t2) + "℃";
+                int code = (int) tc[1];
+                text = (desc(code).isEmpty() ? "" : desc(code) + " ") + Math.round(tc[0]) + "℃";
                 post(cb, text, null);
             } catch (Throwable t) {
                 post(cb, null, t.getMessage() == null ? "获取失败" : t.getMessage());
@@ -67,10 +67,16 @@ public class WeatherFetcher {
     }
 
     /** 经纬度 + 海拔的文字，取不到返回空串 */
-    private static String geoCache;
-    private static long geoCacheAt;
+    private static volatile String geoCache;
+    private static volatile long geoCacheAt;
 
-    public static String geoText(Context ctx) {
+    /** 只读上次算好的坐标文本，不碰 LocationManager（给快门用，主线程零阻塞） */
+    public static String geoTextCached() {
+        String s = geoCache;
+        return s == null ? "" : s;
+    }
+
+    public static synchronized String geoText(Context ctx) {
         // 快门手感优先：3 秒内的定位文本直接复用，不再每次挨个查三个 provider
         long now = System.currentTimeMillis();
         if (geoCache != null && now - geoCacheAt < 3000) return geoCache;
@@ -116,25 +122,24 @@ public class WeatherFetcher {
         }
     }
 
-    private static float queryTemp(Context ctx, double lat, double lon) {
+    /**
+     * 温度和天气代码一起返回：{温度, 天气代码}。
+     * 以前代码写进静态 lastCode，两次刷新并发跑的时候，B 的代码可能被 A 拿去用，
+     * 结果水印上出现「暴雨 22℃」这种对不上的组合。现在不再有共享状态。
+     */
+    private static float[] queryTemp(Context ctx, double lat, double lon) {
         try {
             JSONObject o = call("https://api.open-meteo.com/v1/forecast?latitude="
                     + String.format(Locale.US, "%.4f", lat)
                     + "&longitude=" + String.format(Locale.US, "%.4f", lon)
                     + "&current=temperature_2m,weather_code&timezone=Asia%2FShanghai");
-            if (o == null) return Float.NaN;
+            if (o == null) return null;
             JSONObject cur = o.getJSONObject("current");
-            lastCode = cur.optInt("weather_code", -1);
-            return (float) cur.getDouble("temperature_2m");
+            return new float[]{(float) cur.getDouble("temperature_2m"),
+                    cur.optInt("weather_code", -1)};
         } catch (Throwable t) {
-            return Float.NaN;
+            return null;
         }
-    }
-
-    private static int lastCode = -1;
-
-    private static int queryCode() {
-        return lastCode;
     }
 
     private static JSONObject call(String urlStr) {
