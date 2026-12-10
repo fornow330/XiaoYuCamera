@@ -1147,18 +1147,34 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void applyFlash(boolean speak) {
-        boolean torch = false;
+        boolean hasFlash = false;
+        try {
+            // 设备能力从已绑定的 Camera 上取，ImageCapture 本身没有这个接口
+            hasFlash = camera != null && camera.getCameraInfo().hasFlashUnit();
+        } catch (Throwable ignored) {
+        }
+        // 前置/部分机型没有闪光灯：既别抛异常把相机搞崩，也别让用户点了没反应
+        if (!hasFlash) {
+            flashState = 0;
+            if (flashBtn != null) flashBtn.setState(0);
+            try {
+                if (camera != null) camera.getCameraControl().enableTorch(false);
+            } catch (Throwable ignored) {
+            }
+            if (speak) toast(camFront ? "前置摄像头没有闪光灯" : "这台设备没有闪光灯");
+            return;
+        }
         if (imageCapture != null) {
-            if (flashState == 1) {
-                imageCapture.setFlashMode(ImageCapture.FLASH_MODE_ON);
-            } else {
-                imageCapture.setFlashMode(ImageCapture.FLASH_MODE_OFF);
+            try {
+                imageCapture.setFlashMode(flashState == 1
+                        ? ImageCapture.FLASH_MODE_ON : ImageCapture.FLASH_MODE_OFF);
+            } catch (Throwable ignored) {
             }
         }
-        torch = flashState == 2;
         try {
-            if (camera != null) camera.getCameraControl().enableTorch(torch);
-        } catch (Throwable ignore) { }
+            if (camera != null) camera.getCameraControl().enableTorch(flashState == 2);
+        } catch (Throwable ignored) {
+        }
         if (flashBtn != null) flashBtn.setState(flashState);
         if (speak) toast(flashState == 0 ? "闪光灯关" : flashState == 1 ? "拍照时闪一次" : "闪光灯常亮");
     }
@@ -1895,8 +1911,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             tip("相机还没准备好，稍等一下");
             return;
         }
-        if (savingCount.get() >= 3) {
-            tip("上一张还在存，稍等半秒");
+        if (savingCount.get() >= 2) {
+            tip("前两张还在存，稍等半秒");
             return;
         }
         vibrateTap();

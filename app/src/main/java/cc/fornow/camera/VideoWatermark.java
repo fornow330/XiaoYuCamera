@@ -472,7 +472,7 @@ public class VideoWatermark {
             if (cancel != null && cancel.get()) throw new Exception("已取消");
             // ---------- 喂解码器 ----------
             if (!decEos) {
-                int inIdx = dec.dequeueInputBuffer(TIMEOUT);
+                int inIdx = dec.dequeueInputBuffer(4_000);   // 4ms：队列满就先干别的，别整轮卡住
                 if (inIdx >= 0) {
                     ByteBuffer in = dec.getInputBuffer(inIdx);
                     int size = vEx.readSampleData(in, 0);
@@ -488,7 +488,7 @@ public class VideoWatermark {
             }
 
             // ---------- 取解码帧 ----------
-            int dIdx = dec.dequeueOutputBuffer(info, TIMEOUT);
+            int dIdx = dec.dequeueOutputBuffer(info, 5_000);   // 5ms：让喂帧/取帧/编码出队轮流转
             if (dIdx >= 0) {
                 Bitmap frame = null;
                 if (info.size > 0) {
@@ -711,7 +711,10 @@ public class VideoWatermark {
      * 1=整块缓冲容量，2=传 0（部分厂商编码器只认这种）。
      */
     private static void feedEncoder(MediaCodec enc, Bitmap bmp, long pts, int sizeMode) throws Exception {
-        int idx = enc.dequeueInputBuffer(TIMEOUT);
+        int idx = -1;
+        for (int k = 0; k < 60 && idx < 0; k++) {
+            idx = enc.dequeueInputBuffer(20_000);   // 20ms × 60 次，给编码器一点腾挪时间
+        }
         if (idx < 0) throw new Exception("编码器没给输入槽");
         ByteBuffer buf = enc.getInputBuffer(idx);
         if (buf == null) throw new Exception("编码器没给输入缓冲");
