@@ -1,9 +1,9 @@
 {
-  "versionCode": 98,
-  "versionName": "1.0.96",
+  "versionCode": 99,
+  "versionName": "1.0.97",
   "appName": "小羽水印相机",
-  "notes": "1. 修：视频加水印的成品「无法播放」——三个原因一起处理：编码器的 SPS/PPS 配置帧被当成普通帧写进了视频轨、音轨直接沿用源文件格式导致 esds 不合法、源视频起始时间戳不是 0 导致封装时长错乱\n2. 修：保存前先用系统解码器自检一遍，成品打不开就直接报错，不再把坏视频塞进相册\n3. 改：顶部提示同一时间最多两条（任务进度占第一行、临时提示让到第二行），多条提示自动排队，不会叠字、不会互相盖住",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.96.apk",
+  "notes": "1. 修：视频成品打不开的根因——编码器参数集(SPS/PPS)被跳过又没补进封装头，播放器根本没参数可解码；现在从配置样本里解析出来补上\n2. 修：写样本时把 EOS/关键帧标记一起交给了封装器，会写坏索引；现在只用干净的时间戳和长度\n3. 新：自检不过时自动把音轨摘掉重封装一次，多数播放器是被坏音轨卡住的，摘掉就能播\n4. 改：后台处理失败同样弹结果框，回到 App 也能看到失败原因",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.97.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1170678
 }

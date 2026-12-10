@@ -55,6 +55,96 @@ public class VideoWatermark {
         }
     }
 
+    private static byte[] concat(byte[] a, byte[] b) {
+        byte[] r = new byte[a.length + b.length];
+        System.arraycopy(a, 0, r, 0, a.length);
+        System.arraycopy(b, 0, r, a.length, b.length);
+        return r;
+    }
+
+    /** 按 Annex-B 起始码把码流参数拆成 SPS / PPS 两段，喂给封装头 */
+    private static byte[][] splitNal(byte[] buf) {
+        java.util.ArrayList<byte[]> out = new java.util.ArrayList<>();
+        int i = 0, n = buf.length;
+        int start = -1;
+        while (i + 2 < n) {
+            if (buf[i] == 0 && buf[i + 1] == 0 && (buf[i + 2] == 1
+                    || (i + 3 < n && buf[i + 2] == 0 && buf[i + 3] == 1))) {
+                int scLen = buf[i + 2] == 1 ? 3 : 4;
+                if (start >= 0) out.add(copyOf(buf, start, i));
+                start = i;
+                i += scLen;
+            } else {
+                i++;
+            }
+        }
+        if (start >= 0) out.add(copyOf(buf, start, n));
+        byte[][] r = new byte[out.size()][];
+        return out.toArray(r);
+    }
+
+    private static byte[] copyOf(byte[] b, int from, int to) {
+        byte[] r = new byte[to - from];
+        System.arraycopy(b, from, r, 0, r.length);
+        return r;
+    }
+
+    /** 只保留视频轨重新封装一遍：某些播放器是被坏掉的音轨描述卡住的 */
+    private static File remuxVideoOnly(File src) {
+        MediaExtractor ex = new MediaExtractor();
+        MediaMuxer mx = null;
+        File dst = new File(src.getParentFile(), "wm_novo_" + src.getName());
+        try {
+            ex.setDataSource(src.getAbsolutePath());
+            int track = -1;
+            MediaFormat fmt = null;
+            for (int i = 0; i < ex.getTrackCount(); i++) {
+                MediaFormat f = ex.getTrackFormat(i);
+                String m = f.getString(MediaFormat.KEY_MIME);
+                if (m != null && m.startsWith("video/")) {
+                    track = i;
+                    fmt = f;
+                    break;
+                }
+            }
+            if (track < 0) return null;
+            ex.selectTrack(track);
+            mx = new MediaMuxer(dst.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            int outTrack = mx.addTrack(fmt);
+            mx.start();
+            ByteBuffer buf = ByteBuffer.allocate(1024 * 1024);
+            MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo();
+            while (true) {
+                int size = ex.readSampleData(buf, 0);
+                if (size < 0) break;
+                bi.set(0, size, ex.getSampleTime(), 0);
+                mx.writeSampleData(outTrack, buf, bi);
+                ex.advance();
+            }
+            mx.stop();
+            mx.release();
+            mx = null;
+            return dst;
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            try {
+                ex.release();
+            } catch (Throwable ignored) {
+            }
+            if (mx != null) {
+                try {
+                    mx.stop();
+                } catch (Throwable ignored) {
+                }
+                try {
+                    mx.release();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
     /** 能读出时长和宽高才算成品正常，坏的视频就别塞进相册 */
     private static boolean playable(File f) {
         android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
@@ -225,6 +315,7 @@ public class VideoWatermark {
         int frames = 0;
         long lastPts = -1;
         long basePts = -1;
+        byte[] cfgBytes = null;
 
         // 同一尺寸的输出位图和画布整段复用；时间文本按秒缓存，格式化器只建一次
         out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
@@ -304,10 +395,24 @@ public class VideoWatermark {
             int eIdx = enc.dequeueOutputBuffer(info, 0);
             while (eIdx >= 0) {
                 boolean isCfg = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
-                // 配置样本（SPS/PPS）已经随 addTrack 的 csd 写进轨道，再当帧写会导致播放器解析失败
-                if (!isCfg && info.size > 0) {
+                // 配置样本（SPS/PPS）不能当帧写，但里面的参数必须留下：封装头没有它播放器解不了码
+                if (isCfg && info.size > 0) {
+                    ByteBuffer cbuf = enc.getOutputBuffer(eIdx);
+                    if (cbuf != null) {
+                        cbuf.position(info.offset);
+                        cbuf.limit(info.offset + info.size);
+                        byte[] part = new byte[info.size];
+                        cbuf.get(part);
+                        cfgBytes = cfgBytes == null ? part : concat(cfgBytes, part);
+                    }
+                } else if (info.size > 0) {
                     if (vTrackOut < 0) {
                         MediaFormat ef = enc.getOutputFormat();
+                        if (!ef.containsKey("csd-0") && cfgBytes != null) {
+                            byte[][] nal = splitNal(cfgBytes);
+                            if (nal.length > 0) ef.setByteBuffer("csd-0", ByteBuffer.wrap(nal[0]));
+                            if (nal.length > 1) ef.setByteBuffer("csd-1", ByteBuffer.wrap(nal[1]));
+                        }
                         vTrackOut = mux.addTrack(ef);
                         mux.start();
                         muxStarted = true;
@@ -317,12 +422,13 @@ public class VideoWatermark {
                     long pts = info.presentationTimeUs - basePts;
                     if (pts <= lastPts) pts = lastPts + 1_000;
                     lastPts = pts;
-                    info.presentationTimeUs = pts;
                     ByteBuffer bb = enc.getOutputBuffer(eIdx);
                     if (bb != null) {
                         bb.position(info.offset);
                         bb.limit(info.offset + info.size);
-                        mux.writeSampleData(vTrackOut, bb, info);
+                        MediaCodec.BufferInfo clean = new MediaCodec.BufferInfo();
+                        clean.set(0, info.size, pts, 0);
+                        mux.writeSampleData(vTrackOut, bb, clean);
                     }
                 }
                 enc.releaseOutputBuffer(eIdx, false);
@@ -346,19 +452,28 @@ public class VideoWatermark {
                 ai.size = size;
                 if (baseA < 0) baseA = aEx.getSampleTime();
                 ai.presentationTimeUs = Math.max(0, aEx.getSampleTime() - baseA);
-                ai.flags = aEx.getSampleFlags();
+                ai.flags = 0;
                 if (aTrackOut >= 0) mux.writeSampleData(aTrackOut, aBuf, ai);
                 aEx.advance();
             }
         }
 
         // ---------- 自检 ----------
+        File useFile = cacheFile;
         if (!playable(cacheFile)) {
-            throw new Exception("这台机器的编码器输出异常，生成的视频打不开");
+            // 音频描述不合法会让播放器整体拒绝，先把音轨摘掉再试一次
+            File noAudio = remuxVideoOnly(cacheFile);
+            if (noAudio != null && playable(noAudio)) {
+                useFile = noAudio;
+            } else {
+                if (noAudio != null) noAudio.delete();
+                throw new Exception("这台机器的编码器输出异常，生成的视频打不开");
+            }
         }
 
         // ---------- 落盘到相册/视频 ----------
-        Uri outUri = publish(ctx, cacheFile, name);
+        Uri outUri = publish(ctx, useFile, name);
+        if (!useFile.equals(cacheFile)) useFile.delete();
         cacheFile.delete();
         cb.onDone(true, "视频已保存：" + frames + " 帧，在 相片/小羽水印相机", outUri);
         } finally {
