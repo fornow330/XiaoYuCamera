@@ -132,6 +132,36 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 .show();
     }
 
+    /** 关于本机：版本、数据处理去向、天气来源、许可 */
+    private void showAbout() {
+        String body = "版本 " + BuildConfig.VERSION_NAME + "（versionCode " + BuildConfig.VERSION_CODE + "）\n\n"
+                + "【数据都留在本机】\n"
+                + "没有账号，没有服务器，不上传照片、视频和水印内容，也不收集任何使用统计。"
+                + "照片与视频只写入系统相册和「下载/小羽水印相机」目录。\n\n"
+                + "【定位怎么用】\n"
+                + "只取系统最近一次定位：一是把经纬度写进水印的「经纬度」栏（只存在你自己的照片里），"
+                + "二是向 open-meteo 查当地天气。查询只发送经纬度，不带设备号、账号或任何标识。\n\n"
+                + "【联网做什么】\n"
+                + "只有两件事：查天气（open-meteo），查新版本（GitHub 上的 version.json）。\n\n"
+                + "【自动备份已关闭】\n"
+                + "台账、项目与样式不会随系统云备份外传。\n\n"
+                + "天气数据来源：Weather data by Open-Meteo.com（CC BY 4.0）\n"
+                + "第三方组件：AndroidX CameraX、Annotation、Lifecycle（Apache License 2.0）\n"
+                + "本程序按 GNU GPL v3 发布，可自由使用、修改、再分发。";
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("关于 · 小羽水印相机")
+                .setMessage(body)
+                .setPositiveButton("知道了", null)
+                .setNeutralButton("看开源仓库", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://github.com/fornow330/XiaoYuCamera")));
+                    } catch (Throwable ignored) {
+                    }
+                })
+                .show();
+    }
+
     private void showStylePicker() {
         final java.util.List<WmStyleStore.Style> styles = WmStyleStore.load(this);
         if (styles.isEmpty()) {
@@ -351,6 +381,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             showQuickProject();
             return true;
         });
+        // 单击标题 = 关于/隐私说明：数据去向写得明明白白，也方便上架时核验
+        t1.setOnClickListener(v -> showAbout());
         camHint = UiKit.text(this, cfg.styleName, 12, 0xCCFFFFFF, false);
         camHint.setPadding(d(6), d(4), d(6), d(4));
         camHint.setOnClickListener(v -> showStylePicker());

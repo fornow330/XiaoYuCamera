@@ -1,9 +1,9 @@
 {
-  "versionCode": 114,
-  "versionName": "1.0.112",
+  "versionCode": 115,
+  "versionName": "1.0.113",
   "appName": "小羽水印相机",
-  "notes": "合规整理（不涉功能改动）：\n1. 源码里不再出现真实项目名与公司名：旧版内置的那段一次性迁移逻辑已完成，字符串一并移除\n2. 配色预设「工程藏蓝」改名为「工程藏蓝」，避免把他人品牌名当作功能卖点使用\n3. 关闭系统自动备份（allowBackup=false），台账与配置不再随云备份外传\n4. README 补齐隐私说明与第三方组件清单（CameraX Apache-2.0 / open-meteo CC BY 4.0）",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.112.apk",
+  "notes": "1. 单击左上标题打开「关于 · 小羽水印相机」：写清数据去向（照片视频只在你这台手机上、不上传）、定位用途、联网只做天气与版本检查、自动备份已关闭、天气与第三方组件来源、GPLv3 许可，并给出开源仓库入口\n2. 上架或交付给别人时，这份说明可以直接作为应用内隐私告知",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.113.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1178870
 }
