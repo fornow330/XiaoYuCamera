@@ -1,9 +1,9 @@
 {
-  "versionCode": 101,
-  "versionName": "1.0.99",
+  "versionCode": 102,
+  "versionName": "1.0.100",
   "appName": "小羽水印相机",
-  "notes": "1. 修：GPU 管线卡在 0% 的根因——每帧画完没去取编码器已经产出的数据，编码器输出队列塞满后，画帧交换就永远等下去（死锁）。现在每帧立刻抽走编码器输出\n2. 修：编码尺寸按 16 对齐，硬件编码器对不齐的宽高会拒绝或吐坏流\n3. 新：处理停滞超过 25 秒自动放弃 GPU 路径转 CPU 路径，并给明确提示（不会再有干等 0%）\n4. 保留：视频仍暂不并音轨，先确保能正常打开",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.99.apk",
+  "notes": "1. 修：不再盲等解码帧——没等到新画面就不去调纹理更新，避开在等帧上死等\n2. 新：独立看门狗线程，30 秒没新帧就直接掐掉编解码器，强制跳出阻塞调用，转 CPU 路径或给出明确原因\n3. 新：全程记录当前步骤，卡住时提示会写成「卡在「建立显卡连接」/「等解码器出画面」这类具体位置，方便一眼定位\n4. 保留：每帧抽走编码器输出、编码尺寸 16 对齐、视频暂不并音轨",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.100.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1178870
 }

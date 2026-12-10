@@ -53,6 +53,14 @@ public class VideoWatermarkGl {
             new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA);
 
     private static final int TIMEOUT = 10000;
+    /** 当前走到哪一步，卡住时拼进提示里，一眼能看出卡位置 */
+    private static volatile String lastStep = "开始";
+    private static volatile long beat = System.currentTimeMillis();
+
+    private static void step(String s) {
+        lastStep = s;
+        beat = System.currentTimeMillis();
+    }
     private static final int EGL_RECORDABLE_ANDROID = 0x3142;
 
     public static void run(Context ctx, Uri src, WmConfig cfg,
@@ -66,6 +74,7 @@ public class VideoWatermarkGl {
         Bitmap wmLayer = null;
         File cacheFile = null;
         try {
+            step("读视频信息");
             ex.setDataSource(ctx, src, null);
             int vt = -1;
             MediaFormat vf = null;
@@ -92,6 +101,7 @@ public class VideoWatermarkGl {
             int outH = Math.max(2, even((int) (sh * scale)));
 
             // ---- 编码器：Surface 输入 ----
+            step("打开编码器");
             enc = MediaCodec.createEncoderByType("video/avc");
             MediaFormat ef = MediaFormat.createVideoFormat("video/avc", outW, outH);
             ef.setInteger(MediaFormat.KEY_COLOR_FORMAT,
@@ -113,7 +123,9 @@ public class VideoWatermarkGl {
             }
 
             // ---- EGL + 纹理 ----
+            step("建立显卡连接");
             egl = new Egl(encSurface);
+            step("准备画面纹理");
             int[] tex = new int[1];
             GLES20.glGenTextures(1, tex, 0);
             final int texId = tex[0];
@@ -136,6 +148,7 @@ public class VideoWatermarkGl {
             decSurface = new Surface(st);
 
             // ---- 解码器 ----
+            step("打开解码器");
             dec = MediaCodec.createDecoderByType(mime);
             dec.configure(vf, decSurface, null, 0);
             dec.start();
@@ -169,11 +182,37 @@ public class VideoWatermarkGl {
             int frames = 0;
             boolean eos = false;
             long lastWmSec = Long.MIN_VALUE / 2;
+            final MediaCodec decRef = dec;
+            final MediaCodec encRef = enc;
+            final boolean[] alive = {true};
+            final Thread watchdog = new Thread(() -> {
+                while (alive[0]) {
+                    try {
+                        Thread.sleep(1000);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    if (System.currentTimeMillis() - beat > 30000) {
+                        // 卡在不可中断的调用里：直接停掉编解码器，让主线程抛出来好回退
+                        try {
+                            if (decRef != null) decRef.stop();
+                        } catch (Throwable ignored) {
+                        }
+                        try {
+                            if (encRef != null) encRef.stop();
+                        } catch (Throwable ignored) {
+                        }
+                        return;
+                    }
+                }
+            }, "wm-watchdog");
+            watchdog.setDaemon(true);
+            watchdog.start();
 
             while (!eos) {
                 if (cancel != null && cancel.get()) throw new Exception("已取消");
                 if (System.currentTimeMillis() - lastMove > 25000) {
-                    throw new Exception("处理停住了（已出 " + frames + " 帧），换个视频再试");
+                    throw new Exception("处理停住了（卡在「" + lastStep + "」，已出 " + frames + " 帧）");
                 }
                 int idx = dec.dequeueOutputBuffer(info, TIMEOUT);
                 if (idx >= 0) {
@@ -181,15 +220,22 @@ public class VideoWatermarkGl {
                     boolean hasPic = info.size != 0;
                     dec.releaseOutputBuffer(idx, hasPic);
                     if (hasPic) {
+                        boolean got;
                         synchronized (lock) {
                             long until = System.currentTimeMillis() + 3000;
                             while (!frameReady[0] && System.currentTimeMillis() < until) {
                                 try {
-                                    lock.wait(until - System.currentTimeMillis());
+                                    lock.wait(Math.max(1, until - System.currentTimeMillis()));
                                 } catch (InterruptedException ignored) {
                                 }
                             }
+                            got = frameReady[0];
                             frameReady[0] = false;
+                        }
+                        if (!got) {
+                            // 没等到新画面就不去碰纹理，否则会卡在等帧上
+                            step("等解码器出画面");
+                            continue;
                         }
                         st.updateTexImage();
                         float[] tr = new float[16];
@@ -254,6 +300,8 @@ public class VideoWatermarkGl {
 
                         frames++;
                         lastMove = System.currentTimeMillis();
+                        beat = System.currentTimeMillis();
+                        step("已渲染 " + frames + " 帧");
                         if (durUs > 0) {
                             int pct = (int) Math.min(99, (info.presentationTimeUs * 100) / durUs);
                             cb.onProgress(pct, "已处理 " + pct + "%");
@@ -265,6 +313,7 @@ public class VideoWatermarkGl {
                 }
             }
 
+            alive[0] = false;
             // ---- 结束编码 ----
             enc.signalEndOfInputStream();
             if (wmLayer != null) {
