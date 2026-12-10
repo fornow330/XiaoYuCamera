@@ -136,6 +136,46 @@ public class VideoWatermark {
         }
     }
 
+
+    /** 视频第一帧对应的真实时刻：水印上的时间要跟着画面走，不能是「处理这一刻」的钟点 */
+    static long videoStartMs(Context ctx, Uri src, long durationUs) {
+        try {
+            android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+            r.setDataSource(ctx, src);
+            String d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DATE);
+            r.release();
+            long ms = parseDateMs(d);
+            if (ms > 0) return ms;
+        } catch (Throwable ignored) {
+        }
+        // 很多手机视频不写日期元数据，退一步读媒体库里的拍摄时间
+        try (android.database.Cursor c = ctx.getContentResolver()
+                .query(src, new String[]{"datetaken"}, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                long ms = c.getLong(0);
+                if (ms > 0) return ms;
+            }
+        } catch (Throwable ignored) {
+        }
+        if (durationUs > 0) return System.currentTimeMillis() - durationUs / 1000;
+        return System.currentTimeMillis();
+    }
+
+    /** 解析媒体里记录的日期，兼容「20231209T235959.000Z」和「20231209_235959」两种写法 */
+    static long parseDateMs(String d) {
+        if (d == null || d.trim().isEmpty()) return -1;
+        try {
+            if (d.indexOf('T') > 0) {
+                java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyyMMdd'T'HHmmss.SSS'Z'", Locale.US);
+                f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                return f.parse(d).getTime();
+            }
+            return new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).parse(d).getTime();
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
     static Uri publishPublic(Context ctx, File f, String name) throws Exception {
         return publish(ctx, f, name);
     }
@@ -400,6 +440,7 @@ public class VideoWatermark {
                 ? vFmt.getLong(MediaFormat.KEY_DURATION) : 0;
 
         boolean decEos = false, encEos = false, encEosSent = false;
+        long baseWall = videoStartMs(ctx, src, durationUs);
         int frames = 0;
         int outSamples = 0;
         long outBytes = 0;
@@ -456,7 +497,7 @@ public class VideoWatermark {
                     long stamp = info.presentationTimeUs / 1_000_000L;
                     if (stamp != lastStamp) {
                         lastStamp = stamp;
-                        tText = VIDEO_FMT.format(new Date());
+                        tText = VIDEO_FMT.format(new Date(baseWall + info.presentationTimeUs / 1000L));
                     }
                     Watermark.draw(cv, outW, outH, cfg, logo, tText);
 

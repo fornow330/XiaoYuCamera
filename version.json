@@ -1,9 +1,9 @@
 {
-  "versionCode": 108,
-  "versionName": "1.0.106",
+  "versionCode": 109,
+  "versionName": "1.0.107",
   "appName": "小羽水印相机",
-  "notes": "1. 回归：封装这三个致命改动全部撤销——写样本恢复「原样交出编码器给的 BufferInfo」（关键帧标记 + 原始时间戳都保留）、不再手工往封装头塞参数集、不再重排时间戳\n2. 恢复音轨原样搬运（1.0.94 的做法），音频描述清洗只在必要时才做\n3. 首选路径改回昨晚能成功的 CPU 渲染，Surface 那条作为兜底\n4. 说明：之前「写入 721 段 7259KB 却只有 3KB 文件」就是关键帧标记被清零导致的——封装器建不出同步样本表，收尾只写个空壳",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.106.apk",
+  "notes": "1. 视频水印时间改成跟着画面走：以视频起始时刻为基准 + 每帧的时间点，不再用「处理这一刻」的钟点\n2. 起始时刻取值顺序：媒体元数据里的拍摄日期 → 系统媒体库的拍摄时间 → 当前时间往前推视频长度\n3. 兼容两种日期写法（20231209T235959.000Z / 20231209_235959）\n4. CPU 与 Surface 两条路径同步修正",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.107.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1178870
 }
