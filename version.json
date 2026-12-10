@@ -1,9 +1,9 @@
 {
-  "versionCode": 110,
-  "versionName": "1.0.108",
+  "versionCode": 111,
+  "versionName": "1.0.109",
   "appName": "小羽水印相机",
-  "notes": "性能：\n1. 水印单独一层缓存，只有秒数跳变才重排文字和阴影，每帧只贴一次图——原来每帧都跑一整套排版+离屏合成，这是视频处理最费的一块\n2. 解码像素直接写进复用的位图，不再每帧新建、回收一块 3MB 的大位图；旋转也复用同一块，GC 压力大幅下降\n3. 成品尺寸与视频尺寸一致时省掉一次整屏清黑\n4. 进度只在百分比变化时回报，不再每帧都碰一次界面\n修复：\n5. 媒体库里没有拍摄时间时（很多手机视频没写日期元数据），改读文件修改时间，之前是「当前时间往前推视频长度」，隔天处理会差出几个小时\n6. Surface 兜底路径同样换了复用位图，避免长时间处理内存抖动",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.108.apk",
+  "notes": "1. 点闪光灯、网格、连拍、切摄像头这些开关，提示立刻顶上，不再排队等上一条淡出（原来最长要等 2 秒多）\n2. 提示代次机制：旧提示的淡出回调发现被新提示顶掉后自己作废，不会误把新提示藏起来\n3. 后台线程回来的提示自动挪到主线程，避免偶发不显示甚至闪退\n4. 任务进度提示仍常驻第一行，普通提示照样自动下移一行",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.109.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1178870
 }

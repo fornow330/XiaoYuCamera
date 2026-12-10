@@ -2581,23 +2581,32 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private final java.util.ArrayDeque<String> tipQueue = new java.util.ArrayDeque<>();
     private boolean tipShowing;
     private int tipBaseTop = -1;
+    /** 提示代次：每来一条新提示就 +1，旧的淡出回调看到代次不对就自己作废 */
+    private int tipGen;
 
     private void tip(String msg) {
         if (msg == null || msg.isEmpty()) return;
+        // 有些结果是从后台线程回来的，先挪到主线程，别让提示悄悄丢掉甚至闪退
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            main.post(() -> tip(msg));
+            return;
+        }
         if (tipBar == null) {
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
             return;
         }
-        if (tipShowing) {
-            // 已经有一条在显示，先排队，等它淡出再顶上
-            if (tipQueue.size() < 4 && !tipQueue.contains(msg)) tipQueue.add(msg);
-            return;
-        }
+        if (isFinishing() || isDestroyed()) return;
+        // 点开关、切摄像头这类操作反馈要立刻看到，不能等上一条慢慢淡出
+        tipQueue.clear();
+        if (tipHide != null) main.removeCallbacks(tipHide);
+        tipShowing = false;
+        tipGen++;
         showTipNow(msg);
     }
 
     private void showTipNow(String msg) {
         if (tipBar == null || isFinishing() || isDestroyed()) return;
+        final int gen = ++tipGen;
         tipShowing = true;
         tipBar.setText(msg);
         tipBar.setVisibility(View.VISIBLE);
@@ -2606,19 +2615,23 @@ public class MainActivity extends Activity implements LifecycleOwner {
         tipBar.setAlpha(0f);
         tipBar.animate().alpha(1f).setDuration(120).start();
         if (tipHide != null) main.removeCallbacks(tipHide);
-        tipHide = () -> tipBar.animate().alpha(0f).setDuration(220)
-                .withEndAction(() -> {
-                    tipShowing = false;
-                    if (tipBar != null) tipBar.setVisibility(View.GONE);
-                    drainTipQueue();
-                }).start();
+        tipHide = () -> {
+            if (gen != tipGen || tipBar == null) return;
+            tipBar.animate().alpha(0f).setDuration(220)
+                    .withEndAction(() -> {
+                        if (gen != tipGen) return;      // 中途被新提示顶掉了，别再隐藏
+                        tipShowing = false;
+                        if (tipBar != null) tipBar.setVisibility(View.GONE);
+                        drainTipQueue();
+                    }).start();
+        };
         main.postDelayed(tipHide, 1900);
     }
 
     private void drainTipQueue() {
         if (isFinishing() || isDestroyed() || tipBar == null) return;
         String next = tipQueue.poll();
-        if (next != null) main.postDelayed(() -> showTipNow(next), 80);
+        if (next != null) showTipNow(next);
     }
 
     /** 任务提示占第一行时，普通提示往下让一行 */
