@@ -69,3 +69,24 @@ Copyright (C) 2026 fornow
 本程序基于"有用"的目的分发，但不提供任何担保，甚至不包括适销性或特定用途适用性的默示担保。详见 GNU 通用公共许可证。
 
 简单说：可以自由使用、修改、分发，但如果基于它做出新程序并对外发布，必须同样以 GPL 开源，并保留版权声明。
+
+## 隐私说明
+
+本程序没有账号、没有服务器，也不采集任何使用统计。
+
+- **定位**：只取系统最近一次定位做两件事——把经纬度写进水印的「经纬度」栏（只存在你手机上的照片里），以及向 open-meteo 查询当地天气。查询只发送经纬度，不携带设备号、账号或任何标识。
+- **照片与视频**：全部在本机处理，只写入系统相册和「下载/小羽水印相机」目录，不上传到任何地方。
+- **网络**：仅用于查询天气（open-meteo）和检查新版本（GitHub）。版本检查只拉 version.json。
+- **数据备份**：已关闭系统自动备份（allowBackup=false），台账与配置不会随云备份外传。
+
+天气数据来源：`Weather data by Open-Meteo.com`（CC BY 4.0）。
+
+## 第三方组件
+
+| 组件 | 许可 |
+| --- | --- |
+| AndroidX CameraX（camera-core / camera2 / lifecycle / view） | Apache License 2.0 |
+| AndroidX Annotation / Lifecycle Runtime | Apache License 2.0 |
+| open-meteo.com 天气接口 | CC BY 4.0（数据署名） |
+
+Apache 2.0 与 GPLv3 兼容；本项目按 GPLv3 整体分发，未修改上述库源码。完整的 Apache 2.0 文本见 <https://www.apache.org/licenses/LICENSE-2.0>。

@@ -211,7 +211,7 @@ public class Watermark {
         float bodyVPad = cs * 0.014f;
         float footPx = cs * 0.055f;
         float radius = cs * 0.020f;
-        int theme = WmPalette.primary(cfg);   // 蓝条颜色可整套换（工程蓝/工程藏蓝/安全橙…）
+        int theme = WmPalette.primary(cfg);   // 蓝条颜色可整套换（工程蓝/藏蓝/安全橙…）
 
         Paint p = PEN.body;
 

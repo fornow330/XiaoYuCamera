@@ -1,9 +1,9 @@
 {
-  "versionCode": 113,
-  "versionName": "1.0.111",
+  "versionCode": 114,
+  "versionName": "1.0.112",
   "appName": "小羽水印相机",
-  "notes": "修复：\n1. 切换前后摄、离开拍照页时先关手电再解绑——之前手电能在这个空档里一直亮着，白耗电还刺眼\n2. 相机绑定失败后把占位的预览/拍照用例清掉：原来失败一次，imageCapture 仍然非空，startCamera 开头就 return，相机再也起不来，只能杀进程\n3. 切换前后摄时把 camera 引用一起清空，闪光灯状态不会在旧相机对象上打转\n性能：\n4. 定位文本加 3 秒缓存，按快门不再每次都挨个查 GPS/网络/被动三个 provider，快门更跟手",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.111.apk",
+  "notes": "合规整理（不涉功能改动）：\n1. 源码里不再出现真实项目名与公司名：旧版内置的那段一次性迁移逻辑已完成，字符串一并移除\n2. 配色预设「工程藏蓝」改名为「工程藏蓝」，避免把他人品牌名当作功能卖点使用\n3. 关闭系统自动备份（allowBackup=false），台账与配置不再随云备份外传\n4. README 补齐隐私说明与第三方组件清单（CameraX Apache-2.0 / open-meteo CC BY 4.0）",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.112.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1178870
 }
