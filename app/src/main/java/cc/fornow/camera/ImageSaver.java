@@ -44,6 +44,7 @@ public class ImageSaver {
                 os.flush();
                 os.close();
                 done = true;
+                writeExif(ctx, uri, nameTimeMs(fileName));
             } finally {
                 // 失败时把 pending 状态一并清掉，避免相册里留下打不开的空图
                 ContentValues finish = new ContentValues();
@@ -76,9 +77,58 @@ public class ImageSaver {
             bmp.compress(Bitmap.CompressFormat.JPEG, quality, fos);
             fos.flush();
             fos.close();
+            try {
+                android.media.ExifInterface exif = new android.media.ExifInterface(f.getAbsolutePath());
+                applyExif(exif, nameTimeMs(fileName));
+                exif.saveAttributes();
+            } catch (Throwable ignored) {
+            }
             MediaScannerConnection.scanFile(ctx, new String[]{f.getAbsolutePath()},
                     new String[]{"image/jpeg"}, null);
             return true;
+        }
+    }
+
+    /** 从「小羽水印_20261210_233116.jpg」这样的文件名里取回拍摄时刻，取不到用当前时间 */
+    private static long nameTimeMs(String fileName) {
+        try {
+            int i = fileName.lastIndexOf('_');
+            if (i > 0 && i + 16 <= fileName.length()) {
+                String tag = fileName.substring(i + 1, i + 1 + 15);
+                java.text.SimpleDateFormat f =
+                        new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US);
+                java.util.Date d = f.parse(tag);
+                if (d != null) return d.getTime();
+            }
+        } catch (Throwable ignored) {
+        }
+        return System.currentTimeMillis();
+    }
+
+    private static void applyExif(android.media.ExifInterface exif, long ms) {
+        String dt = new java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.US)
+                .format(new java.util.Date(ms));
+        exif.setAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL, dt);
+        exif.setAttribute(android.media.ExifInterface.TAG_DATETIME, dt);
+        exif.setAttribute(android.media.ExifInterface.TAG_MAKE, "fornow");
+        exif.setAttribute(android.media.ExifInterface.TAG_MODEL, "小羽水印相机");
+        exif.setAttribute(android.media.ExifInterface.TAG_SOFTWARE, "小羽水印相机");
+    }
+
+    /**
+     * 给刚写入相册的 JPEG 补 EXIF：照片拷到电脑、发到微信里也能看到拍摄时间。
+     * 失败就放弃，不影响照片本身。
+     */
+    private static void writeExif(Context ctx, Uri uri, long ms) {
+        if (Build.VERSION.SDK_INT < 24) return;
+        try (android.os.ParcelFileDescriptor pfd =
+                     ctx.getContentResolver().openFileDescriptor(uri, "rw")) {
+            if (pfd == null) return;
+            android.media.ExifInterface exif =
+                    new android.media.ExifInterface(pfd.getFileDescriptor());
+            applyExif(exif, ms);
+            exif.saveAttributes();
+        } catch (Throwable ignored) {
         }
     }
 }

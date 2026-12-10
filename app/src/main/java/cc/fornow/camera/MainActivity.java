@@ -52,7 +52,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private LifecycleRegistry lifecycleRegistry;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    // 两条线：连拍/连续存图时第二张不用干等第一张烧印完
+    private final ExecutorService io = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "xyc-io");
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        return t;
+    });
     /** 批量加水印这类长任务单独一条线程，不然一次批量就把拍照保存和打开照片全堵住 */
     private final ExecutorService bulkExec = Executors.newSingleThreadExecutor();
     /** 连拍里疑似糊片的张数，松手时统一提示 */
