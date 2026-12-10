@@ -70,7 +70,8 @@ public class VideoWatermark {
                     && (m == null || m.isEmpty())) m = first.getMessage();
             String both = (first != null && first.getMessage() != null)
                     ? ("两条路径都失败：" + first.getMessage() + " / " + m) : m;
-            cb.onDone(false, "视频加水印失败：" + both, null);
+            String keep = salvage(ctx, src, cfg);
+            cb.onDone(false, "视频加水印失败：" + both + keep, null);
         }
     }
 
@@ -301,7 +302,10 @@ public class VideoWatermark {
         dec.configure(vFmt, null, null, 0);
         dec.start();
 
-        enc = MediaCodec.createEncoderByType("video/avc");
+        String encName = pickSoftwareEncoder();
+        enc = encName != null
+                ? MediaCodec.createByCodecName(encName)
+                : MediaCodec.createEncoderByType("video/avc");
         MediaFormat outFmt = MediaFormat.createVideoFormat("video/avc", outW, outH);
         outFmt.setInteger(MediaFormat.KEY_COLOR_FORMAT,
                 MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
@@ -336,6 +340,9 @@ public class VideoWatermark {
 
         boolean decEos = false, encEos = false, encEosSent = false;
         int frames = 0;
+        int outSamples = 0;
+        long outBytes = 0;
+        int cfgSamples = 0;
         long lastPts = -1;
         long basePts = -1;
         byte[] cfgBytes = null;
@@ -426,6 +433,7 @@ public class VideoWatermark {
                         cbuf.limit(info.offset + info.size);
                         byte[] part = new byte[info.size];
                         cbuf.get(part);
+                        cfgSamples++;
                         cfgBytes = cfgBytes == null ? part : concat(cfgBytes, part);
                     }
                 } else if (info.size > 0) {
@@ -452,6 +460,8 @@ public class VideoWatermark {
                         MediaCodec.BufferInfo clean = new MediaCodec.BufferInfo();
                         clean.set(info.offset, info.size, pts, 0);
                         mux.writeSampleData(vTrackOut, bb, clean);
+                        outSamples++;
+                        outBytes += info.size;
                     }
                 }
                 enc.releaseOutputBuffer(eIdx, false);
@@ -501,7 +511,9 @@ public class VideoWatermark {
             } else {
                 if (noAudio != null) noAudio.delete();
                 long kb = cacheFile.length() / 1024;
-                throw new Exception("成品校验不通过（" + frames + " 帧 / " + kb + "KB），这台机器的编码器输出异常");
+                throw new Exception("成品校验不通过（" + frames + " 帧解码 / 写入 " + outSamples + " 段 "
+                        + (outBytes / 1024) + "KB / 参数段 " + cfgSamples + " 个 / 文件 " + kb
+                        + "KB / 编码器 " + enc.getName() + "）");
             }
         }
 
@@ -618,6 +630,86 @@ public class VideoWatermark {
             }
         }
         return out;
+    }
+
+    /** 重编码这条路走不通时，至少把带水印的封面图和原视频留下，别让这一趟白做 */
+    static String salvage(Context ctx, Uri src, WmConfig cfg) {
+        boolean photo = false, video = false;
+        String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        try {
+            android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+            r.setDataSource(ctx, src);
+            Bitmap f = r.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            r.release();
+            if (f != null) {
+                Bitmap m = f.copy(Bitmap.Config.ARGB_8888, true);
+                if (m != null) {
+                    Watermark.draw(new Canvas(m), m.getWidth(), m.getHeight(), cfg,
+                            LogoStore.load(ctx), VIDEO_FMT.format(new Date()));
+                    photo = ImageSaver.saveJpeg(ctx, m, "视频封面_" + stamp + ".jpg", 94);
+                    m.recycle();
+                }
+                f.recycle();
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, "原视频_" + stamp + ".mp4");
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+            if (Build.VERSION.SDK_INT >= 29) {
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/小羽水印相机");
+                v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            }
+            ContentResolver cr = ctx.getContentResolver();
+            Uri out = cr.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
+            if (out != null) {
+                try (java.io.InputStream is = cr.openInputStream(src);
+                     java.io.OutputStream os = cr.openOutputStream(out)) {
+                    if (is != null && os != null) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = is.read(buf)) > 0) os.write(buf, 0, n);
+                        os.flush();
+                        video = true;
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    cr.update(out, done, null, null);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        String r = "";
+        if (photo) r += "；已存一张带水印的封面图";
+        if (video) r += "；原视频也已另存到相册";
+        return r;
+    }
+
+    /** 优先用 Google 的软件 AVC 编码器，硬件编码器在这类机型上常常不吐数据 */
+    static String pickSoftwareEncoder() {
+        try {
+            for (android.media.MediaCodecInfo ci : new android.media.MediaCodecList(
+                    android.media.MediaCodecList.ALL_CODECS).getCodecInfos()) {
+                if (!ci.isEncoder() || ci.isAlias()) continue;
+                boolean avc = false;
+                for (String t : ci.getSupportedTypes()) {
+                    if ("video/avc".equalsIgnoreCase(t)) {
+                        avc = true;
+                        break;
+                    }
+                }
+                if (!avc) continue;
+                String n = ci.getName().toLowerCase(Locale.US);
+                if (n.startsWith("c2.android") || n.startsWith("omx.google") || n.contains("software")) {
+                    return ci.getName();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private static Uri publish(Context ctx, File f, String name) throws Exception {

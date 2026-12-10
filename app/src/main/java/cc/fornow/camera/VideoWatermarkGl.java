@@ -102,7 +102,10 @@ public class VideoWatermarkGl {
 
             // ---- 编码器：Surface 输入 ----
             step("打开编码器");
-            enc = MediaCodec.createEncoderByType("video/avc");
+            String encName = VideoWatermark.pickSoftwareEncoder();
+            enc = encName != null
+                    ? MediaCodec.createByCodecName(encName)
+                    : MediaCodec.createEncoderByType("video/avc");
             MediaFormat ef = MediaFormat.createVideoFormat("video/avc", outW, outH);
             ef.setInteger(MediaFormat.KEY_COLOR_FORMAT,
                     MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);

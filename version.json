@@ -1,9 +1,9 @@
 {
-  "versionCode": 103,
-  "versionName": "1.0.101",
+  "versionCode": 104,
+  "versionName": "1.0.102",
   "appName": "小羽水印相机",
-  "notes": "1. 找到真正的根因：成品自检放在了封装器收尾之前——文件这时候只有个空头（就是那个 3KB），当然判「打不开」，于是辛苦做出来的视频被当垃圾扔掉。现在先让封装器写完 moov 落盘，再自检\n2. 改顺序：先走原来的 CPU 渲染路径（现在自检口径正确了），它不行再试 GPU 那条\n3. GPU 路径看门狗由 30 秒缩到 15 秒，少等\n4. 失败时会把两条路径各自的原因一起报出来，方便定位",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.101.apk",
+  "notes": "1. 换编码器：强制走 Google 的软件 AVC 编码器（c2.android.avc.encoder / OMX.google），这类机型上的硬件编码器常常喂了帧却一个样本都不吐——上一版那个「721 帧 / 3KB」就是它\n2. 加输出统计：失败提示会写明解码多少帧、写入多少段样本、多少 KB、参数段几个、用的哪个编码器，一眼能确认是谁没干活\n3. 兜底：万一还是不行，自动把带水印的封面图存进相册，并把原视频另存一份，不让你这一趟白拍",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.102.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1178870
 }
