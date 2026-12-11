@@ -1299,7 +1299,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
         // 前置/部分机型没有闪光灯：既别抛异常把相机搞崩，也别让用户点了没反应
         if (!hasFlash) {
-            flashState = 0;
+            // 只是这颗镜头没灯，别把用户存下来的设置抹掉：切回后置要恢复原样
             if (flashBtn != null) flashBtn.setState(0);
             try {
                 if (camera != null) camera.getCameraControl().enableTorch(false);
@@ -1350,18 +1350,20 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     /** 双指缩放画面（0.5x ~ 相机上限） */
-    private boolean thumbPending;
+    private boolean thumbPending;   // 有一次查询已经排上/正在跑
+    private boolean thumbDirty;     // 跑的过程中又来了新请求，回来后补一次
 
     /** 左下角缩略图：本相簿里最新的一张（250ms 去抖，连拍时不重复查库） */
     private void loadLatestThumb() {
-        if (albumThumb == null || thumbPending) return;
+        if (albumThumb == null) return;
+        if (thumbPending) { thumbDirty = true; return; }
         thumbPending = true;
+        thumbDirty = false;
         main.postDelayed(this::doLoadThumb, 250);
     }
 
     private void doLoadThumb() {
-        thumbPending = false;
-        if (albumThumb == null) return;
+        if (albumThumb == null) { thumbPending = false; return; }
         io.execute(() -> {
             Bitmap b = null;
             android.database.Cursor c = null;
@@ -1418,6 +1420,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     albumLabel.setVisibility(View.VISIBLE);
                 }
                 if (old != null && old != thumb && !old.isRecycled()) old.recycle();
+                thumbPending = false;
+                if (thumbDirty) {                 // 刚才查的时候又拍了新的，补查一次
+                    thumbDirty = false;
+                    loadLatestThumb();
+                }
             });
         });
     }
@@ -2345,9 +2352,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     return;
                 }
                 savingCount.incrementAndGet();
-                final String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
-                        .format(new Date()) + ".jpg";
-                burnAndSave(f, name, true);
+                // 名字由 burnAndSave 按这张图的 EXIF 拍摄时刻生成，这里不再提前造一个
+                burnAndSave(f, null, true);
             }
 
             @Override
@@ -2765,9 +2771,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
             // 文件名跟着这张照片自己的拍摄时刻（EXIF），而不是回调那一刻。
             // 连拍时回调会晚 100~300ms 甚至更多，原来文件名会逐张往后漂，
             // 相册排序、台账时间、水印时间三者就对不上。
-            final String saveName = fromCamera
-                    ? "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(shotDate) + ".jpg"
-                    : outName;
+            final String stamp = "小羽水印_"
+                    + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(shotDate) + ".jpg";
+            final String saveName = fromCamera || outName == null ? stamp : outName;
 
             final WmConfig snap = cfg.copy();
             String tText = fmt.format(shotDate);

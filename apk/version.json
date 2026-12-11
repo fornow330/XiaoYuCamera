@@ -1,9 +1,9 @@
 {
-  "versionCode": 131,
-  "versionName": "1.0.129",
+  "versionCode": 132,
+  "versionName": "1.0.130",
   "appName": "小羽水印相机",
-  "notes": "拍照文件名改用这张图自己的 EXIF 拍摄时刻，不再用相机回调那一刻。\n连拍时回调普遍晚 100~300ms，原来文件名会一张比一张往后漂，导致相册排序、台账时间、水印时间三者对不上；现在三者严格同一秒。",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.129.apk",
+  "notes": "1. 切到前置（没有闪光灯）再切回后置时，原来的闪光灯设置被清成了「关」。现在只让按钮暂时显示为关，设置本身保留，切回后置自动恢复。\n2. 连拍时左下角缩略图会重复排队查相册：改成查询在跑的时候只记一个标记，跑完补查一次，不再堆一串查询。\n3. 快门不再提前生成一个马上被覆盖的文件名，少一次日期格式化。",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.130.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1184674
 }
