@@ -1124,6 +1124,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private boolean motionUnsupported = false;
     private Runnable motionAutoStop;
     private static final int MOTION_MAX_MS = 15000;
+    /* 录制中常驻计时提示：不走 tip() 的 1.9 秒自动淡出，自己每半秒刷一次文本 */
+    private Runnable recTick;
+    private boolean recTipOn = false;
+    private long recStartAt = 0L;
     private final java.util.List<Bitmap> comboBuf = new java.util.ArrayList<>();
     private static final int COMBO_COUNT = 3;
     private DrawLayer drawLayer;
@@ -1454,6 +1458,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 快门在录像模式下的行为：没录就开始，正在录就停 */
     private void toggleRecord() {
         if (motionRec != null) {
+            stopRecTip();
             try {
                 motionRec.stop();
             } catch (Throwable ignored) { }
@@ -1478,6 +1483,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 if (event instanceof VideoRecordEvent.Finalize) {
                     final VideoRecordEvent.Finalize fin = (VideoRecordEvent.Finalize) event;
                     main.post(() -> {
+                        stopRecTip();
                         if (shutter != null) shutter.setRecMode(videoMode, false);
                         motionRec = null;
                         if (motionAutoStop != null) {
@@ -1500,6 +1506,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 }
             });
             motionRec = rec;
+            startRecTip();
             motionAutoStop = () -> {
                 if (motionRec != null) {
                     try { motionRec.stop(); } catch (Throwable ignored) { }
@@ -1507,14 +1514,53 @@ public class MainActivity extends Activity implements LifecycleOwner {
             };
             main.postDelayed(motionAutoStop, MOTION_MAX_MS);
         } catch (Throwable t) {
+            stopRecTip();
             if (shutter != null) shutter.setRecMode(true, false);
             motionRec = null;
             tip("录像启动失败：" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()));
         }
     }
 
+    /** 录制计时提示：常驻在灰条下面那行，录到第几秒一眼能看到 */
+    private void startRecTip() {
+        stopRecTip();
+        recTipOn = true;
+        recStartAt = System.currentTimeMillis();
+        recTick = new Runnable() {
+            @Override public void run() {
+                if (!recTipOn || tipBar == null || isFinishing() || isDestroyed()) return;
+                long ms = System.currentTimeMillis() - recStartAt;
+                long sec = ms / 1000;
+                long tenth = (ms % 1000) / 100;
+                String txt = "● 录制中 " + (sec / 60) + ":" + String.format(Locale.US, "%02d", sec % 60)
+                        + "." + tenth + "  ·  再按方块结束";
+                if (tipHide != null) main.removeCallbacks(tipHide);
+                tipGen++;
+                tipShowing = true;
+                tipBar.animate().cancel();
+                tipBar.setAlpha(1f);
+                tipBar.setText(txt);
+                if (tipBar.getVisibility() != View.VISIBLE) {
+                    tipBar.setVisibility(View.VISIBLE);
+                    placeTipBar();
+                }
+                main.postDelayed(this, 100);
+            }
+        };
+        main.post(recTick);
+    }
+
+    private void stopRecTip() {
+        recTipOn = false;
+        if (recTick != null) {
+            main.removeCallbacks(recTick);
+            recTick = null;
+        }
+    }
+
     /** 切相机、离开相机页、退到后台时把正在录的收掉，别让一段录像丢在半路 */
     private void stopMotionQuiet() {
+        stopRecTip();
         if (motionAutoStop != null) {
             main.removeCallbacks(motionAutoStop);
             motionAutoStop = null;

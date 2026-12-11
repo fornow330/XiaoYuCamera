@@ -1,9 +1,9 @@
 {
-  "versionCode": 124,
-  "versionName": "1.0.122",
+  "versionCode": 125,
+  "versionName": "1.0.123",
   "appName": "小羽水印相机",
-  "notes": "1. 修「拍照失败：Capture request failed with reason ERROR」：上一版把「预览+拍照+录像」三路一起绑，部分机型这么组合会直接让拍照请求报错。现在按模式分开绑——拍照模式只绑预览和拍照，录像模式只绑预览和录像\n2. 「过程」按钮取消，录像合并到快门：底部右侧「前后摄」下面多了「切换录像」，点一下变「切换拍照」，快门内部变成红色圆点；按下去开始录，圆点变成红方块，再按一次停止，方块变回圆点，最长 15 秒自动停\n3. 录像录完自动接视频加水印，成品进相册和台账；切模式、切前后摄、退后台都会先把正在录的收掉",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.122.apk",
+  "notes": "录像模式录制时，画面顶部常驻一行计时：● 录制中 0:05.3 · 再按方块结束，每 0.1 秒刷新一次。\n计时不走普通提示自动消失的逻辑，录多久就挂多久；停止、切模式、切前后摄、退后台，这行会立刻收掉。",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.123.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1183590
 }
