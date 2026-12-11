@@ -1,8 +1,8 @@
 {
-  "versionCode": 152,
-  "versionName": "1.0.150",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.150.apk",
-  "size": 1184674,
+  "versionCode": 162,
+  "versionName": "1.0.160",
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.160.apk",
+  "size": 1188774,
   "date": "2026-12-11",
-  "notes": "修 SimpleDateFormat 多线程串时间；完成弹窗 show 失败后恢复；相簿单删后台化不再“删了又出现”；WakeLock 引用计数；退出释放唤醒锁"
+  "notes": "台账原子写防损坏；PDF/保存失败不再漏文件句柄；相簿缩略图按需缩放与返回跳过重扫；连拍不再线程风暴；文字补录不再整本重读"
 }

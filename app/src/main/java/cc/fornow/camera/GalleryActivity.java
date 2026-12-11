@@ -182,11 +182,17 @@ public class GalleryActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // 刚看过大图再回来，30 秒内列表不可能变，重扫一遍 MediaStore 只是白卡一下
+        if (lastScanMs != 0 && System.currentTimeMillis() - lastScanMs < 30_000L
+                && !items.isEmpty()) {
+            return;
+        }
         reload();
     }
 
     /** 查询放后台：照片上千张时 MediaStore 查询要几十到上百毫秒，之前卡在首帧上 */
     private long lastReloadMs;
+    private long lastScanMs;
 
     private void reload() {
         // 从加水印页、系统相册来回快速切时，别每次都重扫一遍 MediaStore
@@ -225,7 +231,10 @@ public class GalleryActivity extends Activity {
             } finally {
                 if (c != null) c.close();
             }
-            runOnUiThread(() -> applyData(li, nm, tm));
+            runOnUiThread(() -> {
+                lastScanMs = System.currentTimeMillis();
+                applyData(li, nm, tm);
+            });
         });
     }
 
@@ -670,6 +679,7 @@ public class GalleryActivity extends Activity {
                             if (isFinishing() || isDestroyed()) return;
                             lastReloadMs = 0;      // 这次必须真刷新
                             reload();
+                            toast("已删除这张照片");
                         });
                     });
                 })
@@ -778,10 +788,22 @@ public class GalleryActivity extends Activity {
             // Android 7~9 走这条：content uri 的 getPath() 只是「/external/images/media/123」，
             // 拿它当文件路径 new File(...).exists() 永远是 false，缩略图格子就一片空白。
             // 直接用 ContentResolver 打开流解码。
+            // 固定 8 倍太粗暴：手机拍的大图还好，截图/小图会被压得只剩一团糊。
+            // 先读尺寸，再按格子需要的边长算取样倍数。
+            BitmapFactory.Options b = new BitmapFactory.Options();
+            b.inJustDecodeBounds = true;
             try (java.io.InputStream is = getContentResolver().openInputStream(uri)) {
                 if (is == null) return null;
-                BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inSampleSize = 8;
+                BitmapFactory.decodeStream(is, null, b);
+            }
+            int sample = 1;
+            int big = Math.max(b.outWidth, b.outHeight);
+            int want = thumbSize.getWidth();
+            while (big > 0 && big / sample > want * 2) sample *= 2;
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = sample;
+            try (java.io.InputStream is = getContentResolver().openInputStream(uri)) {
+                if (is == null) return null;
                 return BitmapFactory.decodeStream(is, null, o);
             }
         } catch (Throwable ignored) {

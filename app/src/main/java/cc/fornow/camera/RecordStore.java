@@ -232,12 +232,36 @@ public class RecordStore {
 
     private static void rewrite(Context ctx, List<Rec> list) {
         File f = file(ctx);
-        try (FileOutputStream fos = new FileOutputStream(f, false)) {
+        // 以前直接打开原文件截断重写：改写中途进程被杀或手机断电，整本台账就只剩半截甚至全空。
+        // 现在先写同目录的 .tmp，写完 fsync 再原子改名，中途失败原文件保持不动。
+        File tmp = new File(f.getParentFile(), f.getName() + ".tmp");
+        boolean ok = false;
+        try (FileOutputStream fos = new FileOutputStream(tmp, false)) {
             for (Rec r : list) {
                 fos.write((r.toJson().toString() + "\n").getBytes(StandardCharsets.UTF_8));
             }
             fos.flush();
+            try {
+                fos.getFD().sync();
+            } catch (Throwable ignored) { }
+            ok = true;
         } catch (Throwable ignored) {
+        }
+        if (ok) {
+            if (!tmp.renameTo(f)) {
+                // rename 失败（少见的文件系统）时退回直接覆盖，至少别把数据留在 tmp 里
+                try (FileOutputStream fos = new FileOutputStream(f, false)) {
+                    for (Rec r : list) {
+                        fos.write((r.toJson().toString() + "\n").getBytes(StandardCharsets.UTF_8));
+                    }
+                    fos.flush();
+                } catch (Throwable ignored) { }
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+            }
+        } else {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
         }
         invalidate();
     }

@@ -364,7 +364,21 @@ public class RecordListActivity extends Activity {
                     r.src = "manual";
                     RecordStore.add(this, r);
                     toast("已登记到台账");
-                    load();
+                    // 以前 load() 会把整本台账重读一遍（几千条时卡一下、闪「正在读取」）
+                    // 新记录本来就排最前，直接插进去重算筛选即可
+                    if (loaded) {
+                        all.add(0, r);
+                        applyFilter();
+                        int today = 0;
+                        long start = startOfToday();
+                        for (RecordStore.Rec x : all) if (x.ts >= start) today++;
+                        if (titleView != null) {
+                            titleView.setText(all.isEmpty() ? "照片台账"
+                                    : "照片台账 " + all.size() + "（今日 " + today + "）");
+                        }
+                    } else {
+                        load();
+                    }
                 })
                 .setNegativeButton("取消", null)
                 .show();

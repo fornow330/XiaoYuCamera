@@ -402,19 +402,24 @@ public class PdfReport {
             ContentResolver cr = ctx.getContentResolver();
             BitmapFactory.Options b = new BitmapFactory.Options();
             b.inJustDecodeBounds = true;
-            InputStream is = cr.openInputStream(uri);
-            if (is == null) return null;
-            BitmapFactory.decodeStream(is, null, b);
-            is.close();
+            // 两次 openInputStream 都用 try-with-resources：以前解码抛异常时流不会关，
+            // 几十页跑下来文件描述符就攒满了，中途开始报「打开失败」
+            try (InputStream is = cr.openInputStream(uri)) {
+                if (is == null) return null;
+                BitmapFactory.decodeStream(is, null, b);
+            }
             int sample = 1;
             int big = Math.max(b.outWidth, b.outHeight);
+            if (big <= 0) return null;
             while (big / sample > maxSide) sample *= 2;
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inSampleSize = sample;
             o.inPreferredConfig = Bitmap.Config.ARGB_8888;
-            is = cr.openInputStream(uri);
-            Bitmap bm = BitmapFactory.decodeStream(is, null, o);
-            if (is != null) is.close();
+            Bitmap bm;
+            try (InputStream is = cr.openInputStream(uri)) {
+                if (is == null) return null;
+                bm = BitmapFactory.decodeStream(is, null, o);
+            }
             if (bm == null) return null;
             // 相机存的 JPEG 方向记在 EXIF 里，报告里不转就全是横躺的
             return orient(bm, exifRaw(cr, uri));

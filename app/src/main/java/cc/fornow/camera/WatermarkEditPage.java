@@ -1252,6 +1252,7 @@ public class WatermarkEditPage extends LinearLayout {
                 rf.setOnClickListener(v -> {
                     // 以前是在点击里同步查定位：provider 一个个问下来要几秒，
                     // 界面就卡在那里，看着像按钮没反应。改成后台查、回来再填。
+                    if ("…".contentEquals(rf.getText())) return;   // 正在取，连点不再起线程
                     rf.setText("…");
                     new Thread(() -> {
                         final String g = WeatherFetcher.geoText(ctx);

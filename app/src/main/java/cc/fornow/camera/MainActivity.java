@@ -847,8 +847,22 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (shutter != null) shutter.setRecMode(false, false);
     }
 
+    private volatile boolean geoWarmInFlight;
+
     private void warmGeo() {
-        new Thread(() -> WeatherFetcher.geoText(this), "geo-warm").start();
+        // 每拍一张都开一条线程去查坐标，连拍二十张就是二十条；坐标本身有 3 秒缓存
+        if (geoWarmInFlight) return;
+        String cached = WeatherFetcher.geoTextCached();
+        if (cached != null && !cached.isEmpty()) return;
+        geoWarmInFlight = true;
+        new Thread(() -> {
+            try {
+                WeatherFetcher.geoText(this);
+            } catch (Throwable ignored) {
+            } finally {
+                geoWarmInFlight = false;
+            }
+        }, "geo-warm").start();
     }
 
     private void updateTimeChip() {
@@ -2956,6 +2970,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     : rotated.copy(Bitmap.Config.ARGB_8888, true);
             boolean ok = false;
             String warn = null;
+            if (mutable == null) {
+                // copy 失败基本就是内存不够，以前这条静默 return，用户以为拍上了
+                if (rotated != null && !rotated.isRecycled()) rotated.recycle();
+                main.post(() -> {
+                    if (shutter != null) shutter.setBtnEnabled(true);
+                    tip("内存不够，这张没存上，再拍一次试试");
+                });
+                return;
+            }
             if (mutable != null) {
                 warn = ShotCheck.check(mutable);
                 Canvas cv = new Canvas(mutable);

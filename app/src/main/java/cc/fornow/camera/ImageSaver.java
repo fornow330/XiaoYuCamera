@@ -82,10 +82,16 @@ public class ImageSaver {
                     }
                 }
             }
-            FileOutputStream fos = new FileOutputStream(f);
-            bmp.compress(Bitmap.CompressFormat.JPEG, quality, fos);
-            fos.flush();
-            fos.close();
+            // 老系统这条以前没有 try-with-resources：存储满时 compress 抛异常，
+            // 流不关、半张图留在相册里，点开就是「文件已损坏」
+            try (FileOutputStream fos = new FileOutputStream(f)) {
+                bmp.compress(Bitmap.CompressFormat.JPEG, quality, fos);
+                fos.flush();
+            } catch (Exception e) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+                throw e;
+            }
             try {
                 androidx.exifinterface.media.ExifInterface exif = new androidx.exifinterface.media.ExifInterface(f);
                 applyExif(exif, nameTimeMs(fileName));
