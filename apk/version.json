@@ -1,9 +1,9 @@
 {
-  "versionCode": 135,
-  "versionName": "1.0.133",
+  "versionCode": 136,
+  "versionName": "1.0.134",
   "appName": "小羽水印相机",
-  "notes": "1. 冷启动第一次拍照时，快门在主线程还要去查一次定位，provider 一个个问下来能把按下快门的响应拖到几百毫秒以上。现在预热没好就沿用上一张的坐标（同一工地差别很小），不再阻塞快门。\n2. 水印编辑页坐标栏那个「⟳」重取按钮原来在点击里同步查定位，点下去界面卡几秒像没反应。改成后台查、回来再填。\n3. 相簿缩略图缓存从固定 32MB 改为按可用堆 1/8 自适配（24~64MB），照片上千张时往回滚不用反复重新解码。",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.133.apk",
+  "notes": "1. 拍照存盘那条后台线程原来没有任何兜底：解码、画水印、写相册、写台账其中一步抛异常，异常被线程池吞掉，但「正在保存」的名额不归零。结果是拍坏一张之后，每次按快门都提示「前两张还在存」，必须重启 App 才能再拍。现在整段兜底，异常也会释放名额并提示。\n2. 拼图出错同样会吞异常、留半组图、快门不恢复，也补了兜底。",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.134.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1184674
 }

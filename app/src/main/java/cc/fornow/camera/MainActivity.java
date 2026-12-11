@@ -1711,7 +1711,19 @@ public class MainActivity extends Activity implements LifecycleOwner {
             } else {
                 main.post(() -> {
                     toast("正在拼图…");
-                    io.execute(this::composeCombo);
+                    // 拼图出错时以前会直接吞掉，comboBuf 留着半组图，快门也不恢复
+                    io.execute(() -> {
+                        try {
+                            composeCombo();
+                        } catch (Throwable t) {
+                            synchronized (comboBuf) { comboBuf.clear(); }
+                            final String msg = t.getMessage();
+                            main.post(() -> {
+                                if (shutter != null) shutter.setBtnEnabled(true);
+                                tip("拼图失败：" + (msg == null ? t.getClass().getSimpleName() : msg));
+                            });
+                        }
+                    });
                 });
             }
         });
@@ -2766,11 +2778,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void burnAndSave(File srcFile, String outName, boolean fromCamera) {
         io.execute(() -> {
+            // 整段兜底：这里任何一步抛了（解码、画水印、写相册、写台账），
+            // 以前线程池会把异常悄悄吞掉，而 savingCount 不归零 ——
+            // 名额一直被占着，此后每次按快门都提示「前两张还在存」，只能重启
+            try {
             Bitmap bmp = decodeFile(srcFile.getAbsolutePath(), photoMaxSide());
             if (bmp == null) {
                 //noinspection ResultOfMethodCallIgnored
                 srcFile.delete();
-                savingCount.decrementAndGet();
                 main.post(() -> {
                     shutter.setBtnEnabled(true);
                     tip("照片读取失败");
@@ -2825,7 +2840,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
             final boolean success = ok;
             final String warnMsg = warn;
-            savingCount.decrementAndGet();
             main.post(() -> {
                 if (shutter != null) shutter.setBtnEnabled(true);
                 if (success) {
@@ -2839,6 +2853,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     loadLatestThumb();
                 }
             });
+            } catch (Throwable t) {
+                try { srcFile.delete(); } catch (Throwable ignored) { }
+                final String msg = t.getMessage();
+                main.post(() -> {
+                    if (shutter != null) shutter.setBtnEnabled(true);
+                    tip("这张没存上：" + (msg == null ? t.getClass().getSimpleName() : msg));
+                });
+            } finally {
+                savingCount.decrementAndGet();
+            }
         });
     }
 
