@@ -15,6 +15,9 @@ public class ShutterButton extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean pressed = false;
     private boolean enabledState = true;
+    /** 录像模式：外环不变，内部是红点；录制中内部变成红色方块 */
+    private boolean recMode = false;
+    private boolean recording = false;
 
     /** 长按连拍：按住超过 420ms 开始连续拍，松手结束 */
     public interface OnHold {
@@ -25,7 +28,7 @@ public class ShutterButton extends View {
     private OnHold hold;
     private boolean holdFired = false;
     private final Runnable holdTrigger = () -> {
-        if (!enabledState) return;
+        if (!enabledState || recMode) return;
         holdFired = true;
         if (hold != null) hold.onHoldStart();
     };
@@ -41,6 +44,13 @@ public class ShutterButton extends View {
         fill.setStyle(Paint.Style.FILL);
         fill.setColor(0xFFFFFFFF);
         setClickable(true);
+    }
+
+    /** 切录像模式 / 开录、停录后都要调一次 */
+    public void setRecMode(boolean mode, boolean recording) {
+        this.recMode = mode;
+        this.recording = recording;
+        invalidate();
     }
 
     public void setBtnEnabled(boolean e) {
@@ -106,6 +116,21 @@ public class ShutterButton extends View {
         canvas.drawCircle(cx, cy, r - ring.getStrokeWidth() / 2f, ring);
 
         float innerR = (r - ring.getStrokeWidth() * 2.4f) * (pressed ? 0.82f : 1f);
+
+        if (recMode) {
+            // 录像：内部红点，开录后变成红方块（方块略小于圆，留一圈白环）
+            int red = enabledState ? 0xFFE60012 : 0x66E60012;
+            fill.setColor(red);
+            if (recording) {
+                float half = innerR * 0.62f;
+                RectF sq = new RectF(cx - half, cy - half, cx + half, cy + half);
+                canvas.drawRoundRect(sq, half * 0.16f, half * 0.16f, fill);
+            } else {
+                canvas.drawCircle(cx, cy, innerR, fill);
+            }
+            return;
+        }
+
         fill.setColor(enabledState ? (pressed ? 0xFFD8D8D8 : 0xFFFFFFFF) : 0x66FFFFFF);
         RectF rf = new RectF(cx - innerR, cy - innerR, cx + innerR, cy + innerR);
         canvas.drawCircle(cx, cy, innerR, fill);

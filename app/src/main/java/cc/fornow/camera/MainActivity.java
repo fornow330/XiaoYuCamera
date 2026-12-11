@@ -410,10 +410,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
         topBar.addView(flashBtn, new LinearLayout.LayoutParams(d(38), d(38)));
         gridBtn = camToolButton("▦", v -> toggleGrid());
         comboBtn = camToolButton("拼3", v -> toggleCombo());
-        motionBtn = camToolButton("过程", v -> toggleMotion());
         topBar.addView(gridBtn);
         topBar.addView(comboBtn);
-        topBar.addView(motionBtn);
         rotTargets.add(gridBtn);
         rotTargets.add(comboBtn);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP);
@@ -464,18 +462,32 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
         shutter = new ShutterButton(this);
         shutter.setLayoutParams(new LinearLayout.LayoutParams(d(74), d(74)));
-        shutter.setOnClickListener(v -> shoot());
+        shutter.setOnClickListener(v -> {
+            if (videoMode) toggleRecord();
+            else shoot();
+        });
         shutter.setOnHold(new ShutterButton.OnHold() {
             @Override public void onHoldStart() { startBurst(); }
             @Override public void onHoldEnd() { stopBurst(); }
         });
         ctl.addView(shutter);
 
+        LinearLayout rightCol = new LinearLayout(this);
+        rightCol.setOrientation(LinearLayout.VERTICAL);
+        rightCol.setGravity(Gravity.CENTER);
         TextView flip = UiKit.text(this, "前后摄", 15, 0xFFFFFFFF, false);
         flip.setGravity(Gravity.CENTER);
+        flip.setPadding(d(4), d(2), d(4), d(2));
         flip.setOnClickListener(v -> switchCamera());
-        ctl.addView(flip, new LinearLayout.LayoutParams(0, d(48), 1f));
+        rightCol.addView(flip, new LinearLayout.LayoutParams(UiKit.MATCH, d(26)));
+        modeBtn = UiKit.text(this, "切换录像", 13, 0xAAFFFFFF, false);
+        modeBtn.setGravity(Gravity.CENTER);
+        modeBtn.setPadding(d(4), d(2), d(4), d(2));
+        modeBtn.setOnClickListener(v -> toggleVideoMode());
+        rightCol.addView(modeBtn, new LinearLayout.LayoutParams(UiKit.MATCH, d(24)));
+        ctl.addView(rightCol, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
         rotTargets.add(flip);
+        rotTargets.add(modeBtn);
 
         p.addView(ctl, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
         pages[PAGE_CAM] = p;
@@ -1100,7 +1112,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private FrameLayout previewGravityHolder;
     private android.view.OrientationEventListener orientListener;
     private FlashIcon flashBtn;
-    private TextView gridBtn, comboBtn, motionBtn;
+    private TextView gridBtn, comboBtn, modeBtn;
+    /** false=拍照模式，true=录像模式（模式切换要重新绑相机，两种组合不能共存） */
+    private boolean videoMode = false;
     private boolean comboMode = false;
 
     /* ---- 过程记录：录一小段现场视频，录完自动走视频加水印 ---- */
@@ -1416,37 +1430,55 @@ public class MainActivity extends Activity implements LifecycleOwner {
         gridBtn.setTextColor(cfg.gridOn ? 0xFF7FB4FF : 0xDDFFFFFF);
     }
 
-    /** 点一下开始记录，再点一下提前结束；最长 15 秒自动停 */
-    private void toggleMotion() {
+    /** 切到录像模式：重新绑相机（录像和拍照的用例组合不能共存，混着绑某些机型会报 ERROR） */
+    private void toggleVideoMode() {
+        if (motionRec != null) {
+            tip("先停掉正在录的这段");
+            return;
+        }
+        videoMode = !videoMode;
+        if (modeBtn != null) modeBtn.setText(videoMode ? "切换拍照" : "切换录像");
+        if (shutter != null) shutter.setRecMode(videoMode, false);
+        if (videoMode && motionUnsupported) {
+            videoMode = false;
+            if (modeBtn != null) modeBtn.setText("切换录像");
+            if (shutter != null) shutter.setRecMode(false, false);
+            tip("这台设备不支持录像");
+            return;
+        }
+        tip(videoMode ? "录像模式：按快门开始录，再按一次停" : "已切回拍照模式");
+        releaseCameraForOtherPage();
+        startCamera();
+    }
+
+    /** 快门在录像模式下的行为：没录就开始，正在录就停 */
+    private void toggleRecord() {
         if (motionRec != null) {
             try {
                 motionRec.stop();
             } catch (Throwable ignored) { }
-            tip("结束记录，正在合成…");
+            if (shutter != null) shutter.setRecMode(true, false);
+            tip("已停止，正在加水印…");
             return;
         }
-        if (imageCapture == null) {
-            tip("相机还没准备好，稍等一下");
-            return;
-        }
-        if (videoCapture == null) {
-            tip(motionUnsupported ? "这台设备的相机组合不支持录像" : "录像还没准备好，稍等一下");
+        if (videoCapture == null || imageCapture != null) {
+            // 录像模式应该是「只绑预览+录像」，还挂着拍照用例说明没切干净，重绑一次
+            releaseCameraForOtherPage();
+            startCamera();
+            tip("正在准备录像，稍等一下再按");
             return;
         }
         final File out = new File(getCacheDir(), "motion_" + System.currentTimeMillis() + ".mp4");
         try {
             FileOutputOptions fo = new FileOutputOptions.Builder(out).build();
             PendingRecording pr = videoCapture.getOutput().prepareRecording(this, fo);
-            if (motionBtn != null) {
-                motionBtn.setText("停");
-                motionBtn.setTextColor(0xFFFF6B6B);
-            }
-            tip("记录中，再点一下「停」可提前结束");
+            if (shutter != null) shutter.setRecMode(true, true);
+            tip("录制中，再按一次方块结束");
             final Recording rec = pr.start(io, event -> {
                 if (event instanceof VideoRecordEvent.Finalize) {
                     final VideoRecordEvent.Finalize fin = (VideoRecordEvent.Finalize) event;
                     main.post(() -> {
-                        resetMotionBtn();
+                        if (shutter != null) shutter.setRecMode(videoMode, false);
                         motionRec = null;
                         if (motionAutoStop != null) {
                             main.removeCallbacks(motionAutoStop);
@@ -1475,7 +1507,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             };
             main.postDelayed(motionAutoStop, MOTION_MAX_MS);
         } catch (Throwable t) {
-            resetMotionBtn();
+            if (shutter != null) shutter.setRecMode(true, false);
             motionRec = null;
             tip("录像启动失败：" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()));
         }
@@ -1496,10 +1528,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void resetMotionBtn() {
-        if (motionBtn != null) {
-            motionBtn.setText("过程");
-            motionBtn.setTextColor(0xDDFFFFFF);
-        }
+        if (shutter != null) shutter.setRecMode(videoMode, false);
     }
 
     private void toggleCombo() {
@@ -1788,8 +1817,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
         previewUseCase = null;
     }
 
+    private ImageCapture imageCaptureOf(int rotation) {
+        return new ImageCapture.Builder()
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .setTargetRotation(rotation)
+                .build();
+    }
+
     private void startCamera() {
-        if (cameraProvider != null && imageCapture != null) return;
+        if (cameraProvider != null && camera != null) return;
         try {
             final com.google.common.util.concurrent.ListenableFuture<ProcessCameraProvider> future =
                     ProcessCameraProvider.getInstance(this);
@@ -1802,32 +1838,45 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     previewUseCase = preview;
                     preview.setSurfaceProvider(previewView.getSurfaceProvider());
                     int rotation = getWindowManager().getDefaultDisplay().getRotation();
-                    imageCapture = new ImageCapture.Builder()
-                            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                            .setTargetRotation(rotation)
-                            .build();
+                    if (!videoMode) imageCapture = imageCaptureOf(rotation);
                     cameraProvider.unbindAll();
                     final androidx.camera.core.CameraSelector sel = camFront
                             ? CameraSelector.DEFAULT_FRONT_CAMERA : CameraSelector.DEFAULT_BACK_CAMERA;
-                    if (!motionUnsupported && videoCapture == null) {
-                        videoCapture = VideoCapture.withOutput(new Recorder.Builder()
-                                .setQualitySelector(QualitySelector.from(Quality.HD,
-                                        androidx.camera.video.FallbackStrategy
-                                                .lowerQualityOrHigherThan(Quality.SD)))
-                                .build());
-                    }
                     androidx.camera.core.Camera cam;
-                    if (videoCapture != null) {
-                        try {
-                            // 预览 + 拍照 + 录像三路；有些机型组合不了，退了就当没有过程记录
+                    if (videoMode) {
+                        // 录像模式：只绑「预览 + 录像」。三路混绑时不少机型会拍照报 ERROR，
+                        // 而且录像本来就不需要拍照用例，干脆按模式分开绑
+                        imageCapture = null;
+                        if (!motionUnsupported && videoCapture == null) {
+                            videoCapture = VideoCapture.withOutput(new Recorder.Builder()
+                                    .setQualitySelector(QualitySelector.from(Quality.HD,
+                                            androidx.camera.video.FallbackStrategy
+                                                    .lowerQualityOrHigherThan(Quality.SD)))
+                                    .build());
+                        }
+                        if (videoCapture == null) {
+                            videoMode = false;
+                            if (modeBtn != null) modeBtn.setText("切换录像");
+                            if (shutter != null) shutter.setRecMode(false, false);
                             cam = cameraProvider.bindToLifecycle(MainActivity.this, sel,
-                                    preview, imageCapture, videoCapture);
-                        } catch (Throwable t3) {
-                            cameraProvider.unbindAll();
-                            videoCapture = null;
-                            motionUnsupported = true;
-                            cam = cameraProvider.bindToLifecycle(MainActivity.this, sel,
-                                    preview, imageCapture);
+                                    preview, imageCaptureOf(rotation));
+                            imageCapture = imageCaptureOf(rotation);
+                        } else {
+                            try {
+                                cam = cameraProvider.bindToLifecycle(MainActivity.this, sel,
+                                        preview, videoCapture);
+                            } catch (Throwable t4) {
+                                cameraProvider.unbindAll();
+                                videoCapture = null;
+                                motionUnsupported = true;
+                                videoMode = false;
+                                if (modeBtn != null) modeBtn.setText("切换录像");
+                                if (shutter != null) shutter.setRecMode(false, false);
+                                imageCapture = imageCaptureOf(rotation);
+                                cam = cameraProvider.bindToLifecycle(MainActivity.this, sel,
+                                        preview, imageCapture);
+                                tip("这台设备不支持录像，已退回拍照");
+                            }
                         }
                     } else {
                         cam = cameraProvider.bindToLifecycle(MainActivity.this, sel,
@@ -2109,6 +2158,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void shoot() {
+        if (videoMode) {           // 音量键、连拍等旁路调用也统一走录像的开关
+            toggleRecord();
+            return;
+        }
         if (imageCapture == null) {
             tip("相机还没准备好，稍等一下");
             return;
