@@ -220,6 +220,13 @@ public class GalleryActivity extends Activity {
 
     private void applyData(List<Uri> li, List<String> nm, List<Long> tm) {
         if (isFinishing() || isDestroyed()) return;
+        // 内容和上次一样就别动了：从加水印页返回时这张表通常一张没变，
+        // 全量重建会让网格整体重绑、所有缩略图再请求一遍，看着就是闪一下
+        if (!items.isEmpty() && li.size() == items.size()
+                && (li.isEmpty() || (li.get(0).equals(items.get(0))
+                && li.get(li.size() - 1).equals(items.get(items.size() - 1))))) {
+            return;
+        }
         items.clear();
         items.addAll(li);
         names.clear();
@@ -701,6 +708,7 @@ public class GalleryActivity extends Activity {
                         try {
                             Bitmap t = thumb(uri);
                             if (t == null) {
+                                if (failed.size() > 500) failed.clear();  // 长期使用别让这个集合无限涨
                                 failed.add(key);
                                 return;
                             }

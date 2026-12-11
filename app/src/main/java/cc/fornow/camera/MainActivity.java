@@ -2152,12 +2152,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
         io.execute(() -> {
             String text = null;
             try {
-                java.io.InputStream in = getContentResolver().openInputStream(uri);
                 java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                byte[] buf = new byte[4096];
-                int n;
-                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-                in.close();
+                try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                    if (in == null) throw new java.io.IOException("导入文件打不开");
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                }
                 text = bo.toString("UTF-8");
             } catch (Throwable ignored) {
             }
@@ -2905,12 +2906,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private Date readDateFromUri(Uri uri) {
-        try {
-            InputStream is = getContentResolver().openInputStream(uri);
+        // 用 try-with-resources：ExifInterface 解析中途抛异常时旧写法不会关流，
+        // 反复选图能攒出几十个没关的 fd，最后 openInputStream 直接返回 null
+        try (InputStream is = getContentResolver().openInputStream(uri)) {
             if (is == null) return null;
             androidx.exifinterface.media.ExifInterface ex = new androidx.exifinterface.media.ExifInterface(is);
             String s = ex.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL);
-            is.close();
             if (s != null) return new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(s);
         } catch (Throwable ignored) {
         }
@@ -2949,23 +2950,26 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private Bitmap decodeUri(Uri uri, int maxSide) {
         try {
-            InputStream is = getContentResolver().openInputStream(uri);
-            if (is == null) return null;
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeStream(is, null, bounds);
-            is.close();
+            try (InputStream is = getContentResolver().openInputStream(uri)) {
+                if (is == null) return null;
+                BitmapFactory.decodeStream(is, null, bounds);
+            }
 
             int sample = 1;
             int bigger = Math.max(bounds.outWidth, bounds.outHeight);
             while (bigger / sample > maxSide) sample *= 2;
 
-            InputStream is2 = getContentResolver().openInputStream(uri);
             BitmapFactory.Options o2 = new BitmapFactory.Options();
             o2.inSampleSize = sample;
             o2.inPreferredConfig = Bitmap.Config.ARGB_8888;
-            Bitmap bmp = BitmapFactory.decodeStream(is2, null, o2);
-            is2.close();
+            Bitmap bmp;
+            // 解码抛异常时也要关流，否则每失败一次就漏一个 fd
+            try (InputStream is2 = getContentResolver().openInputStream(uri)) {
+                if (is2 == null) return null;
+                bmp = BitmapFactory.decodeStream(is2, null, o2);
+            }
 
             // 方向统一交给调用方的 orient(exifOrientation(uri)) 处理：
             // 这里再转一遍会和它叠加，竖拍照片被转两次（90° 变 180°），镜像方向也漏处理
