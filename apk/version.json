@@ -1,9 +1,9 @@
 {
-  "versionCode": 130,
-  "versionName": "1.0.128",
+  "versionCode": 131,
+  "versionName": "1.0.129",
   "appName": "小羽水印相机",
-  "notes": "1. 崩溃日志以前装了两个处理器，互相顶掉，导致「把日志发给我」那份 files/crash.log 其实一直是空的。现在只装一个，并同时在 Android/data 下留一份可导出的副本。\n2. 录像中途直接切到「加水印」页时，录像文件尾还没写完就把相机解绑了，偶尔会留下打不开的半截 mp4。现在先给 600ms 收尾再解绑。\n3. 录像进行中不再允许切前后摄（原来一点就把这段录像截断），改为提示先停掉。",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.128.apk",
+  "notes": "拍照文件名改用这张图自己的 EXIF 拍摄时刻，不再用相机回调那一刻。\n连拍时回调普遍晚 100~300ms，原来文件名会一张比一张往后漂，导致相册排序、台账时间、水印时间三者对不上；现在三者严格同一秒。",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.129.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1184678
+  "size": 1184674
 }

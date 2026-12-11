@@ -2762,6 +2762,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
             Bitmap rotated = orient(bmp, exifOrientation(srcFile.getAbsolutePath()));
             Date shotDate = readDate(srcFile.getAbsolutePath());
             if (shotDate == null) shotDate = new Date();
+            // 文件名跟着这张照片自己的拍摄时刻（EXIF），而不是回调那一刻。
+            // 连拍时回调会晚 100~300ms 甚至更多，原来文件名会逐张往后漂，
+            // 相册排序、台账时间、水印时间三者就对不上。
+            final String saveName = fromCamera
+                    ? "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(shotDate) + ".jpg"
+                    : outName;
 
             final WmConfig snap = cfg.copy();
             String tText = fmt.format(shotDate);
@@ -2777,7 +2783,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 Watermark.draw(cv, mutable.getWidth(), mutable.getHeight(), snap,
                         LogoStore.load(this), tText);
                 try {
-                    ok = ImageSaver.saveJpeg(this, mutable, outName, 94, albumSubDir());
+                    ok = ImageSaver.saveJpeg(this, mutable, saveName, 94, albumSubDir());
                 } catch (Throwable t) {
                     final String msg = t.getMessage();
                     main.post(() -> toast("保存失败：" + msg));
@@ -2791,7 +2797,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (ok) {
                 RecordStore.Rec rec = new RecordStore.Rec();
                 rec.ts = shotDate.getTime();
-                fillRec(rec, snap, outName);
+                fillRec(rec, snap, saveName);
                 rec.verify = snap.verifyCode;
                 rec.src = "cam";
                 rec.w = pw;
