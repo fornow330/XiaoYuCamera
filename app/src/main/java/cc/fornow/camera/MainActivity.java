@@ -226,10 +226,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         UiKit.syncTheme(this);
-        installCrashLog();
+        installCrashLog();      // 只装一个：以前这里又装了一次，把 files/crash.log 那份顶掉了
         lifecycleRegistry = new LifecycleRegistry(this);
         lifecycleRegistry.setCurrentState(Lifecycle.State.CREATED);
-        installCrashHandler();
         cfg = WmConfig.load(this);
         logo = LogoStore.load(this);
         buildUi();
@@ -332,6 +331,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 e.printStackTrace(new java.io.PrintWriter(sw));
                 String head = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date())
                         + "  v" + BuildConfig.VERSION_NAME + "  " + e.getClass().getSimpleName() + "\n";
+                // 同时在「Android/data/…/files/crash」留一份同名副本：不需要文件管理器权限就能导出
+                try {
+                    java.io.File dir = new java.io.File(getExternalFilesDir(null), "crash");
+                    dir.mkdirs();
+                    java.io.File copy = new java.io.File(dir, "crash_"
+                            + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".txt");
+                    java.io.FileOutputStream cf = new java.io.FileOutputStream(copy, false);
+                    cf.write((head + sw.toString()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    cf.flush();
+                    cf.close();
+                } catch (Throwable ignored) { }
                 try (java.io.FileOutputStream fos = new java.io.FileOutputStream(f, true)) {
                     fos.write((head + sw + "\n\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 }
@@ -988,6 +998,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         // 退出时把挂在主线程队列里的延时任务一并丢掉（查更新、缩略图、快门保护…），
         // 否则 Activity 已销毁还会回调，轻则空指针，重则泄漏整棵视图树
         main.removeCallbacksAndMessages(null);
+        if (pendingUnbind != null) {          // 上面清队列会顺手删掉延迟解绑，这里补一次立即解绑
+            pendingUnbind = null;
+            unbindCameraQuiet();
+        }
         if (orientListener != null) {
             orientListener.disable();
             orientListener = null;
@@ -1157,6 +1171,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 这台机器的相机组合不了「预览+拍照+录像」，过程记录就整体关掉 */
     private boolean motionUnsupported = false;
     private Runnable motionAutoStop;
+    private Runnable pendingUnbind;
     /** 权限弹窗回来之后要不要接着开录 */
     private boolean pendingRecStart = false;
     private static final int MOTION_MAX_MS = 15000;
@@ -1309,6 +1324,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void switchCamera() {
+        if (motionRec != null) {
+            tip("正在录像，先按方块停掉再切");
+            return;
+        }
         stopMotionQuiet();
         camFront = !camFront;
         torchOffQuiet();
@@ -1622,7 +1641,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     /** 切相机、离开相机页、退到后台时把正在录的收掉，别让一段录像丢在半路 */
-    private void stopMotionQuiet() {
+    private boolean stopMotionQuiet() {
+        boolean wasRecording = motionRec != null;
         stopRecTip();
         if (motionAutoStop != null) {
             main.removeCallbacks(motionAutoStop);
@@ -1634,6 +1654,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             } catch (Throwable ignored) { }
         }
         resetMotionBtn();
+        return wasRecording;
     }
 
     private void resetMotionBtn() {
@@ -1914,11 +1935,23 @@ public class MainActivity extends Activity implements LifecycleOwner {
      * 回来后 ensureCamera 会重新绑上。
      */
     private void releaseCameraForOtherPage() {
-        stopMotionQuiet();
+        boolean wasRecording = stopMotionQuiet();
         // 离开拍摄页就回到拍照模式：下次进来（不管点哪、还是重开 App）都是普通拍照
         resetVideoModeQuiet();
         if (cameraProvider == null && camera == null) return;
         torchOffQuiet();
+        if (wasRecording) {
+            // 刚停录像时文件尾还没写完，立刻 unbind 可能留下残缺 mp4（接着加水印就会失败）。
+            // 给它 600ms 收尾，再真正解绑。
+            if (pendingUnbind != null) main.removeCallbacks(pendingUnbind);
+            pendingUnbind = () -> { pendingUnbind = null; unbindCameraQuiet(); };
+            main.postDelayed(pendingUnbind, 600);
+            return;
+        }
+        unbindCameraQuiet();
+    }
+
+    private void unbindCameraQuiet() {
         try {
             if (cameraProvider != null) cameraProvider.unbindAll();
         } catch (Throwable ignored) {
@@ -1936,6 +1969,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void startCamera() {
+        if (pendingUnbind != null) {          // 上一步的延迟解绑还没执行，先撤销
+            main.removeCallbacks(pendingUnbind);
+            pendingUnbind = null;
+        }
         if (cameraProvider != null && camera != null) return;
         try {
             final com.google.common.util.concurrent.ListenableFuture<ProcessCameraProvider> future =
@@ -2143,23 +2180,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     /** 崩了也留个记录，下次能捞出来看 */
-    private void installCrashHandler() {
-        final Thread.UncaughtExceptionHandler def = Thread.getDefaultUncaughtExceptionHandler();
-        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
-            try {
-                File dir = new File(getExternalFilesDir(null), "crash");
-                dir.mkdirs();
-                File f = new File(dir, "crash_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
-                        .format(new Date()) + ".txt");
-                java.io.PrintWriter w = new java.io.PrintWriter(f);
-                w.println(new Date().toString());
-                e.printStackTrace(w);
-                w.close();
-            } catch (Throwable ignored) {
-            }
-            if (def != null) def.uncaughtException(t, e);
-        });
-    }
 
     /** 相册子目录：只用项目简称，例如「3号楼2层」 */
     /** 画面尺寸 + 水印文字内容做 SHA-256，取前 8 位当校验码 */
