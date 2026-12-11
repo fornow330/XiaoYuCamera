@@ -133,6 +133,9 @@ public class ImageSaver {
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MAKE, "fornow");
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MODEL, "小羽水印相机");
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_SOFTWARE, "小羽水印相机");
+        // 写进去的图已经是正的，方向显式标成 NORMAL，免得个别机型的图库再自己转一次
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                String.valueOf(androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL));
     }
 
     /**

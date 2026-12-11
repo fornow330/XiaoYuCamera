@@ -231,6 +231,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         buildUi();
         startOrientationTracking();
         main.postDelayed(this::checkUpdateOnLaunch, 1500);
+        main.postDelayed(this::cleanOldCache, 2500);
         if (Build.VERSION.SDK_INT < 29
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -796,6 +797,22 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     /** 坐标预热单开线程：io 池要留给 takePicture 和存盘，别抢 */
+    /** 相机页用过的临时文件（快门原图、录像中间片、水印中间片）超过 6 小时就清掉，别让缓存越堆越多 */
+    private void cleanOldCache() {
+        new Thread(() -> {
+            try {
+                File[] files = getCacheDir().listFiles();
+                if (files == null) return;
+                long now = System.currentTimeMillis();
+                for (File f : files) {
+                    String n = f.getName();
+                    if (!n.startsWith("shot_") && !n.startsWith("motion_") && !n.startsWith("wm_")) continue;
+                    if (now - f.lastModified() > 6L * 60 * 60 * 1000) f.delete();
+                }
+            } catch (Throwable ignored) { }
+        }, "cache-clean").start();
+    }
+
     private void warmGeo() {
         new Thread(() -> WeatherFetcher.geoText(this), "geo-warm").start();
     }
@@ -1124,6 +1141,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private boolean motionUnsupported = false;
     private Runnable motionAutoStop;
     private static final int MOTION_MAX_MS = 15000;
+    /** 自己录出来的临时 mp4：加水印出片后要删，不然 cache 里每次录制都留几十兆 */
+    private File motionSrcFile;
     /* 录制中常驻计时提示：不走 tip() 的 1.9 秒自动淡出，自己每半秒刷一次文本 */
     private Runnable recTick;
     private boolean recTipOn = false;
@@ -1474,6 +1493,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             return;
         }
         final File out = new File(getCacheDir(), "motion_" + System.currentTimeMillis() + ".mp4");
+        motionSrcFile = out;
         try {
             FileOutputOptions fo = new FileOutputOptions.Builder(out).build();
             PendingRecording pr = videoCapture.getOutput().prepareRecording(this, fo);
@@ -2343,6 +2363,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
             }
 
             @Override public void onDone(boolean ok, String msg, Uri out) {
+                // 自己录的临时文件用完了就删，成功失败都删
+                if (motionSrcFile != null) {
+                    try { motionSrcFile.delete(); } catch (Throwable ignored) { }
+                    motionSrcFile = null;
+                }
                 main.post(() -> {
                     releaseTaskWake();
                     if (isFinishing() || isDestroyed()) {

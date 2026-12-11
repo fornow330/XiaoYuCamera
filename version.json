@@ -1,9 +1,9 @@
 {
-  "versionCode": 125,
-  "versionName": "1.0.123",
+  "versionCode": 126,
+  "versionName": "1.0.124",
   "appName": "小羽水印相机",
-  "notes": "录像模式录制时，画面顶部常驻一行计时：● 录制中 0:05.3 · 再按方块结束，每 0.1 秒刷新一次。\n计时不走普通提示自动消失的逻辑，录多久就挂多久；停止、切模式、切前后摄、退后台，这行会立刻收掉。",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.123.apk",
+  "notes": "1. 录像录出来的临时文件以前没删：每录一段就在应用缓存里留几十兆的 mp4，久了占空间。现在加水印一出一片就删掉，成功失败都删\n2. 启动时会清一次缓存：快门原图、录像中间片、水印中间片这些，超过 6 小时的一律删除\n3. 照片 EXIF 补写方向标记 NORMAL：写进去的图已经是正的，个别图库再按缺失的方向信息自己转一次，会出现横过来，现在显式标正",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.124.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "size": 1183590
 }
