@@ -17,8 +17,8 @@ android {
         applicationId "cc.fornow.camera"
         minSdk 24
         targetSdk 33
-        versionCode 132
-        versionName "1.0.130"
+        versionCode 133
+        versionName "1.0.131"
 
         // 只留中文和英文资源，砍掉 AndroidX 自带的几十种翻译
         resourceConfigurations += ["zh", "en"]

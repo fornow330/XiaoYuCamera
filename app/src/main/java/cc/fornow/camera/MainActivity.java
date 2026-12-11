@@ -800,7 +800,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 photoView.time = dt;
                 originalShotTime = dt;
                 updateTimeChip();
-                if (old != null && old != fixed) old.recycle();
+                // 后台还在保存上一张时不能立刻回收：那个线程手里握着的可能是同一块
+                // 位图内存，回收早了会抛「Canvas: trying to use a recycled bitmap」。
+                // 交给 GC 慢慢收，最多多占一张的内存。
+                if (old != null && old != fixed && savingCount.get() == 0) old.recycle();
                 photoView.setVisibility(View.VISIBLE);
                 viewHint.setVisibility(uiLandscape ? View.GONE : View.VISIBLE);
                 addEmpty.setVisibility(View.GONE);
@@ -2708,7 +2711,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         final Bitmap LogoS = LogoStore.load(this);
         io.execute(() -> {
             Bitmap mutable = src.copy(Bitmap.Config.ARGB_8888, true);
-            if (mutable == null) return;
+            if (mutable == null) {
+                main.post(() -> toast("这张图太大，内存不够，保存失败"));
+                return;
+            }
             final int ow = mutable.getWidth(), oh = mutable.getHeight();
             snap.verifyCode = verifyOf(ow, oh, fmt.format(t), snap);
             Canvas cv = new Canvas(mutable);
