@@ -1,9 +1,9 @@
 {
-  "versionCode": 128,
-  "versionName": "1.0.126",
+  "versionCode": 129,
+  "versionName": "1.0.127",
   "appName": "小羽水印相机",
-  "notes": "录像带声音了：麦克风权限只在第一次点录像时问一次，允许后录的视频自带现场声音，录完接着加水印照旧。\n没给麦克风权限也能用：会提示一句「这段录像不带声音」，照常录、照常出片，不会卡住。拍照全程不碰麦克风。\n关于页补了麦克风用途说明：只用于录像录音，写进你自己的视频，不上传、不单独保存、不做识别。",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.126.apk",
+  "notes": "录像模式不再记忆：切到「加水印」或「水印编辑」页、再回到「拍照」，以及关掉重开 App，都是默认拍照模式，快门是白圆，底部那行恢复「切换录像」。\n离开拍照页时如果正在录，会先把这一段正常收尾并继续加水印，不会丢片。",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.127.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1184674
+  "size": 1184678
 }

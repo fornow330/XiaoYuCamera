@@ -817,6 +817,20 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }, "cache-clean").start();
     }
 
+    /** 悄悄把录像模式退回拍照模式，不弹提示、不重绑（由调用方决定后续） */
+    private void resetVideoModeQuiet() {
+        if (!videoMode && modeBtn != null && "切换拍照".contentEquals(modeBtn.getText())) {
+            // 状态已经是拍照但按钮文案还留着，顺手纠正
+            modeBtn.setText("切换录像");
+            if (shutter != null) shutter.setRecMode(false, false);
+            return;
+        }
+        if (!videoMode) return;
+        videoMode = false;
+        if (modeBtn != null) modeBtn.setText("切换录像");
+        if (shutter != null) shutter.setRecMode(false, false);
+    }
+
     private void warmGeo() {
         new Thread(() -> WeatherFetcher.geoText(this), "geo-warm").start();
     }
@@ -1901,6 +1915,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
      */
     private void releaseCameraForOtherPage() {
         stopMotionQuiet();
+        // 离开拍摄页就回到拍照模式：下次进来（不管点哪、还是重开 App）都是普通拍照
+        resetVideoModeQuiet();
         if (cameraProvider == null && camera == null) return;
         torchOffQuiet();
         try {
