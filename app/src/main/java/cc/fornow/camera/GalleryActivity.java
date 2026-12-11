@@ -39,7 +39,10 @@ public class GalleryActivity extends Activity {
     /** 与 items 对应的入库时间，用「按日期整段选」时不重新查库 */
     private final List<Long> times = new ArrayList<>();
     private TextView titleView;
-    private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(32 * 1024) {
+    // 缩略图缓存按可用堆的 1/8 自适配（24~64MB）：照片上千张时固定 32MB 会频繁淘汰，
+    // 往回滚一遍就要全部重新解码
+    private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(
+            Math.max(24, Math.min(64, (int) (Runtime.getRuntime().maxMemory() / (8L * 1024L * 1024L))))) {
         @Override
         protected int sizeOf(String key, Bitmap b) {
             return Math.max(1, b.getByteCount() / 1024);

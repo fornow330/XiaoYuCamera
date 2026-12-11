@@ -1,9 +1,9 @@
 {
-  "versionCode": 134,
-  "versionName": "1.0.132",
+  "versionCode": 135,
+  "versionName": "1.0.133",
   "appName": "小羽水印相机",
-  "notes": "1. 选图、读 EXIF、导入样式这几处，解析中途出错时输入流没有关闭，反复操作会攒下没释放的文件句柄，最后表现为「选图打不开」。改成一定关流。\n2. 从「加水印」页返回相簿时，如果照片一张没变就不重建网格：以前每次都整表重绑、所有缩略图再请求一遍，照片多时明显闪一下。",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.132.apk",
+  "notes": "1. 冷启动第一次拍照时，快门在主线程还要去查一次定位，provider 一个个问下来能把按下快门的响应拖到几百毫秒以上。现在预热没好就沿用上一张的坐标（同一工地差别很小），不再阻塞快门。\n2. 水印编辑页坐标栏那个「⟳」重取按钮原来在点击里同步查定位，点下去界面卡几秒像没反应。改成后台查、回来再填。\n3. 相簿缩略图缓存从固定 32MB 改为按可用堆 1/8 自适配（24~64MB），照片上千张时往回滚不用反复重新解码。",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.133.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1184678
+  "size": 1184674
 }

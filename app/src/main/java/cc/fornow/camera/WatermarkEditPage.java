@@ -1250,13 +1250,21 @@ public class WatermarkEditPage extends LinearLayout {
                 TextView rf = UiKit.text(ctx, "⟳", 18, UiKit.link(), false);
                 rf.setGravity(Gravity.CENTER);
                 rf.setOnClickListener(v -> {
-                    String g = WeatherFetcher.geoText(ctx);
-                    if (g.isEmpty()) {
-                        UiKit.hint(ctx, "取不到位置，先到外面等定位" );
-                        return;
-                    }
-                    et.setText(g);
-                    et.setSelection(g.length());
+                    // 以前是在点击里同步查定位：provider 一个个问下来要几秒，
+                    // 界面就卡在那里，看着像按钮没反应。改成后台查、回来再填。
+                    rf.setText("…");
+                    new Thread(() -> {
+                        final String g = WeatherFetcher.geoText(ctx);
+                        et.post(() -> {
+                            rf.setText("⟳");
+                            if (g == null || g.isEmpty()) {
+                                UiKit.hint(ctx, "取不到位置，先到外面等定位");
+                                return;
+                            }
+                            et.setText(g);
+                            et.setSelection(g.length());
+                        });
+                    }, "geo-btn").start();
                 });
                 row.addView(rf, new LayoutParams(d(26), d(44)));
             }

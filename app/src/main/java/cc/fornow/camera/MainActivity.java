@@ -2331,7 +2331,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
         main.postDelayed(shotGuard, 6000);
         // 拍前取坐标：用后台预热好的文本，快门不再等 LocationManager 挨个查 provider
         String g = WeatherFetcher.geoTextCached();
-        if (g.isEmpty()) g = WeatherFetcher.geoText(this);   // 冷启动第一次还没预热到
+        if (g.isEmpty()) {
+            // 预热还没好时不要在主线程去查定位：地理编码和 provider 逐个查询能把
+            // 快门按下去的响应拖到几百毫秒甚至更久。同一工地坐标差别很小，
+            // 这里沿用上一张的坐标，后台预热好之后下一张自然就是新的。
+            if (cfg.hasRow(WmConfig.ID_LOC) && !cfg.loc.isEmpty()) g = cfg.loc;
+        }
         if (!g.isEmpty() && cfg.hasRow(WmConfig.ID_LOC)) {
             cfg.loc = g;
             cfg.save(this);
