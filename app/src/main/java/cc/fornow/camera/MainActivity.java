@@ -969,6 +969,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
     @Override
     protected void onPause() {
         stopMotionQuiet();
+        // 切后台时把「延迟解绑」直接兑现：不然 Surface 还挂在相机上，
+        // 有些机型后台会继续占着摄像头，别的 App 一拍照这边就被顶掉
+        if (pendingUnbind != null) {
+            main.removeCallbacks(pendingUnbind);
+            pendingUnbind = null;
+            unbindCameraQuiet();
+        }
+        if (recLostGuard != null) {
+            main.removeCallbacks(recLostGuard);
+            recLostGuard = null;
+        }
         appForeground = false;
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE);
         super.onPause();
@@ -1175,6 +1186,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private boolean motionUnsupported = false;
     private Runnable motionAutoStop;
     private Runnable pendingUnbind;
+    /** 录像停止后等 Finalize 的兜底计时：等不到就别再挂着「正在录像」 */
+    private int camRetry;
+    private long lastLocSaveMs;
+    private Runnable recLostGuard;
+    private boolean recFinalized;
     /** 权限弹窗回来之后要不要接着开录 */
     private boolean pendingRecStart = false;
     private static final int MOTION_MAX_MS = 15000;
@@ -1525,11 +1541,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 快门在录像模式下的行为：没录就开始，正在录就停 */
     private void toggleRecord() {
         if (motionRec != null) {
-            stopRecTip();
-            try {
-                motionRec.stop();
-            } catch (Throwable ignored) { }
-            if (shutter != null) shutter.setRecMode(true, false);
+            stopMotionQuiet();
             tip("已停止，正在加水印…");
             return;
         }
@@ -1558,6 +1570,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /** 真正开始录：有麦克风权限就带声音，没有就静音录 */
     private void startRecording() {
+        recFinalized = false;
         final File out = new File(getCacheDir(), "motion_" + System.currentTimeMillis() + ".mp4");
         motionSrcFile = out;
         try {
@@ -1575,6 +1588,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 if (event instanceof VideoRecordEvent.Finalize) {
                     final VideoRecordEvent.Finalize fin = (VideoRecordEvent.Finalize) event;
                     main.post(() -> {
+                        recFinalized = true;
+                        if (recLostGuard != null) {
+                            main.removeCallbacks(recLostGuard);
+                            recLostGuard = null;
+                        }
                         stopRecTip();
                         if (shutter != null) shutter.setRecMode(videoMode, false);
                         motionRec = null;
@@ -1654,17 +1672,33 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private boolean stopMotionQuiet() {
         boolean wasRecording = motionRec != null;
         stopRecTip();
+        final Recording stopping = motionRec;
+        if (stopping != null) {
+            try { stopping.stop(); } catch (Throwable ignored) { }
+        }
+        if (wasRecording) {
+            // 不管 stop 抛没抛，都马上把这层状态放掉。以前只有 Finalize 回调里才置 null，
+            // 一旦停止事件丢了（摄像头被抢占、录制进程异常），motionRec 就一直非空，
+            // 之后切前后摄、切模式全被当成"正在录像"挡住，只能重启 App。
+            motionRec = null;
+            watchRecFinalize();
+        }
         if (motionAutoStop != null) {
             main.removeCallbacks(motionAutoStop);
             motionAutoStop = null;
         }
-        if (motionRec != null) {
-            try {
-                motionRec.stop();
-            } catch (Throwable ignored) { }
-        }
         resetMotionBtn();
         return wasRecording;
+    }
+
+    private void watchRecFinalize() {
+        recFinalized = false;
+        if (recLostGuard != null) main.removeCallbacks(recLostGuard);
+        recLostGuard = () -> {
+            recLostGuard = null;
+            if (!recFinalized) tip("这段录像没收好，可能没有出片");
+        };
+        main.postDelayed(recLostGuard, 5000);
     }
 
     private void resetMotionBtn() {
@@ -1957,6 +1991,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
      * 回来后 ensureCamera 会重新绑上。
      */
     private void releaseCameraForOtherPage() {
+        pendingRecStart = false;     // 权限还没回来就切走了，这个待开录请求作废
         boolean wasRecording = stopMotionQuiet();
         // 离开拍摄页就回到拍照模式：下次进来（不管点哪、还是重开 App）都是普通拍照
         resetVideoModeQuiet();
@@ -2053,6 +2088,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                                 preview, imageCapture);
                     }
                     camera = cam;
+                    camRetry = 0;
                     applyFlash();
                     // 后台把经纬度算好，快门按下时直接取，不用等定位查询
                     warmGeo();
@@ -2061,7 +2097,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     camera = null;
                     imageCapture = null;
                     previewUseCase = null;
-                    toast("相机启动失败：" + t.getMessage());
+                    // 华为/小米上偶发「相机被别的程序占着」，等几百毫秒通常就好了，
+                    // 自动重试两次，别让用户自己去切前后摄硬触发
+                    if (camRetry++ < 2 && currentPage == PAGE_CAM) {
+                        main.postDelayed(this::startCamera, 700);
+                        tip("相机正忙，正在重试…");
+                    } else {
+                        camRetry = 0;
+                        toast("相机启动失败：" + t.getMessage());
+                    }
                 }
             }, command -> runOnUiThread(command));
         } catch (Throwable t) {
@@ -2087,7 +2131,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (!ok) tip("没给麦克风权限，这段录像不带声音");
             if (pendingRecStart) {
                 pendingRecStart = false;
-                main.postDelayed(this::startRecording, 350);   // 等权限弹窗收完再开录
+                // 弹权限这几秒里用户可能已经切走了：那时候相机已解绑、videoCapture 是 null，
+                // 直接 startRecording 只会报一句「录像启动失败」，看着像点坏了
+                main.postDelayed(() -> {
+                    if (currentPage != PAGE_CAM || !videoMode || videoCapture == null) {
+                        tip("已经离开拍照页，录像没有开始");
+                        return;
+                    }
+                    startRecording();
+                }, 350);   // 等权限弹窗收完再开录
             }
         }
     }
@@ -2122,10 +2174,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void exportStyles() {
-        final String text = WmStyleStore.exportText(this, cfg);
         final String name = "水印设置_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
                 .format(new Date()) + ".json";
         io.execute(() -> {
+            // 导出文本（十几套样式 + 配色全序列化）搬进后台，别在主线程点一下卡半拍
+            final String text = WmStyleStore.exportText(this, cfg);
             String path = null;
             try {
                 if (Build.VERSION.SDK_INT >= 29) {
@@ -2136,20 +2189,21 @@ public class MainActivity extends Activity implements LifecycleOwner {
                             android.os.Environment.DIRECTORY_DOWNLOADS + "/" + ImageSaver.ALBUM);
                     Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                     if (u == null) throw new Exception("写入失败");
-                    java.io.OutputStream os = getContentResolver().openOutputStream(u);
-                    os.write(text.getBytes("UTF-8"));
-                    os.flush();
-                    os.close();
+                    try (java.io.OutputStream os = getContentResolver().openOutputStream(u)) {
+                        if (os == null) throw new Exception("写入失败");
+                        os.write(text.getBytes("UTF-8"));
+                        os.flush();
+                    }
                     path = "下载/" + ImageSaver.ALBUM + "/" + name;
                 } else {
                     File dir = new File(android.os.Environment.getExternalStoragePublicDirectory(
                             android.os.Environment.DIRECTORY_DOWNLOADS), ImageSaver.ALBUM);
                     dir.mkdirs();
                     File f = new File(dir, name);
-                    java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
-                    fos.write(text.getBytes("UTF-8"));
-                    fos.flush();
-                    fos.close();
+                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(f)) {
+                        fos.write(text.getBytes("UTF-8"));
+                        fos.flush();
+                    }
                     path = f.getAbsolutePath();
                 }
             } catch (Throwable e) {
@@ -2349,9 +2403,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
             // 这里沿用上一张的坐标，后台预热好之后下一张自然就是新的。
             if (cfg.hasRow(WmConfig.ID_LOC) && !cfg.loc.isEmpty()) g = cfg.loc;
         }
-        if (!g.isEmpty() && cfg.hasRow(WmConfig.ID_LOC)) {
+        if (!g.isEmpty() && cfg.hasRow(WmConfig.ID_LOC) && !g.equals(cfg.loc)) {
+            // 每拍一张都把整份配置（含十来个字段和 rows 数组）序列化写一遍盘，
+            // 坐标没变就没必要写；变了也最多 10 秒落盘一次，连拍时省下这些主线程活
             cfg.loc = g;
-            cfg.save(this);
+            long nowMs = System.currentTimeMillis();
+            if (nowMs - lastLocSaveMs > 10000L) {
+                lastLocSaveMs = nowMs;
+                cfg.save(this);
+            }
             if (camOverlay != null) camOverlay.invalidate();
         }
         final File f = new File(getCacheDir(), "shot_" + System.currentTimeMillis() + ".jpg");
@@ -2717,7 +2777,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void saveWatermarkedPhoto() {
         final Bitmap src = photoView.bmp;
-        if (src == null) {
+        if (src == null || src.isRecycled()) {
             toast("先选一张照片");
             return;
         }
@@ -2728,6 +2788,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         final WmConfig snap = cfg.copy();
         final Bitmap LogoS = LogoStore.load(this);
         io.execute(() -> {
+          // 这一段以前没有兜底：选图后位图被回收、EXIF 写失败、相册插不进去，
+          // 异常都会被线程池吞掉，界面上只剩一句「正在保存…」，永远不结束
+          try {
             Bitmap mutable = src.copy(Bitmap.Config.ARGB_8888, true);
             if (mutable == null) {
                 main.post(() -> toast("这张图太大，内存不够，保存失败"));
@@ -2771,6 +2834,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     loadLatestThumb();
                 }
             });
+          } catch (Throwable err) {
+            final String msg = err.getMessage();
+            main.post(() -> toast("保存失败：" + (msg == null ? err.getClass().getSimpleName() : msg)));
+          }
         });
     }
 

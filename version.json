@@ -1,9 +1,9 @@
 {
-  "versionCode": 136,
-  "versionName": "1.0.134",
+  "versionCode": 146,
+  "versionName": "1.0.144",
   "appName": "小羽水印相机",
-  "notes": "1. 拍照存盘那条后台线程原来没有任何兜底：解码、画水印、写相册、写台账其中一步抛异常，异常被线程池吞掉，但「正在保存」的名额不归零。结果是拍坏一张之后，每次按快门都提示「前两张还在存」，必须重启 App 才能再拍。现在整段兜底，异常也会释放名额并提示。\n2. 拼图出错同样会吞异常、留半组图、快门不恢复，也补了兜底。",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.134.apk",
+  "notes": "1.0.135~1.0.144 十轮修复：\n137. 加水印页保存整段加兜底：位图被回收、EXIF 写失败等异常不再被吞掉，会明确提示「保存失败：xxx」。\n138. 相簿多选的选中项从「列表下标」改成「照片 uri」：多选期间有新照片插到最前时，以前会删掉勾选显示之外的另一张。\n139. Android 7~9 的相簿缩略图：以前拿 content uri 的 getPath() 当文件路径判断存在性，永远是 false，格子一片空白；改用 ContentResolver 开流解码。\n140. 录像停止后立即释放状态，并对「Finalize 迟迟不来」加 5 秒兜底；以前停止事件丢失后 motionRec 一直非空，切前后摄/切模式全被挡住，只能重启。\n141. 麦克风权限弹窗期间切走页面，回来不会再贸然开录（原来会直接 startRecording 报一句「录像启动失败」）；离开拍照页时也会作废这个待开录请求。\n142. 生成影像记录 PDF 时，照片名与拍摄时间改为一次批量查询；以前每页各查两次 ContentResolver，40 张要 80 次跨进程查询。\n143. 坐标没变化时不再每拍一张就把整份配置写一次盘，最多 10 秒落盘一次。\n144. 相机被别的 App 占着导致绑定失败时自动重试两次，不再只弹一句「相机启动失败」。\n145. 导出水印设置：序列化搬到后台，写文件改成一定会关流。\n146. 切后台时立刻兑现延迟解绑，不在后台占着摄像头。",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.144.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1184674
+  "size": 1184678
 }

@@ -62,7 +62,9 @@ public class GalleryActivity extends Activity {
     private Adapter adapter;
     /** 多选删除：长按进入，点选勾选，头部按钮批量删 */
     private boolean selectMode;
-    private final java.util.LinkedHashSet<Integer> sel = new java.util.LinkedHashSet<>();
+    // 存 uri 而不是下标：多选期间如果新拍的照片插到最前，下标会整体后移，
+    // 以前就会「删掉显示勾选的那张、其实删了另一张」
+    private final java.util.LinkedHashSet<String> sel = new java.util.LinkedHashSet<>();
     private TextView selBtn, delBtn, cancelBtn;
     private final List<TextView> normalBtns = new ArrayList<>();
 
@@ -241,15 +243,20 @@ public class GalleryActivity extends Activity {
         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
         // 列表变了（可能是删了照片），退出多选并清空越界的下标
         if (selectMode) {
-            for (java.util.Iterator<Integer> it = sel.iterator(); it.hasNext(); ) {
-                if (it.next() >= items.size()) it.remove();
-            }
+            // 照片可能被别处删掉了，按 uri 是否还在列表里剔除，而不是比大小
+            sel.retainAll(uriKeys(items));
             if (sel.isEmpty()) selectMode = false;
             for (TextView b : normalBtns) b.setVisibility(selectMode ? TextView.GONE : TextView.VISIBLE);
             delBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
             cancelBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
         }
         updateSelTitle();
+    }
+
+    private static java.util.Set<String> uriKeys(List<Uri> list) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (Uri u : list) out.add(u.toString());
+        return out;
     }
 
     /** 勾选要进报告的照片，按序号出 A4 影像记录 PDF */
@@ -575,8 +582,9 @@ public class GalleryActivity extends Activity {
     }
 
     private void toggleSel(int pos) {
-        if (sel.contains(pos)) sel.remove(pos);
-        else sel.add(pos);
+        final String key = items.get(pos).toString();
+        if (sel.contains(key)) sel.remove(key);
+        else sel.add(key);
         updateSelTitle();
         if (adapter != null) adapter.notifyDataSetChanged();
         if (sel.isEmpty()) {
@@ -601,11 +609,17 @@ public class GalleryActivity extends Activity {
         }
         final List<Uri> picked = new ArrayList<>();
         final List<String> pnames = new ArrayList<>();
-        for (Integer i : sel) {
-            if (i >= 0 && i < items.size()) {
-                picked.add(items.get(i));
-                pnames.add(nameOf(items.get(i)));
+        for (String key : sel) {
+            Uri u = Uri.parse(key);
+            if (items.contains(u)) {
+                picked.add(u);
+                pnames.add(nameOf(u));
             }
+        }
+        if (picked.isEmpty()) {
+            toast("选中的照片已经不在了，重新选一下");
+            setSelectMode(false);
+            return;
         }
         new AlertDialog.Builder(this)
                 .setTitle("删除 " + picked.size() + " 张照片？")
@@ -689,7 +703,7 @@ public class GalleryActivity extends Activity {
             }
             final Uri uri = items.get(pos);
             final String key = uri.toString();
-            if (selectMode && sel.contains(pos)) {
+            if (selectMode && sel.contains(key)) {
                 iv.setForeground(new ColorDrawable(0x661677FF));
             } else if (selectMode) {
                 iv.setForeground(null);
@@ -745,11 +759,14 @@ public class GalleryActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 29) {
                 return getContentResolver().loadThumbnail(uri, thumbSize, null);
             }
-            String path = uri.getPath();
-            if (path != null && new File(path).exists()) {
+            // Android 7~9 走这条：content uri 的 getPath() 只是「/external/images/media/123」，
+            // 拿它当文件路径 new File(...).exists() 永远是 false，缩略图格子就一片空白。
+            // 直接用 ContentResolver 打开流解码。
+            try (java.io.InputStream is = getContentResolver().openInputStream(uri)) {
+                if (is == null) return null;
                 BitmapFactory.Options o = new BitmapFactory.Options();
                 o.inSampleSize = 8;
-                return BitmapFactory.decodeFile(path, o);
+                return BitmapFactory.decodeStream(is, null, o);
             }
         } catch (Throwable ignored) {
         }

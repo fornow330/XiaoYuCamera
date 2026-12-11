@@ -1,0 +1,1 @@
+Android 7~9 的相簿缩略图：以前拿 content uri 的 getPath() 当文件路径判断存在性，永远是 false，格子一片空白；改用 ContentResolver 开流解码。

@@ -130,6 +130,11 @@ public class PdfReport {
         doc.finishPage(cover);
 
         // ---- 每张一页 ----
+        // 名字和拍摄时间先批量查一次：以前是每页各查两次 ContentResolver，
+        // 40 张就是 80 次跨进程查询，选图后要愣好几秒才出第一页
+        java.util.List<String> names = new java.util.ArrayList<>();
+        java.util.List<String> takenAt = new java.util.ArrayList<>();
+        fillMeta(ctx, uris, names, takenAt);
         for (int i = 0; i < uris.size(); i++) {
             Bitmap bmp = decode(ctx, uris.get(i), 1400);
             PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(W, H, i + 2).create();
@@ -137,8 +142,9 @@ public class PdfReport {
             Canvas c2 = page.getCanvas();
             c2.drawColor(Color.WHITE);
 
+            String nm = names.get(i);
             // 每张照片用自己的台账记录，没记录才退回当前配置
-            RecordStore.Rec rec = recMap.get(nameOf(ctx, uris.get(i)));
+            RecordStore.Rec rec = recMap.get(nm == null ? "" : nm);
             String rProj = rec != null && !rec.project.isEmpty() ? rec.project : cfg.project;
             String rUnit = rec != null && !rec.unit.isEmpty() ? rec.unit : cfg.unit;
             String rArea = rec != null && !rec.area.isEmpty() ? rec.area : cfg.area;
@@ -178,7 +184,8 @@ public class PdfReport {
             int ty = 664;
             p.setTextSize(10.5f);
             row(c2, p, "拍摄时间", rec != null && rec.ts > 0
-                    ? stamp.format(new Date(rec.ts)) : stamp(ctx, uris.get(i)), ty, 595 - 112);
+                    ? stamp.format(new Date(rec.ts))
+                    : (takenAt.get(i) == null ? stamp(ctx, uris.get(i)) : takenAt.get(i)), ty, 595 - 112);
             ty += 20;
             row(c2, p, "施工区域", rArea, ty, 595 - 112);
             ty += 20;
@@ -263,6 +270,56 @@ public class PdfReport {
             t = t + "…";
         }
         return t;
+    }
+
+    /** 一次查出这批照片的显示名与拍摄时间（逐页查太慢） */
+    private static void fillMeta(Context ctx, List<Uri> uris,
+                                 List<String> names, List<String> takenAt) {
+        android.database.Cursor c = null;
+        try {
+            StringBuilder in = new StringBuilder();
+            for (Uri u : uris) {
+                long id = android.content.ContentUris.parseId(u);
+                if (id <= 0) continue;
+                if (in.length() > 0) in.append(',');
+                in.append(id);
+            }
+            if (in.length() == 0) throw new Exception("no id");
+            String where = MediaStore.Images.Media._ID + " IN (" + in + ")";
+            String[] proj = {MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME,
+                    MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DATE_ADDED};
+            c = ctx.getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    proj, where, null, null);
+            java.util.Map<Long, String[]> m = new java.util.HashMap<>();
+            if (c != null) {
+                while (c.moveToNext()) {
+                    long ms = c.getLong(2);
+                    if (ms <= 0) ms = c.getLong(3) * 1000L;
+                    String t = ms <= 0 ? null
+                            : new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA)
+                            .format(new Date(ms));
+                    m.put(c.getLong(0), new String[]{c.getString(1), t});
+                }
+            }
+            for (Uri u : uris) {
+                String[] v;
+                try {
+                    v = m.get(android.content.ContentUris.parseId(u));
+                } catch (Throwable t) {
+                    v = null;
+                }
+                names.add(v == null ? null : v[0]);
+                takenAt.add(v == null ? null : v[1]);
+            }
+            return;
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        for (int i = 0; i < uris.size(); i++) {
+            names.add(null);
+            takenAt.add(null);
+        }
     }
 
     /** 照片文件名：content uri 末段是 id，要查 DISPLAY_NAME */
