@@ -28,6 +28,9 @@ public class ShutterButton extends View {
         void onHoldEnd();
     }
 
+    /** dp 换算每帧都要用，构造时算一次就行，省得 onDraw 里反复查 resources */
+    private final float dp2, dp34;
+
     private OnHold hold;
     private boolean holdFired = false;
     private final Runnable holdTrigger = () -> {
@@ -42,6 +45,8 @@ public class ShutterButton extends View {
 
     public ShutterButton(Context c) {
         super(c);
+        dp2 = UiKit.dp(c, 2);
+        dp34 = UiKit.dp(c, 3.4f);
         ring.setStyle(Paint.Style.STROKE);
         ring.setColor(0xFFFFFFFF);
         fill.setStyle(Paint.Style.FILL);
@@ -113,8 +118,8 @@ public class ShutterButton extends View {
     protected void onDraw(Canvas canvas) {
         float w = getWidth(), h = getHeight();
         float cx = w / 2f, cy = h / 2f;
-        float r = Math.min(w, h) / 2f - UiKit.dp(getContext(), 2);
-        ring.setStrokeWidth(UiKit.dp(getContext(), 3.4f));
+        float r = Math.min(w, h) / 2f - dp2;
+        ring.setStrokeWidth(dp34);
         ring.setColor(enabledState ? 0xFFFFFFFF : 0x66FFFFFF);
         canvas.drawCircle(cx, cy, r - ring.getStrokeWidth() / 2f, ring);
 

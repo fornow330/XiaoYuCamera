@@ -113,7 +113,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private WatermarkEditPage editPageView;
 
-    private final SimpleDateFormat fmt = new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.US);
+    /** SimpleDateFormat 不是线程安全的，而拍照、批量、拼图三条线程都会格式化时间，
+     *  共用一个实例会偶发格式化出别的日期（水印时间看着"跳错"）；按线程各给一份 */
+    private static final ThreadLocal<SimpleDateFormat> FMT =
+            ThreadLocal.withInitial(() -> new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.US));
 
     private final Runnable camHintReset = this::refreshCamHint;
 
@@ -968,6 +971,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     @Override
     protected void onPause() {
+        // 长按连拍时来电话/切到别的 App，连拍定时器会继续跑，在后台一张张拍到存储满
+        stopBurstQuiet();
         stopMotionQuiet();
         // 切后台时把「延迟解绑」直接兑现：不然 Surface 还挂在相机上，
         // 有些机型后台会继续占着摄像头，别的 App 一拍照这边就被顶掉
@@ -1012,6 +1017,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
         // 退出时把挂在主线程队列里的延时任务一并丢掉（查更新、缩略图、快门保护…），
         // 否则 Activity 已销毁还会回调，轻则空指针，重则泄漏整棵视图树
         main.removeCallbacksAndMessages(null);
+        wakeCount = 0;
+        releaseTaskWake();                    // 退出时别把 20 分钟的 WakeLock 留在系统里
         if (pendingUnbind != null) {          // 上面清队列会顺手删掉延迟解绑，这里补一次立即解绑
             pendingUnbind = null;
             unbindCameraQuiet();
@@ -1099,7 +1106,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
             } catch (Throwable ignored) {
             }
         });
-        b.show();
+        try {
+            b.show();
+        } catch (Throwable t) {
+            // 页面正在退出/窗口被系统收走时 show 会抛 BadTokenException。
+            // 以前这里抛完 doneDialogShowing 还挂在 true 上，之后所有「处理完成」
+            // 都会被当成"还有弹窗没关"攒起来，用户再也看不到结果提示。
+            doneDialogShowing = false;
+            if (!isFinishing() && !isDestroyed()) {
+                pendingNotices.add(() -> showDoneDialog(title, text, onOpen));
+            }
+        }
     }
 
     private void fireNextDone() {
@@ -1112,20 +1129,30 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private android.os.PowerManager.WakeLock taskWake;
+    /** 同时可能有视频+批量两个任务，锁只留一把、按次数增减 */
+    private int wakeCount;
 
     /** 允许后台跑：拿一把不灭屏的锁，切走或被锁屏也不至于被冻住 */
     private void holdTaskWake(String tag) {
         try {
-            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
-            if (pm == null) return;
-            taskWake = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, tag);
-            taskWake.setReferenceCounted(false);
-            taskWake.acquire(20 * 60 * 1000L);
+            if (wakeCount == 0 || taskWake == null || !taskWake.isHeld()) {
+                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                if (pm == null) return;
+                if (taskWake != null) {
+                    try { if (taskWake.isHeld()) taskWake.release(); } catch (Throwable ignored) { }
+                }
+                taskWake = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, tag);
+                taskWake.setReferenceCounted(false);
+                taskWake.acquire(20 * 60 * 1000L);
+            }
+            wakeCount++;    // 以前这里直接覆盖字段：两个任务并发时旧锁没人释放，白亮 20 分钟
         } catch (Throwable ignored) {
         }
     }
 
     private void releaseTaskWake() {
+        if (wakeCount > 0) wakeCount--;
+        if (wakeCount > 0) return;      // 还有别的任务在用，别提前放手
         try {
             if (taskWake != null && taskWake.isHeld()) taskWake.release();
         } catch (Throwable ignored) {
@@ -1201,6 +1228,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private boolean recTipOn = false;
     private long recStartAt = 0L;
     private final java.util.List<Bitmap> comboBuf = new java.util.ArrayList<>();
+    /** 最近一次往拼图缓冲里放图的时间，超过 10 分钟就作废重来 */
+    private long comboLastMs;
     private static final int COMBO_COUNT = 3;
     private DrawLayer drawLayer;
     private TextView inkBtn;
@@ -1735,7 +1764,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
             Bitmap rotated = orient(bmp, exifOrientation(srcFile.getAbsolutePath()));
             //noinspection ResultOfMethodCallIgnored
             srcFile.delete();
-            synchronized (comboBuf) { comboBuf.add(rotated); }
+            synchronized (comboBuf) {
+                // 隔了很久再拍，上一组半截的图不能接着拼，否则一张图里横跨两天
+                if (!comboBuf.isEmpty() && System.currentTimeMillis() - comboLastMs > 10L * 60 * 1000) {
+                    for (Bitmap b : comboBuf) if (b != null && !b.isRecycled()) b.recycle();
+                    comboBuf.clear();
+                    main.post(() -> tip("上一组拼图放了太久已清掉，重新从第 1 张拍"));
+                }
+                comboLastMs = System.currentTimeMillis();
+                comboBuf.add(rotated);
+            }
             final int n = comboBuf.size();
             if (n < COMBO_COUNT) {
                 main.post(() -> {
@@ -1799,7 +1837,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
         final WmConfig snap = cfg.copy();
         final Date now = new Date();
-        final String tText = fmt.format(now);
+        final String tText = FMT.get().format(now);
         final String outName = "小羽水印_"
                 + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(now) + ".jpg";
         snap.verifyCode = verifyOf(w, H, tText, snap);
@@ -1992,6 +2030,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
      */
     private void releaseCameraForOtherPage() {
         pendingRecStart = false;     // 权限还没回来就切走了，这个待开录请求作废
+        // 长按连拍时点「加水印」切页，onHoldEnd 不会再来，连拍定时器会一直跑：
+        // 每 850ms 调一次 shoot 刷屏「相机还没准备好」，顶部还挂着「连拍中…」
+        stopBurstQuiet();
         boolean wasRecording = stopMotionQuiet();
         // 离开拍摄页就回到拍照模式：下次进来（不管点哪、还是重开 App）都是普通拍照
         resetVideoModeQuiet();
@@ -2287,13 +2328,19 @@ public class MainActivity extends Activity implements LifecycleOwner {
         r.file = fileName == null ? "" : fileName;
     }
 
+    private String subDirCache;
+    private String subDirCacheKey;
+
     private String albumSubDir() {
         String p = cfg.project == null ? "" : cfg.project;
+        if (subDirCache != null && p.equals(subDirCacheKey)) return subDirCache;
+        subDirCacheKey = p;
         int cut = p.indexOf('（');
         if (cut < 0) cut = p.indexOf('(');
         String shortName = cut > 0 ? p.substring(0, cut) : p;
         shortName = shortName.replaceAll("[\\/:*?\"<>|]", "").trim();
         if (shortName.length() > 14) shortName = shortName.substring(0, 14);
+        subDirCache = shortName;
         return shortName;
     }
 
@@ -2356,6 +2403,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
         main.removeCallbacks(burstTick);
         if (shutter != null && shutter.btnEnabled()) shoot();
         main.postDelayed(burstTick, 850);
+    }
+
+    /** 切页/被抢占时收掉连拍，不弹「已连拍 N 张」 */
+    private void stopBurstQuiet() {
+        if (!burstHeld) return;
+        burstHeld = false;
+        main.removeCallbacks(burstTick);
+        if (camHint != null) camHint.setText(cfg.styleName);
+        burstCount = 0;
+        blurShots = 0;
     }
 
     private void stopBurst() {
@@ -2510,7 +2567,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (!isFinishing() && !isDestroyed() && !dlg.isShowing()) dlg.show();
         });
         final WmConfig snap = cfg.copy();
-        new Thread(() -> VideoWatermark.run(this, uri, snap, cancel, new VideoWatermark.Callback() {
+        final VideoWatermark.Callback cb = new VideoWatermark.Callback() {
             @Override public void onProgress(int percent, String msg) {
                 main.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
@@ -2549,7 +2606,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     });
                 });
             }
-        }), "video-wm").start();
+        };
+        // 视频处理线程也要兜底：VideoWatermark 里万一漏了异常，
+        // 回调不回来就等于 WakeLock 不释放、弹窗一直挂着
+        new Thread(() -> {
+            try {
+                VideoWatermark.run(this, uri, snap, cancel, cb);
+            } catch (Throwable t) {
+                final String msg = t.getMessage();
+                cb.onDone(false, "视频处理出错：" + (msg == null ? t.getClass().getSimpleName() : msg), null);
+            }
+        }, "video-wm").start();
     }
 
     /** 批量候选：选择器可以再点一次继续往里加 */
@@ -2607,6 +2674,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         });
         final java.util.List<Uri> made = new java.util.ArrayList<>();
         bulkExec.execute(() -> {
+          // 批量这一步以前没有兜底：中间抛一次异常，WakeLock 就再也不释放，
+          // 屏幕常亮、耗电一路走到底，提示也永远停在「正在批量加水印」。
+          try {
             int ok = 0, fail = 0;
             for (int i = 0; i < uris.size(); i++) {
                 if (stop[0]) break;
@@ -2619,7 +2689,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 }
                 Date d = readDateFromUri(u);
                 if (d == null) d = new Date();
-                String tText = fmt.format(d);
+                String tText = FMT.get().format(d);
                 WmConfig snap = cfg.copy();
                 snap.verifyCode = verifyOf(b.getWidth(), b.getHeight(), tText, snap);
                 Bitmap m = b.isMutable() ? b : b.copy(Bitmap.Config.ARGB_8888, true);
@@ -2671,6 +2741,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 noticeDone("批量加水印", msg, null);
                 if (made.size() >= 2) askReport(new java.util.ArrayList<>(made));
             });
+          } catch (Throwable t) {
+            final String msg = t.getMessage();
+            main.post(() -> {
+                releaseTaskWake();
+                if (isFinishing() || isDestroyed()) return;
+                if (dlg.isShowing()) dlg.dismiss();
+                toast("批量处理中断：" + (msg == null ? t.getClass().getSimpleName() : msg));
+            });
+          }
         });
     }
 
@@ -2797,7 +2876,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 return;
             }
             final int ow = mutable.getWidth(), oh = mutable.getHeight();
-            snap.verifyCode = verifyOf(ow, oh, fmt.format(t), snap);
+            snap.verifyCode = verifyOf(ow, oh, FMT.get().format(t), snap);
             Canvas cv = new Canvas(mutable);
             // 先把标注烧上去，再压水印，水印始终清楚
             final java.util.List<DrawLayer.Stroke> ink = new java.util.ArrayList<>(drawLayer.strokes());
@@ -2806,7 +2885,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 final int vw = photoView.getWidth(), vh = photoView.getHeight();
                 DrawLayer.burn(cv, ink, ir, mutable.getWidth(), mutable.getHeight(), vw, vh);
             }
-            Watermark.draw(cv, mutable.getWidth(), mutable.getHeight(), snap, LogoS, fmt.format(t));
+            Watermark.draw(cv, mutable.getWidth(), mutable.getHeight(), snap, LogoS, FMT.get().format(t));
             boolean ok = false;
             try {
                 ok = ImageSaver.saveJpeg(this, mutable, name, 94, albumSubDir());
@@ -2870,7 +2949,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             final String saveName = fromCamera || outName == null ? stamp : outName;
 
             final WmConfig snap = cfg.copy();
-            String tText = fmt.format(shotDate);
+            String tText = FMT.get().format(shotDate);
             final int pw = rotated.getWidth(), ph = rotated.getHeight();
             snap.verifyCode = verifyOf(pw, ph, tText, snap);
             Bitmap mutable = rotated.isMutable() ? rotated
@@ -3084,8 +3163,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (System.currentTimeMillis() - last < 12L * 60 * 60 * 1000) return;
         updExec.execute(() -> {
             final UpdateChecker.Info info = UpdateChecker.fetchLatest();
-            getSharedPreferences("update", MODE_PRIVATE).edit()
-                    .putLong("lastCheck", System.currentTimeMillis()).apply();
+            // 只有真拿到结果才记 12 小时节流：以前断网/超时也写，
+            // 结果那台机器在没网的环境里一整天都不再检查更新
+            if (info != null) {
+                getSharedPreferences("update", MODE_PRIVATE).edit()
+                        .putLong("lastCheck", System.currentTimeMillis()).apply();
+            }
             main.post(() -> onUpdateResult(info, false));
         });
     }

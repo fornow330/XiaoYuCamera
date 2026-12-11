@@ -186,7 +186,13 @@ public class GalleryActivity extends Activity {
     }
 
     /** 查询放后台：照片上千张时 MediaStore 查询要几十到上百毫秒，之前卡在首帧上 */
+    private long lastReloadMs;
+
     private void reload() {
+        // 从加水印页、系统相册来回快速切时，别每次都重扫一遍 MediaStore
+        long now = System.currentTimeMillis();
+        if (!items.isEmpty() && now - lastReloadMs < 1200L) return;
+        lastReloadMs = now;
         loader.execute(() -> {
             final List<Uri> li = new ArrayList<>();
             final List<String> nm = new ArrayList<>();
@@ -651,11 +657,21 @@ public class GalleryActivity extends Activity {
                 .setMessage("只从手机相册里删掉，不影响已经归档到电脑上的。")
                 .setPositiveButton("删除", (d, w) -> {
                     final String nm = nameOf(uri);
-                    try {
-                        getContentResolver().delete(uri, null, null);
-                    } catch (Throwable ignored) { }
-                    pool.execute(() -> RecordStore.removeByName(this, nm));
-                    reload();
+                    // 以前删除在主线程做跨进程调用，接着立刻 reload——删的动作还没落地，
+                    // 查回来的列表里这张还在，看着就是「删了又出现」
+                    pool.execute(() -> {
+                        try {
+                            getContentResolver().delete(uri, null, null);
+                        } catch (Throwable ignored) { }
+                        try {
+                            RecordStore.removeByName(this, nm);
+                        } catch (Throwable ignored) { }
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            lastReloadMs = 0;      // 这次必须真刷新
+                            reload();
+                        });
+                    });
                 })
                 .setNegativeButton("取消", null)
                 .show();
