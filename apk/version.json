@@ -1,9 +1,9 @@
 {
-  "versionCode": 127,
-  "versionName": "1.0.125",
+  "versionCode": 128,
+  "versionName": "1.0.126",
   "appName": "小羽水印相机",
-  "notes": "本轮把静态检查（lint）从「有 Error」清到「零 Error」，只剩几条提醒：\n1. 定位查询那处补上了明确的权限声明，消掉一个 Error（以后要上架 F-Droid、酷安这类要求 lint 干净的渠道不会被卡）\n2. 快门按钮绘制时每帧 new 两个矩形对象，改成复用同一块内存，预览时少一点无谓分配\n3. 补 Android 12+ 的备份/换机迁移规则，并同步老系统的备份规则：台账、照片、配置一律不外带，只留本机\n4. 清掉几个 SDK_INT 恒真判断和与 app 名重复的 label",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.125.apk",
+  "notes": "录像带声音了：麦克风权限只在第一次点录像时问一次，允许后录的视频自带现场声音，录完接着加水印照旧。\n没给麦克风权限也能用：会提示一句「这段录像不带声音」，照常录、照常出片，不会卡住。拍照全程不碰麦克风。\n关于页补了麦克风用途说明：只用于录像录音，写进你自己的视频，不上传、不单独保存、不做识别。",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.126.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1184642
+  "size": 1184674
 }

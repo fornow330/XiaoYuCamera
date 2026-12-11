@@ -56,7 +56,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private static final int PAGE_CAM = 0, PAGE_ADD = 1, PAGE_EDIT = 2;
     private static final int REQ_CAMERA_PERM = 2001, REQ_PICK = 2002, REQ_LOGO = 2003,
-            REQ_LOC = 2005, REQ_STYLE_IMPORT = 2006, REQ_BATCH = 2007, REQ_VIDEO = 2008;
+            REQ_LOC = 2005, REQ_STYLE_IMPORT = 2006, REQ_BATCH = 2007, REQ_VIDEO = 2008,
+            REQ_REC_AUDIO = 2009;
 
     private LifecycleRegistry lifecycleRegistry;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -156,6 +157,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 + "二是向 open-meteo 查当地天气。查询只发送经纬度，不带设备号、账号或任何标识。\n\n"
                 + "【联网做什么】\n"
                 + "只有两件事：查天气（open-meteo），查新版本（GitHub 上的 version.json）。\n\n"
+                + "【麦克风怎么用】\n"
+                + "只有「录像模式」录现场声音时才用，第一次点录像会问你一次权限；录音只写进你自己的视频文件，"
+                + "不上传、不单独保存、不用于任何识别。拍照全程不用麦克风。\n\n"
                 + "【自动备份已关闭】\n"
                 + "台账、项目与样式不会随系统云备份外传。\n\n"
                 + "天气数据来源：Weather data by Open-Meteo.com（CC BY 4.0）\n"
@@ -1139,6 +1143,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 这台机器的相机组合不了「预览+拍照+录像」，过程记录就整体关掉 */
     private boolean motionUnsupported = false;
     private Runnable motionAutoStop;
+    /** 权限弹窗回来之后要不要接着开录 */
+    private boolean pendingRecStart = false;
     private static final int MOTION_MAX_MS = 15000;
     /** 自己录出来的临时 mp4：加水印出片后要删，不然 cache 里每次录制都留几十兆 */
     private File motionSrcFile;
@@ -1491,11 +1497,35 @@ public class MainActivity extends Activity implements LifecycleOwner {
             tip("正在准备录像，稍等一下再按");
             return;
         }
+        // 现场声音是过程记录的一部分，但麦克风权限只在第一次点录像时问一次
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            android.content.SharedPreferences sp = getSharedPreferences("wm", MODE_PRIVATE);
+            if (!sp.getBoolean("askedRecAudio", false)) {
+                sp.edit().putBoolean("askedRecAudio", true).apply();
+                pendingRecStart = true;
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_REC_AUDIO);
+                tip("录像要收现场的声音，请允许麦克风");
+                return;
+            }
+            tip("没有麦克风权限，这段录像不带声音");
+        }
+        startRecording();
+    }
+
+    /** 真正开始录：有麦克风权限就带声音，没有就静音录 */
+    private void startRecording() {
         final File out = new File(getCacheDir(), "motion_" + System.currentTimeMillis() + ".mp4");
         motionSrcFile = out;
         try {
             FileOutputOptions fo = new FileOutputOptions.Builder(out).build();
             PendingRecording pr = videoCapture.getOutput().prepareRecording(this, fo);
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED) {
+                try {
+                    pr.withAudioEnabled();          // 录现场声音
+                } catch (Throwable ignored) { }
+            }
             if (shutter != null) shutter.setRecMode(true, true);
             tip("录制中，再按一次方块结束");
             final Recording rec = pr.start(io, event -> {
@@ -1977,6 +2007,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
             refreshWeatherIfNeeded();
         } else if (requestCode == REQ_LOC) {
             refreshWeatherIfNeeded();
+        } else if (requestCode == REQ_REC_AUDIO) {
+            boolean ok = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (!ok) tip("没给麦克风权限，这段录像不带声音");
+            if (pendingRecStart) {
+                pendingRecStart = false;
+                main.postDelayed(this::startRecording, 350);   // 等权限弹窗收完再开录
+            }
         }
     }
 
