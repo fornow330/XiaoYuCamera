@@ -16,6 +16,7 @@ import java.util.List;
  * 照片上的手写标注层：自由画笔 + 撤销 + 清空 + 颜色。
  * 坐标按 View 记录，烧印时再按 imageRect 映射到照片像素。
  */
+@android.annotation.SuppressLint("ClickableViewAccessibility")
 public class DrawLayer extends View {
 
     public static class Stroke {

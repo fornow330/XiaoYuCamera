@@ -24,6 +24,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /** 水印编辑页：行内直接改字，改完即保存（不弹输入框） */
+@android.annotation.SuppressLint({"ViewConstructor", "ClickableViewAccessibility"})
 public class WatermarkEditPage extends LinearLayout {
 
     public interface Host {

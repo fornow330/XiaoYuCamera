@@ -1113,8 +1113,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /* ======================= 相机 ======================= */
 
     private void ensureCamera() {
-        if (Build.VERSION.SDK_INT >= 23
-                && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA,
                     Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_CAMERA_PERM);
             return;

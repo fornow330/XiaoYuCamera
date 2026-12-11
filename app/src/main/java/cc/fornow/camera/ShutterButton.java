@@ -9,9 +9,12 @@ import android.view.MotionEvent;
 import android.view.View;
 
 /** 快门按钮：白圆环 + 内实心圆 */
+@android.annotation.SuppressLint("ClickableViewAccessibility")
 public class ShutterButton extends View {
 
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** onDraw 里复用的矩形，别每帧 new */
+    private final RectF buf = new RectF();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean pressed = false;
     private boolean enabledState = true;
@@ -123,8 +126,8 @@ public class ShutterButton extends View {
             fill.setColor(red);
             if (recording) {
                 float half = innerR * 0.62f;
-                RectF sq = new RectF(cx - half, cy - half, cx + half, cy + half);
-                canvas.drawRoundRect(sq, half * 0.16f, half * 0.16f, fill);
+                buf.set(cx - half, cy - half, cx + half, cy + half);
+                canvas.drawRoundRect(buf, half * 0.16f, half * 0.16f, fill);
             } else {
                 canvas.drawCircle(cx, cy, innerR, fill);
             }
@@ -132,7 +135,6 @@ public class ShutterButton extends View {
         }
 
         fill.setColor(enabledState ? (pressed ? 0xFFD8D8D8 : 0xFFFFFFFF) : 0x66FFFFFF);
-        RectF rf = new RectF(cx - innerR, cy - innerR, cx + innerR, cy + innerR);
         canvas.drawCircle(cx, cy, innerR, fill);
     }
 }

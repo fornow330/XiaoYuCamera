@@ -8,6 +8,7 @@ import android.graphics.RectF;
 import android.view.View;
 
 /** 样式列表里的版式小样：只画色块与文字条，用来一眼区分模板 */
+@android.annotation.SuppressLint("ViewConstructor")
 public class MiniPreview extends View {
 
     private final String template;

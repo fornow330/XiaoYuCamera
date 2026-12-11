@@ -102,6 +102,7 @@ public class WeatherFetcher {
         }
     }
 
+    @android.annotation.SuppressLint("MissingPermission")
     private static Location lastLocation(Context ctx) {
         try {
             if (!hasPermission(ctx)) return null;   // 没授权就别碰定位接口，免得被系统拒

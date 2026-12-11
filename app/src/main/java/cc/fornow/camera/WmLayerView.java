@@ -18,6 +18,7 @@ import android.view.ViewConfiguration;
  *
  * 性能：矩形、画笔、坐标数组全部复用，拖动时只重绘水印所在的那块区域。
  */
+@android.annotation.SuppressLint("ClickableViewAccessibility")
 public class WmLayerView extends View {
 
     public interface OnWmAction {

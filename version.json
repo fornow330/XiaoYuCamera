@@ -1,9 +1,9 @@
 {
-  "versionCode": 126,
-  "versionName": "1.0.124",
+  "versionCode": 127,
+  "versionName": "1.0.125",
   "appName": "小羽水印相机",
-  "notes": "1. 录像录出来的临时文件以前没删：每录一段就在应用缓存里留几十兆的 mp4，久了占空间。现在加水印一出一片就删掉，成功失败都删\n2. 启动时会清一次缓存：快门原图、录像中间片、水印中间片这些，超过 6 小时的一律删除\n3. 照片 EXIF 补写方向标记 NORMAL：写进去的图已经是正的，个别图库再按缺失的方向信息自己转一次，会出现横过来，现在显式标正",
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.124.apk",
+  "notes": "本轮把静态检查（lint）从「有 Error」清到「零 Error」，只剩几条提醒：\n1. 定位查询那处补上了明确的权限声明，消掉一个 Error（以后要上架 F-Droid、酷安这类要求 lint 干净的渠道不会被卡）\n2. 快门按钮绘制时每帧 new 两个矩形对象，改成复用同一块内存，预览时少一点无谓分配\n3. 补 Android 12+ 的备份/换机迁移规则，并同步老系统的备份规则：台账、照片、配置一律不外带，只留本机\n4. 清掉几个 SDK_INT 恒真判断和与 app 名重复的 label",
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/fornow330/XiaoYuCamera@main/apk/XiaoYuWatermarkCam_v1.0.125.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "size": 1183590
+  "size": 1184642
 }
