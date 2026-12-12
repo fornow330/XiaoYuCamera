@@ -54,6 +54,9 @@ public class PdfReport {
 
         PdfDocument doc = new PdfDocument();
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        // 下面任何一步抛异常（照片解不出来、存储满了、相册插不进去）都必须关掉 PdfDocument：
+        // 它每页都是 native 位图，不关就一直占着内存，重试几次生成报告可能直接把内存拖死
+        try {
 
         // ---- 封面 ----
         PdfDocument.PageInfo pi = new PdfDocument.PageInfo.Builder(W, H, 1).create();
@@ -225,6 +228,10 @@ public class PdfReport {
                 if (os == null) throw new Exception("写入 PDF 失败");
                 doc.writeTo(os);
                 os.flush();
+            } catch (Throwable t) {
+                // 写坏了就把这条下载记录删掉，别让用户点开一个打不开的 PDF
+                try { cr.delete(out, null, null); } catch (Throwable ignored) { }
+                throw t;
             }
             r.uri = out;
         } else {
@@ -239,8 +246,10 @@ public class PdfReport {
             }
             r.file = f;
         }
-        doc.close();
-        return r;
+            return r;
+        } finally {
+            doc.close();
+        }
     }
 
     private static void label(Canvas cv, Paint p, String k, String v, int y) {

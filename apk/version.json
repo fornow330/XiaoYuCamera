@@ -1,10 +1,10 @@
 {
-  "versionCode": 240,
-  "versionName": "1.0.240",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.240.apk",
+  "versionCode": 250,
+  "versionName": "1.0.250",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.250.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.240.apk",
-  "size": 1192866,
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.250.apk",
+  "size": 1192870,
   "date": "2026-12-12",
-  "notes": "第三轮逐文件复查，又抓出 4 处：①加水印预览页在小图（原图比屏幕还小）时，预缩放会返回原图本身并被当成缓存，之后换图/释放时把原图回收，保存就崩在 recycled bitmap，现在这种情形直接不缓存；②换 Logo 时写文件的流没自动关闭，反复换会攒下一堆 fd；③样式列表里的小样图每次重绘都新建一个矩形（上轮修坐标复用留下的），改成成员矩形，绘制零分配；④清掉视频转码里一段从没被使用的旧格式化器残留。另跑了一遍 lint：0 error，剩下的都是 setText 拼接之类的提示级警告。"
+  "notes": "第四轮逐文件复查，修 3 处：①同一秒连拍会撞名，本来靠“相片目录里有没有同名文件”来判断，但相册里那个相对路径一般带末尾斜杠，用等号比对永远查不到，等于这个判断一直没生效，现在改成查名字再逐个比路径（忽略斜杠）；②新系统存图的输出流没自动关，存储满时压缩抛异常会漏 fd；③生成影像记录 PDF 时中途抛异常（照片读不出来、存储满），PdfDocument 不会被关闭，它每页都是大块 native 内存，连着试几次可能把内存拖死；另外写坏的 PDF 现在会从下载目录里删掉，不会留下一个打不开的文件。"
 }

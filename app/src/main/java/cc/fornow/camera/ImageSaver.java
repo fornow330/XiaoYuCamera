@@ -50,11 +50,13 @@ public class ImageSaver {
             if (uri == null) return null;
             boolean done = false;
             try {
-                OutputStream os = ctx.getContentResolver().openOutputStream(uri);
-                if (os == null) throw new Exception("openOutputStream failed");
-                bmp.compress(Bitmap.CompressFormat.JPEG, quality, os);
-                os.flush();
-                os.close();
+                // 自动关闭：以前存储满时 compress 抛异常，这个流就一直开着，
+                // 后面 finally 又把这条记录删了，fd 却漏在那儿
+                try (OutputStream os = ctx.getContentResolver().openOutputStream(uri)) {
+                    if (os == null) throw new Exception("openOutputStream failed");
+                    bmp.compress(Bitmap.CompressFormat.JPEG, quality, os);
+                    os.flush();
+                }
                 done = true;
             } finally {
                 // 失败时把 pending 状态一并清掉，避免相册里留下打不开的空图
@@ -133,13 +135,25 @@ public class ImageSaver {
     }
 
     private static boolean existsInAlbum(Context ctx, String folder, String name) {
+        // 相册里 RELATIVE_PATH 存的是「Pictures/目录/」，末尾那个斜杠有早有晚。
+        // 以前用 =? 精确比对 "Pictures/目录"，只要系统多存了一个斜杠就永远查不到，
+        // 同名判断失效 → 同一秒连拍照样被系统改名（「xxx (1).jpg」），台账就记错名字了。
+        String want = (Environment.DIRECTORY_PICTURES + "/" + folder).replace('\\', '/');
+        if (want.endsWith("/")) want = want.substring(0, want.length() - 1);
         try (android.database.Cursor c = ctx.getContentResolver().query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                new String[]{MediaStore.Images.Media._ID},
-                MediaStore.Images.Media.DISPLAY_NAME + "=? AND "
-                        + MediaStore.Images.Media.RELATIVE_PATH + "=?",
-                new String[]{name, Environment.DIRECTORY_PICTURES + "/" + folder}, null)) {
-            return c != null && c.getCount() > 0;
+                new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH},
+                MediaStore.Images.Media.DISPLAY_NAME + "=?",
+                new String[]{name}, null)) {
+            if (c == null) return false;
+            while (c.moveToNext()) {
+                String rel = c.getString(1);
+                if (rel == null) continue;
+                String norm = rel.replace('\\', '/');
+                if (norm.endsWith("/")) norm = norm.substring(0, norm.length() - 1);
+                if (norm.equals(want)) return true;
+            }
+            return false;
         } catch (Throwable t) {
             return false;
         }
