@@ -1,8 +1,8 @@
 {
-  "versionCode": 180,
-  "versionName": "1.0.180",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.180.apk",
+  "versionCode": 190,
+  "versionName": "1.0.190",
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.190.apk",
   "size": 1188770,
   "date": "2026-12-12",
-  "notes": "录像上限15秒提到5分钟并提前30秒提示；相簿低内存自动放缩略图；搜索与台账局部更新提速；EXIF拍摄时间写入改到pending关闭后"
+  "notes": "日报册子加文件名与校验码两列并印整册指纹，生成后可一键发给甲方；CSV 末尾同一枚指纹；台账列表不再显示照片已删除的记录"
 }

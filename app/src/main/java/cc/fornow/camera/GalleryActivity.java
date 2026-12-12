@@ -375,6 +375,19 @@ public class GalleryActivity extends Activity {
                 .show();
     }
 
+    private void sharePdf(Uri u) {
+        try {
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+            i.setType("application/pdf");
+            i.putExtra(android.content.Intent.EXTRA_STREAM, u);
+            i.putExtra(android.content.Intent.EXTRA_SUBJECT, "工作记录日报 · 台账留底");
+            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(android.content.Intent.createChooser(i, "发给甲方存底"));
+        } catch (Throwable t) {
+            toast("这台机器没有能发文件的应器，去 下载/小羽水印相机 里找这份 PDF");
+        }
+    }
+
     private void genDaily(final long from, final long to) {
         final AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle("生成日报")
@@ -386,21 +399,36 @@ public class GalleryActivity extends Activity {
         genExec.execute(() -> {
             String msg;
             boolean ok = false;
+            Uri out = null;
+            String print = "";
             try {
                 DailyReport.Result r = DailyReport.generate(this, cfg, from, to);
+                out = r.uri;
+                print = r.print;
                 msg = r.rows == 0
-                        ? "今日还没拍照片，仍生成了空白日报 · 下载/小羽水印相机"
-                        : "日报已生成：" + r.rows + " 条 · 下载/小羽水印相机/工作记录日报_*.pdf";
+                        ? "这条时间范围还没有记录，生成了空白日报"
+                        : "日报已生成：" + r.rows + " 条，整册指纹 " + print;
                 ok = true;
             } catch (Throwable t) {
                 msg = "生成失败：" + t.getMessage();
             }
             final String m = msg;
             final boolean done = ok;
+            final Uri u = out;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (dlg.isShowing()) dlg.dismiss();
                 toast(m);
+                if (!done || u == null) return;
+                // 一页册子交给甲方留底，这是验收时能逐条对照片的那份
+                new AlertDialog.Builder(this)
+                        .setTitle("交给甲方留底")
+                        .setMessage("把这份 PDF 发给甲方（微信/邮件）存底。\n"
+                                + "以后有人对照片有疑问，拿这份册子按文件名、校验码逐条对；"
+                                + "册子被改过一条，页脚的整册指纹就对不上。")
+                        .setPositiveButton("发出去", (d2, w2) -> sharePdf(u))
+                        .setNegativeButton("稍后", null)
+                        .show();
             });
         });
     }

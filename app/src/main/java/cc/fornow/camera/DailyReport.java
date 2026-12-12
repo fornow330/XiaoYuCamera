@@ -33,6 +33,7 @@ public class DailyReport {
         public Uri uri;
         public int pages;
         public int rows;
+        public String print = "";
     }
 
     /** 只取当天（或指定时间范围）的记录 */
@@ -47,6 +48,8 @@ public class DailyReport {
 
         Result res = new Result();
         res.rows = rows.size();
+        final String print = RecordStore.bookPrint(rows);
+        res.print = print;
         PdfHolder pdf = new PdfHolder();
         Paint p = new PdfHolder.P();
         SimpleDateFormat dateFmt = new SimpleDateFormat("yyyy年MM月dd日 EEEE", Locale.CHINA);
@@ -82,21 +85,28 @@ public class DailyReport {
             c.drawText("单位：" + nz(cfg.unit), LEFT, 108, p);
             p.setTextAlign(Paint.Align.RIGHT);
             c.drawText("共 " + rows.size() + " 条", RIGHT, 94, p);
+            // 整册指纹：交给甲方存底的那一份，事后改了册子就会对不上
+            p.setColor(0xFF2B47A8);
+            c.drawText("整册指纹 " + print, RIGHT, 108, p);
+            p.setColor(0xFF8A919E);
             p.setTextAlign(Paint.Align.LEFT);
 
             p.setColor(0xFFE2E6EC);
             c.drawRect(LEFT, 118, RIGHT, 119, p);
 
             // 表头
-            float[] xs = {LEFT, LEFT + 28, LEFT + 96, LEFT + 186, LEFT + 330};
-            p.setTextSize(9.5f);
+            // 七列：文件名和校验码是给甲方逐条对照片用的（按文件名能在相册里直接搜到）
+            float[] xs = {LEFT + 2, LEFT + 22, LEFT + 70, LEFT + 134, LEFT + 232, LEFT + 330, LEFT + 424};
+            p.setTextSize(8.5f);
             p.setFakeBoldText(true);
             p.setColor(0xFF5A6270);
-            c.drawText("序", xs[0] + 2, 138, p);
+            c.drawText("序", xs[0], 138, p);
             c.drawText("时间", xs[1], 138, p);
             c.drawText("区域", xs[2], 138, p);
             c.drawText("施工内容", xs[3], 138, p);
             c.drawText("检查问题", xs[4], 138, p);
+            c.drawText("文件名", xs[5], 138, p);
+            c.drawText("校验码", xs[6], 138, p);
             p.setFakeBoldText(false);
             p.setColor(0xFFE2E6EC);
             c.drawRect(LEFT, 144, RIGHT, 145, p);
@@ -105,15 +115,19 @@ public class DailyReport {
             float y = 164;
             int rowNo = (pageNo - 1) * PAGE_ROWS + 1;
             for (RecordStore.Rec r : chunk) {
-                p.setTextSize(9.5f);
+                p.setTextSize(8.5f);
                 p.setColor(0xFF8A919E);
-                c.drawText(String.valueOf(rowNo), xs[0] + 4, y, p);
+                c.drawText(String.valueOf(rowNo), xs[0], y, p);
                 p.setColor(0xFF17181A);
                 c.drawText(ellipsis(timeFmt.format(new Date(r.ts)), xs[2] - xs[1] - 6, p),
                         xs[1], y, p);
                 c.drawText(ellipsis(nz(r.area), xs[3] - xs[2] - 6, p), xs[2], y, p);
                 c.drawText(ellipsis(nz(r.content), xs[4] - xs[3] - 6, p), xs[3], y, p);
-                c.drawText(ellipsis(nz(r.problem), RIGHT - xs[4] - 2, p), xs[4], y, p);
+                c.drawText(ellipsis(nz(r.problem), xs[5] - xs[4] - 6, p), xs[4], y, p);
+                p.setColor(0xFF4A5160);
+                c.drawText(ellipsis(shortFile(r.file), xs[6] - xs[5] - 6, p), xs[5], y, p);
+                p.setColor(0xFF2B47A8);
+                c.drawText(nz(r.verify), xs[6], y, p);
 
                 p.setColor(0xFFEFF1F4);
                 c.drawRect(LEFT, y + 6, RIGHT, y + 7, p);
@@ -127,9 +141,9 @@ public class DailyReport {
                 c.drawText("这一天还没有拍摄记录", LEFT, 180, p);
             }
 
-            p.setTextSize(8f);
+            p.setTextSize(7.5f);
             p.setColor(0xFF9AA1AB);
-            c.drawText("小羽水印相机 · 由照片台账自动生成", LEFT, H - 26, p);
+            c.drawText("小羽水印相机 · 照片台账自动生成 · 整册指纹 " + print, LEFT, H - 26, p);
             p.setTextAlign(Paint.Align.RIGHT);
             c.drawText(pageNo + " / " + pages(rows.size()), RIGHT, H - 26, p);
             p.setTextAlign(Paint.Align.LEFT);
@@ -139,6 +153,7 @@ public class DailyReport {
         }
 
         res.pages = pdf.pages();
+        res.print = print;
         String name = "工作记录日报_" + new SimpleDateFormat("yyyyMMdd", Locale.US)
                 .format(new Date(fromTs)) + ".pdf";
         res.uri = pdf.write(ctx, name);
@@ -148,6 +163,18 @@ public class DailyReport {
     private static int pages(int rows) {
         int p = (rows + PAGE_ROWS - 1) / PAGE_ROWS;
         return Math.max(1, p);
+    }
+
+    /** 「小羽水印_20261212_083506.jpg」→「20261212_083506」：册子上放得下，相册里能直接搜到 */
+    private static String shortFile(String f) {
+        if (f == null || f.trim().isEmpty()) return "—";
+        String s = f.trim();
+        int slash = s.lastIndexOf('/');
+        if (slash >= 0) s = s.substring(slash + 1);
+        if (s.startsWith("小羽水印_")) s = s.substring("小羽水印_".length());
+        int dot = s.lastIndexOf('.');
+        if (dot > 0) s = s.substring(0, dot);
+        return s;
     }
 
     private static String nz(String s) {

@@ -197,6 +197,34 @@ public class RecordListActivity extends Activity {
     /** 首帧先别喊「还没有记录」，异步读盘回来前显示读取中 */
     private boolean loaded;
 
+    /** 相簿里还存在的照片文件名；查询失败时 ok=false，就不做「已删」过滤，免得误伤 */
+    private java.util.Set<String> liveNames = new java.util.HashSet<>();
+    private boolean liveOk = false;
+
+    private java.util.Set<String> queryLiveNames() {
+        java.util.Set<String> set = new java.util.HashSet<>();
+        android.database.Cursor c = null;
+        try {
+            android.net.Uri q = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+            c = getContentResolver().query(q,
+                    new String[]{android.provider.MediaStore.Images.Media.DISPLAY_NAME},
+                    android.provider.MediaStore.Images.Media.DISPLAY_NAME + " LIKE ?",
+                    new String[]{"小羽水印%"}, null);
+            if (c != null) {
+                while (c.moveToNext()) {
+                    String n = c.getString(0);
+                    if (n != null) set.add(n);
+                }
+            }
+            liveOk = true;
+        } catch (Throwable ignored) {
+            liveOk = false;
+        } finally {
+            if (c != null) c.close();
+        }
+        return set;
+    }
+
     private void load() {
         loaded = false;
         if (empty != null) {
@@ -205,7 +233,13 @@ public class RecordListActivity extends Activity {
         }
         if (list != null) list.setVisibility(View.GONE);
         exec.execute(() -> {
-            final java.util.List<RecordStore.Rec> got = RecordStore.list(this);
+            final java.util.Set<String> live = queryLiveNames();
+            final java.util.List<RecordStore.Rec> got = new java.util.ArrayList<>();
+            for (RecordStore.Rec r : RecordStore.list(this)) {
+                // 照片在相簿里已经删掉的，台账列表里不再列（导出和日报仍用全量，留痕不丢）
+                if (liveOk && !r.file.isEmpty() && !live.contains(r.file)) continue;
+                got.add(r);
+            }
             final long start = startOfToday();
             int today = 0;
             for (RecordStore.Rec r : got) if (r.ts >= start) today++;
@@ -213,6 +247,7 @@ public class RecordListActivity extends Activity {
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 loaded = true;
+                liveNames = live;
                 all.clear();
                 all.addAll(got);
                 titleView.setText(got.isEmpty() ? "照片台账"

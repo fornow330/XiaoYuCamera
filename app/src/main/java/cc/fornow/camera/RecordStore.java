@@ -268,6 +268,36 @@ public class RecordStore {
         invalidate();
     }
 
+    /**
+     * 整册指纹：把这批记录按固定规则（时间升序 + 六个字段）串起来算 SHA-256，取前 8 字节。
+     * 印在册子页脚和 CSV 末尾，甲方留底后，事后往册子里塞一条/改一条，指纹就对不上。
+     */
+    public static String bookPrint(java.util.List<Rec> rows) {
+        try {
+            java.util.List<Rec> copy = new java.util.ArrayList<>(rows);
+            copy.sort((a, b) -> {
+                int c = Long.compare(a.ts, b.ts);
+                return c != 0 ? c : String.valueOf(a.file).compareTo(String.valueOf(b.file));
+            });
+            StringBuilder sb = new StringBuilder();
+            for (Rec r : copy) {
+                sb.append(r.ts).append('|')
+                        .append(r.file == null ? "" : r.file).append('|')
+                        .append(r.area == null ? "" : r.area).append('|')
+                        .append(r.content == null ? "" : r.content).append('|')
+                        .append(r.problem == null ? "" : r.problem).append('|')
+                        .append(r.verify == null ? "" : r.verify).append('\n');
+            }
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(sb.toString().getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder("XYW-");
+            for (int i = 0; i < 8; i++) hex.append(String.format("%02X", h[i]));
+            return hex.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     /** 导出台账 CSV，返回写入的条数；-1 表示失败 */
     public static int exportCsv(Context ctx) {
         return exportCsv(ctx, 0L, Long.MAX_VALUE, null, "照片台账");
@@ -306,6 +336,8 @@ public class RecordStore {
                             : ("manual".equals(r.src) ? "文字补录" : "相册加水印"))
                     .append("\r\n");
         }
+        sb.append("\r\n#整册指纹,").append(bookPrint(all))
+                .append(",共 ").append(all.size()).append(" 条,改一条这行就对不上\r\n");
         String safe = fileName == null ? "照片台账" : fileName.replaceAll("[\\\\/:*?\"<>|]", "").trim();
         if (safe.isEmpty()) safe = "照片台账";
         String name = safe + "_" + new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)
