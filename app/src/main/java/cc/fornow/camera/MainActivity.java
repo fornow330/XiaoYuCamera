@@ -3093,26 +3093,130 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
     }
 
-    private static Date readDate(String path) {
+    /** 文件名里的时间戳「小羽水印_20261212_083506.jpg」——自家出图时它就是水印挂的那个时间 */
+    private static final java.util.regex.Pattern NAME_TIME =
+            java.util.regex.Pattern.compile("(\\d{8})_(\\d{6})");
+
+    /** EXIF 里的时间只有「yyyy:MM:dd HH:mm:ss」这一种写对了才认，其它写法一律当没读到，
+     *  免得宽松解析把脏字符串的前半截当成日期（以前这里 lenient，脏值能被解析成完全错的一天） */
+    private static Date parseExifTime(String s) {
+        if (s == null) return null;
+        s = s.trim();
+        if (s.length() < 10) return null;
+        String[] pats = {
+                "yyyy:MM:dd HH:mm:ss",
+                "yyyy:MM:dd HH:mm",
+                "yyyy-MM-dd'T'HH:mm:ss",
+                "yyyy-MM-dd HH:mm:ss",
+        };
+        for (String pat : pats) {
+            try {
+                SimpleDateFormat f = new SimpleDateFormat(pat, Locale.US);
+                f.setLenient(false);
+                Date d = f.parse(s);
+                if (d != null) {
+                    int y = Integer.parseInt(new SimpleDateFormat("yyyy", Locale.US).format(d));
+                    if (y < 1990 || y > 2100) continue;
+                    return d;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    /** 从文件/相册名字里取时间。自家照片的文件名就是拍摄时刻，比可能被别的应用改坏的 EXIF 更可信 */
+    private static Date timeFromName(String name) {
+        if (name == null || name.isEmpty()) return null;
+        java.util.regex.Matcher m = NAME_TIME.matcher(name);
+        if (!m.find()) return null;
         try {
-            androidx.exifinterface.media.ExifInterface ex = new androidx.exifinterface.media.ExifInterface(new java.io.File(path));
-            String s = ex.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL);
-            if (s != null) return new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(s);
+            SimpleDateFormat f = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US);
+            f.setLenient(false);
+            Date d = f.parse(m.group(1) + "_" + m.group(2));
+            if (d != null) {
+                int y = Integer.parseInt(new SimpleDateFormat("yyyy", Locale.US).format(d));
+                if (y >= 1990 && y <= 2100) return d;
+            }
         } catch (Throwable ignored) {
         }
         return null;
     }
 
-    private Date readDateFromUri(Uri uri) {
-        // 用 try-with-resources：ExifInterface 解析中途抛异常时旧写法不会关流，
-        // 反复选图能攒出几十个没关的 fd，最后 openInputStream 直接返回 null
-        try (InputStream is = getContentResolver().openInputStream(uri)) {
-            if (is == null) return null;
-            androidx.exifinterface.media.ExifInterface ex = new androidx.exifinterface.media.ExifInterface(is);
-            String s = ex.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL);
-            if (s != null) return new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(s);
+    /** EXIF 三个时间字段依次看，ORIGINAL 缺失时不少机型只写 DATETIME */
+    private static Date exifTime(androidx.exifinterface.media.ExifInterface ex) {
+        String[] tags = {
+                androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL,
+                androidx.exifinterface.media.ExifInterface.TAG_DATETIME,
+                androidx.exifinterface.media.ExifInterface.TAG_DATETIME_DIGITIZED,
+        };
+        for (String tag : tags) {
+            try {
+                Date d = parseExifTime(ex.getAttribute(tag));
+                if (d != null) return d;
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static Date readDate(String path) {
+        try {
+            androidx.exifinterface.media.ExifInterface ex =
+                    new androidx.exifinterface.media.ExifInterface(new java.io.File(path));
+            Date d = exifTime(ex);
+            if (d != null) return d;
         } catch (Throwable ignored) {
         }
+        // 临时文件名里没有时间戳，这里只能让调用方退回「当下」
+        return timeFromName(new java.io.File(path).getName());
+    }
+
+    /**
+     * 取这张照片该印在水印上的时间。顺序是：
+     * ① 文件名里的时间戳（自家出的图，最准）→ ② EXIF 的 ORIGINAL/DATETIME/DIGITIZED
+     * → ③ 相册记录的拍摄时间 DATE_TAKEN → ④ 相册入库时间 DATE_ADDED → ⑤ 当下。
+     * 以前只认 EXIF 的 ORIGINAL 一项：被别的应用改过 EXIF、或者干脆没写 ORIGINAL 的照片，
+     * 就会掉到最后那一步，看着像"时间自己跳了"。
+     */
+    private Date readDateFromUri(Uri uri) {
+        String name = null;
+        Date taken = null, added = null;
+        try (android.database.Cursor c = getContentResolver().query(uri, new String[]{
+                android.provider.MediaStore.Images.Media.DISPLAY_NAME,
+                android.provider.MediaStore.Images.Media.DATE_TAKEN,
+                android.provider.MediaStore.Images.Media.DATE_ADDED}, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                name = c.getString(0);
+                long t = c.getLong(1);
+                if (t > 0) taken = new Date(t);
+                long a = c.getLong(2);
+                if (a > 0) added = new Date(a * 1000L);
+            }
+        } catch (Throwable ignored) {
+        }
+        Date byName = timeFromName(name);
+        if (byName == null) {
+            try {
+                Uri u = uri;
+                if (u != null) byName = timeFromName(u.getLastPathSegment());
+            } catch (Throwable ignored) {
+            }
+        }
+        if (byName != null) return byName;
+        // try-with-resources：ExifInterface 解析中途抛异常时旧写法不会关流，
+        // 反复选图能攒出几十个没关的 fd，最后 openInputStream 直接返回 null
+        try (InputStream is = getContentResolver().openInputStream(uri)) {
+            if (is != null) {
+                androidx.exifinterface.media.ExifInterface ex =
+                        new androidx.exifinterface.media.ExifInterface(is);
+                Date d = exifTime(ex);
+                if (d != null) return d;
+            }
+        } catch (Throwable ignored) {
+        }
+        if (taken != null) return taken;
+        if (added != null) return added;
         return null;
     }
 

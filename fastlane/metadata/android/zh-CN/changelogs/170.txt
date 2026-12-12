@@ -1,0 +1,2 @@
+修复：加水印时水印上的拍摄时间偶发变成几天前的旧日期
+时间来源改为：文件名时间戳（自家照片最准）→ EXIF DateTimeOriginal/DateTime/Digitized（严格多格式）→ 相册 DATE_TAKEN → 相册 DATE_ADDED → 当下

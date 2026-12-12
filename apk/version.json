@@ -1,8 +1,8 @@
 {
-  "versionCode": 162,
-  "versionName": "1.0.160",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.160.apk",
-  "size": 1188774,
-  "date": "2026-12-11",
-  "notes": "台账原子写防损坏；PDF/保存失败不再漏文件句柄；相簿缩略图按需缩放与返回跳过重扫；连拍不再线程风暴；文字补录不再整本重读"
+  "versionCode": 170,
+  "versionName": "1.0.170",
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.170.apk",
+  "size": 1189200,
+  "date": "2026-12-12",
+  "notes": "修复加水印时水印时间偶发显示旧日期：时间来源改为文件名戳优先，EXIF 三个时间字段+严格多格式，最后回退相册 DATE_TAKEN/DATE_ADDED"
 }
