@@ -376,11 +376,21 @@ public class GalleryActivity extends Activity {
 
     private void sharePdf(Uri u) {
         try {
+            // 老系统给的是 file://，直接塞进 Intent 会被系统当成越权读取（FileUriExposedException），
+            // 微信/邮件都收不到。这里先换成 FileProvider 的 content:// 再发。
+            Uri send = u;
+            if (u != null && "file".equals(u.getScheme())) {
+                java.io.File f = new java.io.File(u.getPath());
+                send = androidx.core.content.FileProvider.getUriForFile(
+                        this, getPackageName() + ".fileprovider", f);
+            }
             android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
             i.setType("application/pdf");
-            i.putExtra(android.content.Intent.EXTRA_STREAM, u);
+            i.putExtra(android.content.Intent.EXTRA_STREAM, send);
             i.putExtra(android.content.Intent.EXTRA_SUBJECT, "工作记录日报 · 台账留底");
             i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            // 部分接收方只认 ClipData 里的授权，补一份
+            i.setClipData(android.content.ClipData.newRawUri("日报", send));
             startActivity(android.content.Intent.createChooser(i, "发给甲方存底"));
         } catch (Throwable t) {
             toast("这台机器没有能发文件的应用，去 下载/小羽水印相机 里找这份 PDF");
@@ -581,8 +591,15 @@ public class GalleryActivity extends Activity {
 
     private void openReport(Uri u) {
         try {
+            // 老系统生成出来的是 file://，直接交给别的应用看会被当成越权（FileUriExposedException），
+            // 表现就是「没有能打开 PDF 的应用」。这里换成 FileProvider 的 content://。
+            Uri view = u;
+            if (u != null && "file".equals(u.getScheme())) {
+                view = androidx.core.content.FileProvider.getUriForFile(
+                        this, getPackageName() + ".fileprovider", new java.io.File(u.getPath()));
+            }
             Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(u, "application/pdf");
+            i.setDataAndType(view, "application/pdf");
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
         } catch (Throwable t) {

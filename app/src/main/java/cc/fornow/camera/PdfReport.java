@@ -245,6 +245,9 @@ public class PdfReport {
                 os.flush();
             }
             r.file = f;
+            // 老系统（Android 9 及以下）以前这里没给 uri，调用方判断 uri 为空就
+            // 不会去打开 PDF，用户只看到一句「报告已生成」却什么都没有
+            r.uri = Uri.fromFile(f);
         }
             return r;
         } finally {

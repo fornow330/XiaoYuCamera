@@ -157,6 +157,7 @@ public class DailyReport {
         String name = "工作记录日报_" + new SimpleDateFormat("yyyyMMdd", Locale.US)
                 .format(new Date(fromTs)) + ".pdf";
         res.uri = pdf.write(ctx, name);
+        res.file = pdf.file;
         return res;
     }
 
@@ -193,6 +194,8 @@ public class DailyReport {
 
     /** PdfDocument 的薄封装，避免方法太长 */
     private static class PdfHolder {
+        /** 老系统落盘后的那个文件，给分享和「稍后」用 */
+        java.io.File file;
         static class P extends Paint {
             P() {
                 super(Paint.ANTI_ALIAS_FLAG);
@@ -218,34 +221,44 @@ public class DailyReport {
         }
 
         Uri write(Context ctx, String name) throws Exception {
-            if (Build.VERSION.SDK_INT >= 29) {
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH,
-                        Environment.DIRECTORY_DOWNLOADS + "/小羽水印相机");
-                ContentResolver cr = ctx.getContentResolver();
-                Uri out = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                if (out == null) throw new Exception("创建 PDF 失败");
-                try (OutputStream os = cr.openOutputStream(out)) {
-                    if (os == null) throw new Exception("写入 PDF 失败");
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                            Environment.DIRECTORY_DOWNLOADS + "/小羽水印相机");
+                    ContentResolver cr = ctx.getContentResolver();
+                    Uri out = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (out == null) throw new Exception("创建 PDF 失败");
+                    try (OutputStream os = cr.openOutputStream(out)) {
+                        if (os == null) throw new Exception("写入 PDF 失败");
+                        doc.writeTo(os);
+                        os.flush();
+                    } catch (Throwable t) {
+                        // 写坏了就把这条下载记录删掉，别让用户点开一个打不开的册子
+                        try { cr.delete(out, null, null); } catch (Throwable ignored) { }
+                        throw t;
+                    }
+                    return out;
+                }
+                File dir = new File(Environment.getExternalStoragePublicDirectory(
+                        Environment.DIRECTORY_DOWNLOADS), "小羽水印相机");
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                File f = new File(dir, name);
+                try (FileOutputStream os = new FileOutputStream(f)) {
                     doc.writeTo(os);
                     os.flush();
                 }
+                file = f;
+                // 以前这里返回 null：老系统（Android 9 及以下）册子明明写出来了，
+                // 界面却因为拿到 null 而弹不出「交给甲方」那一步，用户以为生成失败。
+                return Uri.fromFile(f);
+            } finally {
+                // 生成过程中的任何异常都要把 PdfDocument 关掉，它整册都是 native 位图
                 doc.close();
-                return out;
             }
-            File dir = new File(Environment.getExternalStoragePublicDirectory(
-                    Environment.DIRECTORY_DOWNLOADS), "小羽水印相机");
-            //noinspection ResultOfMethodCallIgnored
-            dir.mkdirs();
-            File f = new File(dir, name);
-            try (FileOutputStream os = new FileOutputStream(f)) {
-                doc.writeTo(os);
-                os.flush();
-            }
-            doc.close();
-            return null;
         }
     }
 }

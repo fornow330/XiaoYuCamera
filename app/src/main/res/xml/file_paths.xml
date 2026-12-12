@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 日报/台账册子写在这里：老系统没有 MediaStore.Downloads，只能拿 file:// 发出去 -->
+    <external-path name="downloads" path="." />
+    <external-files-path name="ext_files" path="." />
+    <cache-path name="cache" path="." />
+</paths>

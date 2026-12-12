@@ -2888,8 +2888,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void openReport(Uri u) {
         try {
+            // 老系统生成出来的是 file://，直接交给别的应用看会被当成越权（FileUriExposedException），
+            // 表现就是「没有能打开 PDF 的应用」。这里换成 FileProvider 的 content://。
+            Uri view = u;
+            if (u != null && "file".equals(u.getScheme())) {
+                view = androidx.core.content.FileProvider.getUriForFile(
+                        this, getPackageName() + ".fileprovider", new java.io.File(u.getPath()));
+            }
             Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(u, "application/pdf");
+            i.setDataAndType(view, "application/pdf");
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
         } catch (Throwable t) {
