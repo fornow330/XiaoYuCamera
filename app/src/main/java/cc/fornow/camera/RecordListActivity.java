@@ -66,6 +66,7 @@ public class RecordListActivity extends Activity {
         back.setOnClickListener(v -> finish());
         head.addView(back);
         titleView = UiKit.text(this, "照片台账", 17, UiKit.fg(), true);
+        titleView.setOnClickListener(v -> onTitleTap());
         head.addView(titleView, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
 
         TextView add = UiKit.text(this, "补录", 13, UiKit.link(), false);
@@ -200,6 +201,8 @@ public class RecordListActivity extends Activity {
     /** 相簿里还存在的照片文件名；查询失败时 ok=false，就不做「已删」过滤，免得误伤 */
     private java.util.Set<String> liveNames = new java.util.HashSet<>();
     private boolean liveOk = false;
+    /** 照片已不在相簿里的记录：列表不显示，数量挂在标题上，点标题可手动清掉 */
+    private final java.util.List<RecordStore.Rec> dead = new java.util.ArrayList<>();
 
     private java.util.Set<String> queryLiveNames() {
         java.util.Set<String> set = new java.util.HashSet<>();
@@ -235,9 +238,15 @@ public class RecordListActivity extends Activity {
         exec.execute(() -> {
             final java.util.Set<String> live = queryLiveNames();
             final java.util.List<RecordStore.Rec> got = new java.util.ArrayList<>();
+            final java.util.List<RecordStore.Rec> gone = new java.util.ArrayList<>();
+            // 相簿一张都没查到时多半是索引/权限异常，这时不做「已删」判断，免得把整本台账藏起来
+            final boolean canJudge = liveOk && !live.isEmpty();
             for (RecordStore.Rec r : RecordStore.list(this)) {
                 // 照片在相簿里已经删掉的，台账列表里不再列（导出和日报仍用全量，留痕不丢）
-                if (liveOk && !r.file.isEmpty() && !live.contains(r.file)) continue;
+                if (canJudge && !r.file.isEmpty() && !live.contains(r.file)) {
+                    gone.add(r);
+                    continue;
+                }
                 got.add(r);
             }
             final long start = startOfToday();
@@ -248,10 +257,13 @@ public class RecordListActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 loaded = true;
                 liveNames = live;
+                dead.clear();
+                dead.addAll(gone);
                 all.clear();
                 all.addAll(got);
-                titleView.setText(got.isEmpty() ? "照片台账"
-                        : "照片台账 " + got.size() + "（今日 " + todayN + "）");
+                titleView.setText((got.isEmpty() ? "照片台账" : "照片台账 " + got.size()
+                        + "（今日 " + todayN + "）")
+                        + (gone.isEmpty() ? "" : " · 已删 " + gone.size()));
                 applyFilter();
             });
         });
@@ -300,6 +312,39 @@ public class RecordListActivity extends Activity {
         projChip.setTextColor(projectFilter == null ? UiKit.fgSub() : UiKit.link());
         projChip.setBackground(UiKit.round(
                 projectFilter == null ? UiKit.chipBg() : UiKit.chipSelBg(), d(11)));
+    }
+
+    /** 点标题：有已删照片的记录时，问一句要不要从台账里清掉（清掉会先备份） */
+    private void onTitleTap() {
+        if (dead.isEmpty()) {
+            toast("台账里没有照片已删的记录");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("有 " + dead.size() + " 条照片已删的记录")
+                .setMessage("这些照片已经不在相簿里了，所以列表里没有列出来。\n\n"
+                        + "要不要从台账里彻底清掉？清掉前会先备份到应用目录的 records_deleted.jsonl，"
+                        + "需要时还能捞回来；清掉后导出 CSV 和日报也不再包含它们。")
+                .setPositiveButton("清掉", (d, w) -> purgeDead())
+                .setNegativeButton("先留着", null)
+                .show();
+    }
+
+    private void purgeDead() {
+        final java.util.List<RecordStore.Rec> gone = new java.util.ArrayList<>(dead);
+        final java.util.List<String> names = new java.util.ArrayList<>();
+        for (RecordStore.Rec r : gone) if (!r.file.isEmpty()) names.add(r.file);
+        if (names.isEmpty()) return;
+        exec.execute(() -> {
+            RecordStore.archive(this, gone);
+            RecordStore.removeByNames(this, names);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                dead.clear();
+                toast("已清掉 " + names.size() + " 条（备份在应用目录）");
+                load();
+            });
+        });
     }
 
     /** 每个条目的七个字段拼成一份小写文本缓存，敲一个键只扫一遍，不再 7 次 toLowerCase */
@@ -627,7 +672,9 @@ public class RecordListActivity extends Activity {
                 main.setSingleLine(true);
                 main.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 TextView sub = UiKit.text(RecordListActivity.this, "", 11.5f, UiKit.fgSub(), false);
-                sub.setSingleLine(true);
+                // 项目名普遍很长，单行会被截成「…综合整治项…」，看着像名字写错了；改成两行
+                sub.setSingleLine(false);
+                sub.setMaxLines(2);
                 sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 mid.addView(main);
                 mid.addView(sub);

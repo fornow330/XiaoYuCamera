@@ -180,6 +180,19 @@ public class RecordStore {
 
     /** 照片被删掉时把台账里对应的那条也去掉 */
     /** 批量删（相册多选删除用），只重写一次文件 */
+    /** 清理前先归档一份，万一误清还能从 records_deleted.jsonl 里捞回来 */
+    public static synchronized void archive(Context ctx, java.util.List<Rec> list) {
+        if (list == null || list.isEmpty()) return;
+        try (FileOutputStream fos = new FileOutputStream(
+                new File(ctx.getFilesDir(), "records_deleted.jsonl"), true)) {
+            for (Rec r : list) {
+                fos.write((r.toJson().toString() + "\n").getBytes(StandardCharsets.UTF_8));
+            }
+            fos.flush();
+        } catch (Throwable ignored) {
+        }
+    }
+
     public static synchronized void removeByNames(Context ctx, java.util.Collection<String> fileNames) {
         if (fileNames == null || fileNames.isEmpty()) return;
         java.util.HashSet<String> set = new java.util.HashSet<>(fileNames);
