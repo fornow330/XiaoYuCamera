@@ -33,6 +33,8 @@ public class RecordStore {
 
     /** 一条留痕记录 */
     public static class Rec {
+        /** 只有搜索用：七个字段的小写拼接缓存，不进 json */
+        public transient String lowText;
         public long ts;
         public String project = "";
         public String unit = "";

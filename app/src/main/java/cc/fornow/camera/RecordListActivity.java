@@ -267,9 +267,21 @@ public class RecordListActivity extends Activity {
                 projectFilter == null ? UiKit.chipBg() : UiKit.chipSelBg(), d(11)));
     }
 
+    /** 每个条目的七个字段拼成一份小写文本缓存，敲一个键只扫一遍，不再 7 次 toLowerCase */
     private static boolean hit(RecordStore.Rec r, String q) {
-        return has(r.area, q) || has(r.content, q) || has(r.project, q)
-                || has(r.problem, q) || has(r.loc, q) || has(r.unit, q) || has(r.weather, q);
+        String low = r.lowText;
+        if (low == null) {
+            low = (r.area == null ? "" : r.area)
+                    + "\u0001" + (r.content == null ? "" : r.content)
+                    + "\u0001" + (r.project == null ? "" : r.project)
+                    + "\u0001" + (r.problem == null ? "" : r.problem)
+                    + "\u0001" + (r.loc == null ? "" : r.loc)
+                    + "\u0001" + (r.unit == null ? "" : r.unit)
+                    + "\u0001" + (r.weather == null ? "" : r.weather);
+            low = low.toLowerCase(Locale.US);
+            r.lowText = low;
+        }
+        return low.contains(q);
     }
 
     private static boolean has(String s, String q) {
@@ -423,7 +435,13 @@ public class RecordListActivity extends Activity {
                     src.problem = eProblem.getText().toString().trim();
                     if (RecordStore.update(this, src)) {
                         toast("已改，台账/导出/日报都按新内容");
-                        load();
+                        // 条目数没变、时间也没变，只要重算一遍筛选，不用把整本台账重读一遍
+                        if (loaded) {
+                            src.lowText = null;      // 内容变了，搜索缓存要重算
+                            applyFilter();
+                        } else {
+                            load();
+                        }
                     } else {
                         // 没写进文件就把内存里改的先还原，免得界面显示假象
                         src.area = oa;

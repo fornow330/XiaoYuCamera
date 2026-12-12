@@ -1,8 +1,8 @@
 {
-  "versionCode": 170,
-  "versionName": "1.0.170",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.170.apk",
-  "size": 1189200,
+  "versionCode": 180,
+  "versionName": "1.0.180",
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.180.apk",
+  "size": 1188770,
   "date": "2026-12-12",
-  "notes": "修复加水印时水印时间偶发显示旧日期：时间来源改为文件名戳优先，EXIF 三个时间字段+严格多格式，最后回退相册 DATE_TAKEN/DATE_ADDED"
+  "notes": "录像上限15秒提到5分钟并提前30秒提示；相簿低内存自动放缩略图；搜索与台账局部更新提速；EXIF拍摄时间写入改到pending关闭后"
 }

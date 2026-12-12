@@ -180,6 +180,23 @@ public class GalleryActivity extends Activity {
     }
 
     @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // 系统吃紧时先把缩略图让出去，回到前台再按需重解码，比整个进程被回收强
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            if (cache != null) cache.evictAll();
+            if (pending != null) pending.clear();
+            if (failed != null) failed.clear();
+        }
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        if (cache != null) cache.evictAll();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         // 刚看过大图再回来，30 秒内列表不可能变，重扫一遍 MediaStore 只是白卡一下
@@ -706,8 +723,11 @@ public class GalleryActivity extends Activity {
         hint.postDelayed(hintHide, 1900);
     }
 
+    private float density = 0f;
+
     private int d(float dp) {
-        return Math.round(dp * getResources().getDisplayMetrics().density);
+        if (density == 0f) density = getResources().getDisplayMetrics().density;
+        return Math.round(dp * density);
     }
 
     private class Adapter extends BaseAdapter {

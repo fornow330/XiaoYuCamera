@@ -891,6 +891,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         cal.setTime(photoView.time != null ? photoView.time : new Date());
         android.app.DatePickerDialog dp = new android.app.DatePickerDialog(this,
                 (view, year, month, day) -> {
+                    // 逐项 set 有经典溢出：当前是 31 日时把月份改成 2 月会滚到 3 月，
+                    // 先归到 1 号再一次性设年月日，日期就是选的这个
+                    cal.set(Calendar.DAY_OF_MONTH, 1);
                     cal.set(Calendar.YEAR, year);
                     cal.set(Calendar.MONTH, month);
                     cal.set(Calendar.DAY_OF_MONTH, day);
@@ -1226,6 +1229,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 这台机器的相机组合不了「预览+拍照+录像」，过程记录就整体关掉 */
     private boolean motionUnsupported = false;
     private Runnable motionAutoStop;
+    private Runnable motionWarn;
     private Runnable pendingUnbind;
     /** 录像停止后等 Finalize 的兜底计时：等不到就别再挂着「正在录像」 */
     private int camRetry;
@@ -1234,7 +1238,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private boolean recFinalized;
     /** 权限弹窗回来之后要不要接着开录 */
     private boolean pendingRecStart = false;
-    private static final int MOTION_MAX_MS = 15000;
+    /** 安全上限：以前写死 15 秒，录工程过程常被莫名截断；放到 5 分钟，结束前 30 秒给提示 */
+    private static final int MOTION_MAX_MS = 5 * 60 * 1000;
     /** 自己录出来的临时 mp4：加水印出片后要删，不然 cache 里每次录制都留几十兆 */
     private File motionSrcFile;
     /* 录制中常驻计时提示：不走 tip() 的 1.9 秒自动淡出，自己每半秒刷一次文本 */
@@ -1492,9 +1497,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     /** 快门轻震一下：工地上戴手套时靠它确认按到了 */
+    private android.os.Vibrator vib;
+
     private void vibrateTap() {
         try {
-            android.os.Vibrator v = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (vib == null) vib = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
+            android.os.Vibrator v = vib;
             if (v == null || !v.hasVibrator()) return;
             if (Build.VERSION.SDK_INT >= 26) {
                 v.vibrate(android.os.VibrationEffect.createOneShot(28,
@@ -1643,6 +1651,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                             main.removeCallbacks(motionAutoStop);
                             motionAutoStop = null;
                         }
+                        if (motionWarn != null) {
+                            main.removeCallbacks(motionWarn);
+                            motionWarn = null;
+                        }
                         if (fin.hasError()) {
                             tip("录制失败（错误码 " + fin.getError() + "），这次没出片");
                             if (out.exists()) out.delete();
@@ -1666,6 +1678,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 }
             };
             main.postDelayed(motionAutoStop, MOTION_MAX_MS);
+            // 快到上限时提醒一次，别让录像在用户不知情的时候自己停掉
+            motionWarn = () -> {
+                if (motionRec != null) {
+                    try {
+                        android.widget.Toast.makeText(this, "30 秒后自动结束录制，需要更长请分段录",
+                                android.widget.Toast.LENGTH_LONG).show();
+                    } catch (Throwable ignored) { }
+                }
+            };
+            main.postDelayed(motionWarn, MOTION_MAX_MS - 30_000L);
         } catch (Throwable t) {
             stopRecTip();
             if (shutter != null) shutter.setRecMode(true, false);
@@ -1709,6 +1731,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
             main.removeCallbacks(recTick);
             recTick = null;
         }
+        // 计时停了但条上还写着「● 录制中 0:12」，看着像还在录；
+        // 后面紧跟的 tip（正在加水印/已完成）会覆盖，这里先把它撤掉
+        if (tipBar != null && tipBar.getVisibility() == View.VISIBLE && tipGen > 0) {
+            CharSequence cs = tipBar.getText();
+            if (cs != null && cs.toString().startsWith("● 录制中")) {
+                tipBar.setVisibility(View.GONE);
+                tipShowing = false;
+            }
+        }
     }
 
     /** 切相机、离开相机页、退到后台时把正在录的收掉，别让一段录像丢在半路 */
@@ -1729,6 +1760,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (motionAutoStop != null) {
             main.removeCallbacks(motionAutoStop);
             motionAutoStop = null;
+        }
+        if (motionWarn != null) {
+            main.removeCallbacks(motionWarn);
+            motionWarn = null;
         }
         resetMotionBtn();
         return wasRecording;

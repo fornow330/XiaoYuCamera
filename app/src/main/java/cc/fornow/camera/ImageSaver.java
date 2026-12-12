@@ -53,7 +53,6 @@ public class ImageSaver {
                 os.flush();
                 os.close();
                 done = true;
-                writeExif(ctx, uri, nameTimeMs(fileName));
             } finally {
                 // 失败时把 pending 状态一并清掉，避免相册里留下打不开的空图
                 ContentValues finish = new ContentValues();
@@ -61,7 +60,11 @@ public class ImageSaver {
                 ctx.getContentResolver().update(uri, finish, null, null);
                 if (!done) ctx.getContentResolver().delete(uri, null, null);
             }
-            return done ? uri : null;
+            if (!done) return null;
+            // pending 状态没关之前用 "rw" 打开常被系统拒绝，EXIF 写不进去，
+            // 拍摄时间就丢了（下次导入只能退回文件名/入库时间）。这里改成关掉 pending 后再写。
+            writeExif(ctx, uri, nameTimeMs(fileName));
+            return uri;
         } else {
             File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), folder);
             if (!dir.exists() && !dir.mkdirs()) return null;
