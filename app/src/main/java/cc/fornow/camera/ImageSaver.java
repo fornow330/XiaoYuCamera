@@ -38,8 +38,11 @@ public class ImageSaver {
         String folder = (subDir == null || subDir.trim().isEmpty()) ? ALBUM : ALBUM + "/" + subDir;
 
         if (Build.VERSION.SDK_INT >= 29) {
+            // 同一秒连拍会撞名，相册里系统会自己改成「xxx (1).jpg」，
+            // 而台账存的是没改之前的名字，点开就变成另一张照片。这里先把名字定死。
+            String finalName = uniqueName(ctx, folder, fileName);
             ContentValues v = new ContentValues();
-            v.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
+            v.put(MediaStore.Images.Media.DISPLAY_NAME, finalName);
             v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
             v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + folder);
             v.put(MediaStore.Images.Media.IS_PENDING, 1);
@@ -63,7 +66,7 @@ public class ImageSaver {
             if (!done) return null;
             // pending 状态没关之前用 "rw" 打开常被系统拒绝，EXIF 写不进去，
             // 拍摄时间就丢了（下次导入只能退回文件名/入库时间）。这里改成关掉 pending 后再写。
-            writeExif(ctx, uri, nameTimeMs(fileName));
+            writeExif(ctx, uri, nameTimeMs(finalName));
             return uri;
         } else {
             File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), folder);
@@ -113,6 +116,58 @@ public class ImageSaver {
      * 旧写法用 lastIndexOf('_') 截 15 位，但名字里有两个下划线，截出来是「093512.jpg」，
      * 解析必然失败、回落到保存时刻，EXIF 里的拍摄时间就一直差几十秒。改成认 yyyyMMdd_HHmmss 这整段。
      */
+    /** 相簿目录里已经有同名文件时加 _1、_2…，保证「请求的名字」就是「最终的名字」 */
+    private static String uniqueName(Context ctx, String folder, String fileName) {
+        if (fileName == null || fileName.isEmpty()) return fileName;
+        String base = fileName, ext = "";
+        int dot = fileName.lastIndexOf('.');
+        if (dot > 0) {
+            base = fileName.substring(0, dot);
+            ext = fileName.substring(dot);
+        }
+        String cur = base + ext;
+        for (int i = 1; i < 200 && existsInAlbum(ctx, folder, cur); i++) {
+            cur = base + "_" + i + ext;
+        }
+        return cur;
+    }
+
+    private static boolean existsInAlbum(Context ctx, String folder, String name) {
+        try (android.database.Cursor c = ctx.getContentResolver().query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Images.Media._ID},
+                MediaStore.Images.Media.DISPLAY_NAME + "=? AND "
+                        + MediaStore.Images.Media.RELATIVE_PATH + "=?",
+                new String[]{name, Environment.DIRECTORY_PICTURES + "/" + folder}, null)) {
+            return c != null && c.getCount() > 0;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 回查这张图在相册里的真实文件名（万一系统还是改了名，就用它，别让台账记错） */
+    public static String displayNameOf(Context ctx, Uri uri) {
+        if (uri == null) return null;
+        try (android.database.Cursor c = ctx.getContentResolver().query(uri,
+                new String[]{MediaStore.Images.Media.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    /** 存进去以后这张图到底叫什么：新系统查相册，老系统取文件路径名 */
+    public static String actualName(Context ctx, Uri uri) {
+        if (uri == null) return null;
+        try {
+            if (Build.VERSION.SDK_INT >= 29) return displayNameOf(ctx, uri);
+            String p = uri.getPath();
+            if (p != null) return new File(p).getName();
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
     private static long nameTimeMs(String fileName) {
         if (fileName != null && !fileName.isEmpty()) {
             java.util.regex.Matcher m = java.util.regex.Pattern
@@ -139,8 +194,11 @@ public class ImageSaver {
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL, dt);
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME, dt);
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_DIGITIZED, dt);
-        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MAKE, "fornow");
-        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MODEL, "小羽水印相机");
+        // 机型必须写真机子的：以前写死「小羽水印相机」，换机拍的照片在 EXIF 里分不出是谁拍的
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MAKE,
+                (Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.trim()));
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MODEL,
+                (Build.MODEL == null ? "" : Build.MODEL.trim()));
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_SOFTWARE, "小羽水印相机");
         // 写进去的图已经是正的，方向显式标成 NORMAL，免得个别机型的图库再自己转一次
         exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,

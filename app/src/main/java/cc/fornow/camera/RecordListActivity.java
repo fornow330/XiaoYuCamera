@@ -405,7 +405,8 @@ public class RecordListActivity extends Activity {
                 ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
                 : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
         try (Cursor c = cr.query(base, new String[]{MediaStore.MediaColumns._ID},
-                MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[]{name}, null)) {
+                MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[]{name},
+                MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
             if (c != null && c.moveToFirst()) {
                 return ContentUris.withAppendedId(base, c.getLong(0));
             }
@@ -500,6 +501,11 @@ public class RecordListActivity extends Activity {
         final android.widget.EditText eContent = field(box, "施工内容", src.content);
         final android.widget.EditText eProblem = field(box, "检查问题", src.problem);
 
+        if (src.file != null && !src.file.isEmpty()) {
+            TextView fnote = UiKit.text(this, "对应照片：" + src.file, 11, UiKit.fgSub(), false);
+            fnote.setPadding(0, d(8), 0, 0);
+            box.addView(fnote);
+        }
         TextView note = UiKit.text(this, "只改台账里的文字记录，照片上已经印上去的水印不会变；要改水印请重拍。",
                 11, UiKit.fgSub(), false);
         note.setPadding(0, d(8), 0, 0);
@@ -638,6 +644,16 @@ public class RecordListActivity extends Activity {
         hint.postDelayed(hintHide, 1900);
     }
 
+    /** 「小羽水印_20261212_091000.jpg」→「20261212_091000」，只留能对着相册看的部分 */
+    private static String shortFileOf(String file) {
+        if (file == null || file.isEmpty()) return "";
+        String s = file;
+        if (s.startsWith("小羽水印_")) s = s.substring(6);
+        int dot = s.lastIndexOf('.');
+        if (dot > 0) s = s.substring(0, dot);
+        return s;
+    }
+
     private int d(float dp) {
         return Math.round(dp * getResources().getDisplayMetrics().density);
     }
@@ -708,6 +724,11 @@ public class RecordListActivity extends Activity {
             } else {
                 h.sub.setText(pj + " · " + r.loc);
                 h.sub.setTextColor(UiKit.fgSub());
+            }
+            if (!manual) {
+                // 把照片文件名（20261212_091000）挂在后面，一眼就能对上相册里那张
+                String fn = shortFileOf(r.file);
+                if (!fn.isEmpty()) h.sub.setText(h.sub.getText() + "  · 图 " + fn);
             }
             h.row.setBackgroundColor(pos % 2 == 0 ? UiKit.cardBg() : UiKit.rowAlt());
             return cv;

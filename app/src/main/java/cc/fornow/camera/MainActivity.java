@@ -1903,8 +1903,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
         snap.verifyCode = verifyOf(w, H, tText, snap);
         Watermark.draw(cv, w, H, snap, LogoStore.load(this), tText);
         boolean ok = false;
+        String recName = outName;
         try {
-            ok = ImageSaver.saveJpeg(this, out, outName, 94, albumSubDir());
+            Uri saved = ImageSaver.saveJpegUri(this, out, outName, 94, albumSubDir());
+            ok = saved != null;
+            if (ok) {
+                // 相册里的真实名字可能带 _1 后缀，台账必须记这个名字，否则点开对不上照片
+                String real = ImageSaver.actualName(this, saved);
+                if (real != null && !real.isEmpty()) recName = real;
+            }
         } catch (Throwable ignored) { }
         out.recycle();
         for (Bitmap b : src) if (b != null && !b.isRecycled()) b.recycle();
@@ -1912,7 +1919,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             // 拼图以前不进台账，日报和 CSV 里就缺这一张
             RecordStore.Rec rec = new RecordStore.Rec();
             rec.ts = now.getTime();
-            fillRec(rec, snap, outName);
+            fillRec(rec, snap, recName);
             rec.verify = snap.verifyCode;
             rec.src = "cam";
             rec.w = w;
@@ -2768,6 +2775,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     if (got != null) {
                         ok++;
                         made.add(got);
+                        // 批量出的图以前不进台账，日报和 CSV 里就缺这几张；这里补上
+                        String real = ImageSaver.actualName(this, got);
+                        RecordStore.Rec rec = new RecordStore.Rec();
+                        rec.ts = d.getTime();
+                        fillRec(rec, snap, (real != null && !real.isEmpty()) ? real : name);
+                        rec.verify = snap.verifyCode;
+                        rec.src = "add";
+                        rec.w = m.getWidth();
+                        rec.h = m.getHeight();
+                        RecordStore.add(this, rec);
                     } else fail++;
                 } catch (Throwable t) {
                     fail++;
@@ -2922,13 +2939,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
         final Date t = photoView.time != null ? photoView.time : new Date();
         // 文件名跟着水印上的时间走，改了时间相册里排序才对得上
-        final String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(t) + ".jpg";
+        String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(t) + ".jpg";
         toast("正在保存…");
         final WmConfig snap = cfg.copy();
         final Bitmap LogoS = LogoStore.load(this);
         io.execute(() -> {
           // 这一段以前没有兜底：选图后位图被回收、EXIF 写失败、相册插不进去，
           // 异常都会被线程池吞掉，界面上只剩一句「正在保存…」，永远不结束
+          Uri savedUri = null;
           try {
             Bitmap mutable = src.copy(Bitmap.Config.ARGB_8888, true);
             if (mutable == null) {
@@ -2948,7 +2966,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             Watermark.draw(cv, mutable.getWidth(), mutable.getHeight(), snap, LogoS, FMT.get().format(t));
             boolean ok = false;
             try {
-                ok = ImageSaver.saveJpeg(this, mutable, name, 94, albumSubDir());
+                savedUri = ImageSaver.saveJpegUri(this, mutable, name, 94, albumSubDir());
+                ok = savedUri != null;
             } catch (Throwable e) {
                 final String msg = e.getMessage();
                 main.post(() -> toast("保存失败：" + msg));
@@ -2956,9 +2975,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 mutable.recycle();
             }
             if (ok) {
+                String tmpName = name;
+                String real = ImageSaver.actualName(this, savedUri);
+                if (real != null && !real.isEmpty()) tmpName = real;
                 RecordStore.Rec rec = new RecordStore.Rec();
                 rec.ts = t.getTime();
-                fillRec(rec, snap, name);
+                fillRec(rec, snap, tmpName);
                 rec.verify = "";
                 rec.src = "add";
                 rec.w = ow;
@@ -3006,7 +3028,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             // 相册排序、台账时间、水印时间三者就对不上。
             final String stamp = "小羽水印_"
                     + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(shotDate) + ".jpg";
-            final String saveName = fromCamera || outName == null ? stamp : outName;
+            String saveName = fromCamera || outName == null ? stamp : outName;
+            Uri camSavedUri = null;
 
             final WmConfig snap = cfg.copy();
             String tText = FMT.get().format(shotDate);
@@ -3031,7 +3054,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 Watermark.draw(cv, mutable.getWidth(), mutable.getHeight(), snap,
                         LogoStore.load(this), tText);
                 try {
-                    ok = ImageSaver.saveJpeg(this, mutable, saveName, 94, albumSubDir());
+                    camSavedUri = ImageSaver.saveJpegUri(this, mutable, saveName, 94, albumSubDir());
+                    ok = camSavedUri != null;
                 } catch (Throwable t) {
                     final String msg = t.getMessage();
                     main.post(() -> toast("保存失败：" + msg));
@@ -3043,6 +3067,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             srcFile.delete();
 
             if (ok) {
+                String real = ImageSaver.actualName(this, camSavedUri);
+                if (real != null && !real.isEmpty()) saveName = real;
                 RecordStore.Rec rec = new RecordStore.Rec();
                 rec.ts = shotDate.getTime();
                 fillRec(rec, snap, saveName);
