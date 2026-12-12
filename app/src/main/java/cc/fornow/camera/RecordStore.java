@@ -282,6 +282,40 @@ public class RecordStore {
     }
 
     /**
+     * 一条记录的校验码：有就用记录的，没有就当场按同样的算法重算一遍。
+     * 以前一条记录如果没带码（老版本拍的、或者从别处补进来的），日报和台账里就是空的，
+     * 甲方拿册子对不上照片。这里按「宽高 + 水印时间 + 六个字段」重算，算法和拍照时完全一致，
+     * 只要这条记录没被改过文字，重算出来的就是照片上印的那一串。
+     */
+    public static String code(Rec r) {
+        if (r == null) return "";
+        if (r.verify != null && !r.verify.trim().isEmpty()) return r.verify.trim();
+        return computeCode(r);
+    }
+
+    public static String computeCode(Rec r) {
+        if (r == null || r.w <= 0 || r.h <= 0) return "";
+        try {
+            java.text.SimpleDateFormat f =
+                    new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US);
+            String raw = r.w + "x" + r.h + "|" + f.format(new java.util.Date(r.ts)) + "|"
+                    + safe(r.project) + "|" + safe(r.area) + "|" + safe(r.content) + "|"
+                    + safe(r.problem) + "|" + safe(r.unit);
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(raw.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder("#");
+            for (int i = 0; i < 4; i++) sb.append(String.format("%02X", d[i]));
+            return sb.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private static String safe(String s) {
+        return s == null ? "" : s;
+    }
+
+    /**
      * 整册指纹：把这批记录按固定规则（时间升序 + 六个字段）串起来算 SHA-256，取前 8 字节。
      * 印在册子页脚和 CSV 末尾，甲方留底后，事后往册子里塞一条/改一条，指纹就对不上。
      */
@@ -341,7 +375,7 @@ public class RecordStore {
                     .append(csv(r.problem)).append(',')
                     .append(csv(r.loc)).append(',')
                     .append(csv(r.weather)).append(',')
-                    .append(csv(r.verify)).append(',')
+                    .append(csv(code(r))).append(',')
                     .append(csv(r.file)).append(',')
                     .append(r.w).append(',')
                     .append(r.h).append(',')

@@ -568,7 +568,7 @@ public class RecordListActivity extends Activity {
         sb.append("问题：").append(nz(r.problem)).append('\n');
         sb.append("地点：").append(nz(r.loc)).append('\n');
         sb.append("天气：").append(nz(r.weather)).append('\n');
-        sb.append("校验码：").append(nz(r.verify)).append('\n');
+        sb.append("校验码：").append(RecordStore.code(r)).append('\n');
         sb.append("文件：").append(nz(r.file)).append('\n');
         sb.append("尺寸：").append(r.w).append("×").append(r.h);
         new AlertDialog.Builder(this)
@@ -649,7 +649,9 @@ public class RecordListActivity extends Activity {
     private static String shortFileOf(String file) {
         if (file == null || file.isEmpty()) return "";
         String s = file;
-        if (s.startsWith("小羽水印_")) s = s.substring(6);
+        // 「小羽水印_」是 5 个字符，以前写 substring(6)，多砍掉一位，
+        // 于是 20261212_091002 显示成 0261212_091002，看着像少了个 2
+        if (s.startsWith("小羽水印_")) s = s.substring(5);
         int dot = s.lastIndexOf('.');
         if (dot > 0) s = s.substring(0, dot);
         return s;
@@ -708,10 +710,12 @@ public class RecordListActivity extends Activity {
             RecordStore.Rec r = rows.get(pos);
             h.day.setText(dayFmt.format(new Date(r.ts)));
             h.time.setText(timeFmt.format(new Date(r.ts)));
-            String a = nz(r.area);
-            String c = nz(r.content);
+            // 标题只拼真实填过的栏目：施工内容没填就只显示区域，不要拿「—」或者别的栏目顶上
+            String a = r.area == null ? "" : r.area.trim();
+            String c = r.content == null ? "" : r.content.trim();
             boolean manual = r.file == null || r.file.isEmpty();
-            h.main.setText((manual ? "【补录】" : "") + (a.equals("—") ? c : a + " · " + c));
+            String title = a.isEmpty() ? c : (c.isEmpty() ? a : a + " · " + c);
+            h.main.setText((manual ? "【补录】" : "") + title);
             String pj = nz(r.project);
             if (r.problem != null && !r.problem.trim().isEmpty()) {
                 h.sub.setText(pj + " · 问题：" + r.problem.trim());

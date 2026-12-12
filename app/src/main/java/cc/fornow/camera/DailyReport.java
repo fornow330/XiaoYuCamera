@@ -121,13 +121,15 @@ public class DailyReport {
                 p.setColor(0xFF17181A);
                 c.drawText(ellipsis(timeFmt.format(new Date(r.ts)), xs[2] - xs[1] - 6, p),
                         xs[1], y, p);
-                c.drawText(ellipsis(nz(r.area), xs[3] - xs[2] - 6, p), xs[2], y, p);
-                c.drawText(ellipsis(nz(r.content), xs[4] - xs[3] - 6, p), xs[3], y, p);
-                c.drawText(ellipsis(nz(r.problem), xs[5] - xs[4] - 6, p), xs[4], y, p);
+                // 空着的栏目就留白，不要拿「—」占位：册子是给甲方对着照片看的，
+                // 照片上那块本来就是空的，册子上补一个横杠反而像我们替人写过内容
+                c.drawText(ellipsis(blank(r.area), xs[3] - xs[2] - 6, p), xs[2], y, p);
+                c.drawText(ellipsis(blank(r.content), xs[4] - xs[3] - 6, p), xs[3], y, p);
+                c.drawText(ellipsis(blank(r.problem), xs[5] - xs[4] - 6, p), xs[4], y, p);
                 p.setColor(0xFF4A5160);
                 c.drawText(ellipsis(shortFile(r.file), xs[6] - xs[5] - 6, p), xs[5], y, p);
                 p.setColor(0xFF2B47A8);
-                c.drawText(nz(r.verify), xs[6], y, p);
+                c.drawText(RecordStore.code(r), xs[6], y, p);
 
                 p.setColor(0xFFEFF1F4);
                 c.drawRect(LEFT, y + 6, RIGHT, y + 7, p);
@@ -180,6 +182,11 @@ public class DailyReport {
 
     private static String nz(String s) {
         return s == null || s.trim().isEmpty() ? "—" : s.trim();
+    }
+
+    /** 空的栏目给空串，别用占位符冒充内容 */
+    private static String blank(String s) {
+        return s == null ? "" : s.trim();
     }
 
     private static String ellipsis(String s, float maxW, Paint p) {
