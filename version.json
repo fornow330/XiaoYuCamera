@@ -1,8 +1,10 @@
 {
-  "versionCode": 210,
-  "versionName": "1.0.210",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.210.apk",
+  "versionCode": 220,
+  "versionName": "1.0.220",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.220.apk",
+  "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.220.apk",
   "size": 1192866,
   "date": "2026-12-12",
-  "notes": "修复台账记录与照片对不上：同秒连拍会撞名，相册被系统改成「(1)」而台账还记旧名，点开就窜到另一张；现在存图前先把名字定死并回查真实文件名。批量加水印的图以前不进台账，现已补录。EXIF 机型改写真机型号。台账每条记录后面显示照片文件名，方便对着相册核对。"
+  "notes": "代码体检，修了 8 个会被用户摸到的 bug：①Android 7.x 一按快门就闪退（ThreadLocal.withInitial 要 API 26）；②「检查更新」永远说查不到版本（版本清单字段对不上，一直没生效）；③相册删掉中间那张后列表不刷新，照片还在；④批量删除后同样不刷新（刷新被 1.2 秒去抖挡掉）；⑤退出应用时后台还在存盘，回收位图会让保存线程崩；⑥天气按钮的「获取中…」会被存进配置，这期间拍的照片水印上印着这三个字；⑦拼图线程已关时再提交会闪退；⑧加水印保存的记录没带校验码，台账里和照片对不上。另外把「关于」里重复的台账说明合成一段。"
 }

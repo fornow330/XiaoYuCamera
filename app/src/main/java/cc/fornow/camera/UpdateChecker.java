@@ -122,8 +122,18 @@ public class UpdateChecker {
             JSONObject json = new JSONObject(body);
             int code = json.optInt("versionCode", 0);
             if (code <= 0) return null;
-            String url = json.optString("downloadUrl", "");
-            if (url.trim().isEmpty()) return null;
+            // 清单里可能写 downloadUrl，也可能只写 apk 相对路径（仓库里一直是后一种），
+            // 以前只认 downloadUrl → 所有源都解析失败，「检查更新」永远说查不到
+            String url = json.optString("downloadUrl", "").trim();
+            if (url.isEmpty()) url = json.optString("url", "").trim();
+            if (url.isEmpty()) {
+                String apk = json.optString("apk", "").trim();
+                if (!apk.isEmpty()) {
+                    while (apk.startsWith("/")) apk = apk.substring(1);
+                    url = "https://raw.githubusercontent.com/" + REPO + "/main/" + apk;
+                }
+            }
+            if (url.isEmpty()) return null;
             Info info = new Info(code, json.optString("versionName", ""),
                     json.optString("notes", ""), url);
             info.backupUrl = json.optString("backupUrl", "");

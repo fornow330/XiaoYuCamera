@@ -257,11 +257,10 @@ public class GalleryActivity extends Activity {
 
     private void applyData(List<Uri> li, List<String> nm, List<Long> tm) {
         if (isFinishing() || isDestroyed()) return;
-        // 内容和上次一样就别动了：从加水印页返回时这张表通常一张没变，
-        // 全量重建会让网格整体重绑、所有缩略图再请求一遍，看着就是闪一下
-        if (!items.isEmpty() && li.size() == items.size()
-                && (li.isEmpty() || (li.get(0).equals(items.get(0))
-                && li.get(li.size() - 1).equals(items.get(items.size() - 1))))) {
+        // 内容和上次完全一样就别动了：从加水印页返回时这张表通常一张没变，
+        // 全量重建会让网格整体重绑、所有缩略图再请求一遍，看着就是闪一下。
+        // 注意必须逐项比：以前只比首尾两张，删掉中间那张时首尾没变，列表就永远不刷新
+        if (li.size() == items.size() && li.equals(items)) {
             return;
         }
         items.clear();
@@ -384,7 +383,7 @@ public class GalleryActivity extends Activity {
             i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(android.content.Intent.createChooser(i, "发给甲方存底"));
         } catch (Throwable t) {
-            toast("这台机器没有能发文件的应器，去 下载/小羽水印相机 里找这份 PDF");
+            toast("这台机器没有能发文件的应用，去 下载/小羽水印相机 里找这份 PDF");
         }
     }
 
@@ -695,6 +694,8 @@ public class GalleryActivity extends Activity {
                         }
                         RecordStore.removeByNames(act, pnames);
                         runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            lastReloadMs = 0;      // 这次必须真刷新，别被去抖挡掉
                             setSelectMode(false);
                             reload();
                             toast("已删除 " + picked.size() + " 张");

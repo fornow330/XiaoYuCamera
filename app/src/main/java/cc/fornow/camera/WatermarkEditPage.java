@@ -790,8 +790,12 @@ public class WatermarkEditPage extends LinearLayout {
                     UiKit.hint(ctx, "请先给本应用定位权限（系统设置-应用-权限）" );
                     return;
                 }
-                et.setText("获取中…");
+                // 用 hint 显「获取中…」，别往输入框里塞占位字：塞进去会触发 onChange，
+                // 「获取中…」就被存进配置，这期间拍的照片水印上就印着它
+                final CharSequence oldHint = et.getHint();
+                et.setHint("获取中…");
                 WeatherFetcher.fetch(ctx, (text, ok) -> {
+                    et.setHint(oldHint);
                     if (ok && text != null) {
                         et.setText(text);
                         et.setSelection(text.length());
@@ -1278,8 +1282,11 @@ public class WatermarkEditPage extends LinearLayout {
                         UiKit.hint(ctx, "请先给本应用定位权限（系统设置-应用-权限）" );
                         return;
                     }
-                    et.setText("获取中…");
+                    // 同上：占位字走 hint，不写进输入框，免得被存成天气内容
+                    final CharSequence oldHint2 = et.getHint();
+                    et.setHint("获取中…");
                     WeatherFetcher.fetch(ctx, (text, ok) -> {
+                        et.setHint(oldHint2);
                         if (ok && text != null) {
                             et.setText(text);
                             et.setSelection(text.length());

@@ -115,8 +115,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /** SimpleDateFormat 不是线程安全的，而拍照、批量、拼图三条线程都会格式化时间，
      *  共用一个实例会偶发格式化出别的日期（水印时间看着"跳错"）；按线程各给一份 */
-    private static final ThreadLocal<SimpleDateFormat> FMT =
-            ThreadLocal.withInitial(() -> new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.US));
+    /** ThreadLocal.withInitial 要 API 26：minSdk 24 的机器（Android 7.x）一按快门就 NoSuchMethodError 闪退 */
+    private static final ThreadLocal<SimpleDateFormat> FMT = new ThreadLocal<SimpleDateFormat>() {
+        @Override
+        protected SimpleDateFormat initialValue() {
+            return new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.US);
+        }
+    };
 
     private final Runnable camHintReset = this::refreshCamHint;
 
@@ -164,10 +169,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 + "只有「录像模式」录现场声音时才用，第一次点录像会问你一次权限；录音只写进你自己的视频文件，"
                 + "不上传、不单独保存、不用于任何识别。拍照全程不用麦克风。\n\n"
                 + "【台账册子怎么用】\n"
-                + "拍完当天，在相簿里点「日报」选今天，生成一页 PDF，页脚有整册指纹，"
-                + "点「发出去」直接微信发给甲方存底；CSV 末尾也有同一枚指纹。"
-                + "以后谁对照片有疑问，拿这份册子按时间、文件名、校验码逐条对照片；"
-                + "册子被改过一条，指纹就对不上（它不是防伪签名，只是发现改动）。\n\n"
+                + "每天的台账在相簿页点「日报」生成，另存 CSV 在台账页导出；"
+                + "具体怎么交给甲方、验收时怎么逐条对，见下面一节。\n\n"
                 + "【自动备份已关闭】\n"
                 + "台账、项目与样式不会随系统云备份外传。\n\n"
                 + "【台账册子怎么用（给甲方留底）】\n"
@@ -1065,7 +1068,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         updExec.shutdownNow();
         if (photoView != null) {
             photoView.releasePreview();
-            if (photoView.bmp != null && !photoView.bmp.isRecycled()) photoView.bmp.recycle();
+            // 后台还在烧印/存盘时这张位图正被别的线程用着，回收它就会崩在 recycled bitmap
+            if (savingCount.get() == 0 && photoView.bmp != null && !photoView.bmp.isRecycled()) {
+                photoView.bmp.recycle();
+            }
             photoView.bmp = null;
         }
         super.onDestroy();
@@ -1844,18 +1850,25 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 main.post(() -> {
                     toast("正在拼图…");
                     // 拼图出错时以前会直接吞掉，comboBuf 留着半组图，快门也不恢复
-                    io.execute(() -> {
-                        try {
-                            composeCombo();
-                        } catch (Throwable t) {
-                            synchronized (comboBuf) { comboBuf.clear(); }
-                            final String msg = t.getMessage();
-                            main.post(() -> {
-                                if (shutter != null) shutter.setBtnEnabled(true);
-                                tip("拼图失败：" + (msg == null ? t.getClass().getSimpleName() : msg));
-                            });
-                        }
-                    });
+                    try {
+                        io.execute(() -> {
+                            try {
+                                composeCombo();
+                            } catch (Throwable t) {
+                                clearComboBuf();
+                                final String msg = t.getMessage();
+                                main.post(() -> {
+                                    if (shutter != null) shutter.setBtnEnabled(true);
+                                    tip("拼图失败：" + (msg == null ? t.getClass().getSimpleName() : msg));
+                                });
+                            }
+                        });
+                    } catch (Throwable t) {
+                        // 页面已经退出、线程池关了，再提交会抛 RejectedExecutionException
+                        clearComboBuf();
+                        if (shutter != null) shutter.setBtnEnabled(true);
+                        tip("拼图线程已经停了，重开应用再拍");
+                    }
                 });
             }
         });
@@ -2981,7 +2994,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 RecordStore.Rec rec = new RecordStore.Rec();
                 rec.ts = t.getTime();
                 fillRec(rec, snap, tmpName);
-                rec.verify = "";
+                rec.verify = snap.verifyCode;
                 rec.src = "add";
                 rec.w = ow;
                 rec.h = oh;
