@@ -2737,11 +2737,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
             toast("没选到照片");
             return;
         }
-        final boolean[] stop = {false};
+        // 用 AtomicBoolean：boolean[] 跨线程读写没有可见性保证，取消按钮点了可能一直不停
+        final java.util.concurrent.atomic.AtomicBoolean stop =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
         final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
                 .setTitle("批量加水印")
                 .setMessage("准备中…（共 " + uris.size() + " 张）")
-                .setNegativeButton("取消", (d, w) -> stop[0] = true)
+                .setNegativeButton("取消", (d, w) -> stop.set(true))
                 .setNeutralButton("后台处理", (d, w) -> {
                     d.dismiss();
                     toast("已转入后台处理，可以切走了，回来会弹结果");
@@ -2759,7 +2761,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
           try {
             int ok = 0, fail = 0;
             for (int i = 0; i < uris.size(); i++) {
-                if (stop[0]) break;
+                if (stop.get()) break;
                 Uri u = uris.get(i);
                 Bitmap raw = decodeUri(u, photoMaxSide());
                 Bitmap b = raw == null ? null : orient(raw, exifOrientation(u));
@@ -2817,7 +2819,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 });
             }
             final int o = ok, f = fail;
-            final boolean stopped = stop[0];
+            final boolean stopped = stop.get();
             main.post(() -> {
                 releaseTaskWake();
                 String msg = stopped ? ("已取消，已完成 " + o + " 张")

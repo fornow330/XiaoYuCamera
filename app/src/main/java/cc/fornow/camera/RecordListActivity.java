@@ -466,8 +466,9 @@ public class RecordListActivity extends Activity {
                         long start = startOfToday();
                         for (RecordStore.Rec x : all) if (x.ts >= start) today++;
                         if (titleView != null) {
-                            titleView.setText(all.isEmpty() ? "照片台账"
-                                    : "照片台账 " + all.size() + "（今日 " + today + "）");
+                            titleView.setText((all.isEmpty() ? "照片台账"
+                                    : "照片台账 " + all.size() + "（今日 " + today + "）")
+                                    + (dead.isEmpty() ? "" : " · 已删 " + dead.size()));
                         }
                     } else {
                         load();

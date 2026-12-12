@@ -57,6 +57,8 @@ public class WmConfig {
                 out.add(ID_LOC);
                 break;
             case TPL_CUSTOM:
+                // 自定义版式的标题是「项目名，没填才用施工内容」，所以施工内容也得能改
+                out.add(ID_CONTENT);
                 out.add(ID_LOC);
                 break;
             case TPL_DUTY:
@@ -72,6 +74,7 @@ public class WmConfig {
                 out.add(ID_LOC);
                 break;
             case TPL_DUO:
+                out.add(ID_CONTENT);
                 out.add(ID_LOC);
                 break;
             default:

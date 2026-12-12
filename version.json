@@ -1,10 +1,10 @@
 {
-  "versionCode": 220,
-  "versionName": "1.0.220",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.220.apk",
+  "versionCode": 230,
+  "versionName": "1.0.230",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.230.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.220.apk",
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.230.apk",
   "size": 1192866,
   "date": "2026-12-12",
-  "notes": "代码体检，修了 8 个会被用户摸到的 bug：①Android 7.x 一按快门就闪退（ThreadLocal.withInitial 要 API 26）；②「检查更新」永远说查不到版本（版本清单字段对不上，一直没生效）；③相册删掉中间那张后列表不刷新，照片还在；④批量删除后同样不刷新（刷新被 1.2 秒去抖挡掉）；⑤退出应用时后台还在存盘，回收位图会让保存线程崩；⑥天气按钮的「获取中…」会被存进配置，这期间拍的照片水印上印着这三个字；⑦拼图线程已关时再提交会闪退；⑧加水印保存的记录没带校验码，台账里和照片对不上。另外把「关于」里重复的台账说明合成一段。"
+  "notes": "全代码逐个复查，又修了 9 处：①「恢复默认」只换栏目，没把版式和配色恢复回来，看着像没生效；②视频水印里三处共用的日期格式化器不是线程安全的，批量加水印时可能出现时间串错甚至崩，改成每次新建；③视频每帧的 UV 取色只采了上下两个点、漏了右边一列，整片会轻微偏色，改成四点平均；④安卓 9 以下导出视频失败时文件句柄没关，改成自动关闭；⑤补录记录后标题会把「已删 N」抹掉；⑥批量加水印的取消按钮用数组传标记，可能点了一点反应都没有，改成原子标记；⑦「自定义」和「双色块」版式的标题在项目名为空时会用施工内容，但编辑页压根没有那一行，想改改不了，已补上；⑧样式选择里的小样缩略图有个坐标复用错，方块会越画越偏、跑到格子外，已修。"
 }

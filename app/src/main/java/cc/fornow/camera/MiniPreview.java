@@ -46,8 +46,9 @@ public class MiniPreview extends View {
         c.drawRoundRect(r, h * 0.12f, h * 0.12f, p);
 
         float m = h * 0.10f;
-        RectF box = r;
-        box.set(m, m, w - m, h - m);
+        // 这里是新建一个矩形。以前写成「RectF box = r」：box 和 r 是同一个对象，
+        // 后面每画一条就把 r.set(...) 了，box 的边界跟着变，小样越画越歪、方块跑到格子外面
+        RectF box = new RectF(m, m, w - m, h - m);
         String t = template;
 
         if (WmConfig.TPL_CLOCK.equals(t)) {

@@ -172,6 +172,12 @@ public class WatermarkEditPage extends LinearLayout {
                     cfg.weather = "";
                     cfg.showLogo = true; cfg.showProject = true; cfg.showUnit = true;
                     cfg.rows = WmConfig.defaultRows();
+                    // 以前只换了栏目，真凶在这儿：模板还是「极简/考勤」那些，配色还是自定义色，
+                    // 点「恢复默认」看着完全没变
+                    cfg.template = WmConfig.TPL_ENGINEERING;
+                    cfg.colorPrimary = 0;
+                    cfg.colorAccent = 0;
+                    cfg.styleName = "自定义";
                     cfg.resetLayout();
                     LogoStore.reset(ctx);
                     cfg.save(ctx);

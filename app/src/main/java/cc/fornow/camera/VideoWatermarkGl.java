@@ -49,8 +49,7 @@ public class VideoWatermarkGl {
                     "uniform float uAlpha;\n" +
                     "void main(){ vec4 c = texture2D(sTex, vTex); gl_FragColor = vec4(c.rgb, c.a*uAlpha); }\n";
 
-    private static final SimpleDateFormat FMT =
-            new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA);
+
 
     private static final int TIMEOUT = 10000;
     /** 当前走到哪一步，卡住时拼进提示里，一眼能看出卡位置 */
@@ -249,7 +248,7 @@ public class VideoWatermarkGl {
                         long stamp = info.presentationTimeUs / 1_000_000L;
                         if (stamp != lastStamp) {
                             lastStamp = stamp;
-                            lastText = FMT.format(new Date());
+                            lastText = VideoWatermark.videoStamp(System.currentTimeMillis());
                         }
                         if (wmLayer == null) {
                             wmLayer = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);

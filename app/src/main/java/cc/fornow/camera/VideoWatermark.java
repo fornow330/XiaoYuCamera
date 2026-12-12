@@ -32,8 +32,10 @@ import java.util.Locale;
  */
 public class VideoWatermark {
 
-    private static final SimpleDateFormat VIDEO_FMT =
-            new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA);
+    /** 表里只有这一种格式；每次新建而不是共享一个字段：SimpleDateFormat 不是线程安全的 */
+    static String videoStamp(long ms) {
+        return new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA).format(new Date(ms));
+    }
 
     public interface Callback {
         void onProgress(int percent, String msg);
@@ -529,7 +531,7 @@ public class VideoWatermark {
                     long stamp = info.presentationTimeUs / 1_000_000L;
                     if (stamp != lastStamp) {
                         lastStamp = stamp;
-                        tText = VIDEO_FMT.format(new Date(baseWall + info.presentationTimeUs / 1000L));
+                        tText = videoStamp(baseWall + info.presentationTimeUs / 1000L);
                         wmDirty = true;
                     }
                     if (wmDirty) {
@@ -801,7 +803,7 @@ public class VideoWatermark {
                 Bitmap m = f.copy(Bitmap.Config.ARGB_8888, true);
                 if (m != null) {
                     Watermark.draw(new Canvas(m), m.getWidth(), m.getHeight(), cfg,
-                            LogoStore.load(ctx), VIDEO_FMT.format(new Date()));
+                            LogoStore.load(ctx), videoStamp(System.currentTimeMillis()));
                     photo = ImageSaver.saveJpeg(ctx, m, "视频封面_" + stamp + ".jpg", 94);
                     m.recycle();
                 }
@@ -901,14 +903,14 @@ public class VideoWatermark {
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
             File dst = new File(dir, name);
-            java.io.FileInputStream is = new java.io.FileInputStream(f);
-            java.io.FileOutputStream os = new java.io.FileOutputStream(dst);
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = is.read(buf)) > 0) os.write(buf, 0, n);
-            os.flush();
-            os.close();
-            is.close();
+            // 用 try-with-resources：以前读写抛异常时两个流都不会关，反复失败就漏 fd
+            try (java.io.FileInputStream is = new java.io.FileInputStream(f);
+                 java.io.FileOutputStream os = new java.io.FileOutputStream(dst)) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = is.read(buf)) > 0) os.write(buf, 0, n);
+                os.flush();
+            }
             try {
                 ctx.sendBroadcast(new android.content.Intent(
                         android.content.Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, Uri.fromFile(dst)));
@@ -1049,11 +1051,16 @@ public class VideoWatermark {
             int row0 = (y * 2) * bw;
             int row1 = row0 + bw;
             for (int x = 0; x < w / 2; x++) {
+                // 2×2 四像素一起平均：以前只取了上下两个，漏掉右边一列，色度会整片偏色
                 int c0 = argb[row0 + x * 2];
-                int c1 = argb[row1 + x * 2];
-                int R = (((c0 >> 16) & 0xFF) + ((c1 >> 16) & 0xFF)) / 2;
-                int G = (((c0 >> 8) & 0xFF) + ((c1 >> 8) & 0xFF)) / 2;
-                int B = ((c0 & 0xFF) + (c1 & 0xFF)) / 2;
+                int c1 = argb[row0 + x * 2 + 1];
+                int c2 = argb[row1 + x * 2];
+                int c3 = argb[row1 + x * 2 + 1];
+                int R = (((c0 >> 16) & 0xFF) + ((c1 >> 16) & 0xFF)
+                        + ((c2 >> 16) & 0xFF) + ((c3 >> 16) & 0xFF)) / 4;
+                int G = (((c0 >> 8) & 0xFF) + ((c1 >> 8) & 0xFF)
+                        + ((c2 >> 8) & 0xFF) + ((c3 >> 8) & 0xFF)) / 4;
+                int B = ((c0 & 0xFF) + (c1 & 0xFF) + (c2 & 0xFF) + (c3 & 0xFF)) / 4;
                 int U = ((-38 * R - 74 * G + 112 * B + 128) >> 8) + 128;
                 int V = ((112 * R - 94 * G - 18 * B + 128) >> 8) + 128;
                 ub.put(uOff + x * uPix, (byte) clamp(U));

@@ -149,7 +149,7 @@ public class VideoWatermarkGlCpu {
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             long lastStamp = Long.MIN_VALUE;
             long baseWall = VideoWatermark.videoStartMs(ctx, src, durUs);
-            String tText = FMT.format(new Date());
+            String tText = VideoWatermark.videoStamp(System.currentTimeMillis());
             long lastWmStamp = Long.MIN_VALUE;
             long basePts = -1, lastPts = -1;
             int lastPct = -1;
@@ -203,7 +203,7 @@ public class VideoWatermarkGlCpu {
                         long stamp = info.presentationTimeUs / 1_000_000L;
                         if (stamp != lastStamp) {
                             lastStamp = stamp;
-                            tText = FMT.format(new Date(baseWall + info.presentationTimeUs / 1000L));
+                            tText = VideoWatermark.videoStamp(baseWall + info.presentationTimeUs / 1000L);
                         }
                         if (lastWmStamp != stamp) {
                             lastWmStamp = stamp;
