@@ -16,6 +16,8 @@ public class MiniPreview extends View {
     private final int acc;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
+    /** 小样内容区（独立于 r，不能是同一个对象） */
+    private final RectF box = new RectF();
 
     public MiniPreview(Context c, String template) {
         this(c, template, null);
@@ -46,9 +48,9 @@ public class MiniPreview extends View {
         c.drawRoundRect(r, h * 0.12f, h * 0.12f, p);
 
         float m = h * 0.10f;
-        // 这里是新建一个矩形。以前写成「RectF box = r」：box 和 r 是同一个对象，
-        // 后面每画一条就把 r.set(...) 了，box 的边界跟着变，小样越画越歪、方块跑到格子外面
-        RectF box = new RectF(m, m, w - m, h - m);
+        // box 必须是独立于 r 的另一块矩形：以前写成「RectF box = r」，两个名字指同一个对象，
+        // 后面每画一条就 r.set(...)，box 的边界跟着变，小样越画越歪。现在是成员矩形，onDraw 里零分配。
+        box.set(m, m, w - m, h - m);
         String t = template;
 
         if (WmConfig.TPL_CLOCK.equals(t)) {

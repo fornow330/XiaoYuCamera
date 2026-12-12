@@ -1,10 +1,10 @@
 {
-  "versionCode": 230,
-  "versionName": "1.0.230",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.230.apk",
+  "versionCode": 240,
+  "versionName": "1.0.240",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.240.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.230.apk",
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.240.apk",
   "size": 1192866,
   "date": "2026-12-12",
-  "notes": "全代码逐个复查，又修了 9 处：①「恢复默认」只换栏目，没把版式和配色恢复回来，看着像没生效；②视频水印里三处共用的日期格式化器不是线程安全的，批量加水印时可能出现时间串错甚至崩，改成每次新建；③视频每帧的 UV 取色只采了上下两个点、漏了右边一列，整片会轻微偏色，改成四点平均；④安卓 9 以下导出视频失败时文件句柄没关，改成自动关闭；⑤补录记录后标题会把「已删 N」抹掉；⑥批量加水印的取消按钮用数组传标记，可能点了一点反应都没有，改成原子标记；⑦「自定义」和「双色块」版式的标题在项目名为空时会用施工内容，但编辑页压根没有那一行，想改改不了，已补上；⑧样式选择里的小样缩略图有个坐标复用错，方块会越画越偏、跑到格子外，已修。"
+  "notes": "第三轮逐文件复查，又抓出 4 处：①加水印预览页在小图（原图比屏幕还小）时，预缩放会返回原图本身并被当成缓存，之后换图/释放时把原图回收，保存就崩在 recycled bitmap，现在这种情形直接不缓存；②换 Logo 时写文件的流没自动关闭，反复换会攒下一堆 fd；③样式列表里的小样图每次重绘都新建一个矩形（上轮修坐标复用留下的），改成成员矩形，绘制零分配；④清掉视频转码里一段从没被使用的旧格式化器残留。另跑了一遍 lint：0 error，剩下的都是 setText 拼接之类的提示级警告。"
 }

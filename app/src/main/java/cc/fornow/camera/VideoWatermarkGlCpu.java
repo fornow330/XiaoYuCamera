@@ -49,9 +49,6 @@ public class VideoWatermarkGlCpu {
                     "uniform sampler2D sTex;\n" +
                     "void main(){ gl_FragColor = texture2D(sTex, vTex); }\n";
 
-    private static final SimpleDateFormat FMT =
-            new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA);
-
     private static final int TIMEOUT = 10000;
 
     public static void run(Context ctx, Uri src, WmConfig cfg,

@@ -146,8 +146,16 @@ public class PhotoPreviewView extends WmLayerView {
         int ph = Math.max(1, Math.round(bmp.getHeight() * scale));
         if (preview != null && preview.getWidth() == pw && preview.getHeight() == ph) return;
         if (preview != null) preview.recycle();
+        // 视图比原图还大时不需要缩放：createScaledBitmap 在这种情况下会原样返回 bmp 本身，
+        // 一旦把它当作 preview 存下来，后面 setBmp/releasePreview 里的 recycle 就会把原图回收，
+        // 接着保存/合成就会抛 recycled bitmap。所以这种情形干脆不留 preview，直接画原图。
+        if (pw >= bmp.getWidth() || ph >= bmp.getHeight()) {
+            preview = null;
+            return;
+        }
         try {
             preview = Bitmap.createScaledBitmap(bmp, pw, ph, true);
+            if (preview == bmp) preview = null;
         } catch (Throwable t) {
             preview = null;
         }

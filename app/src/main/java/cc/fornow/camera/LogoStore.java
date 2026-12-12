@@ -41,10 +41,11 @@ public class LogoStore {
     public static boolean saveCustom(Context c, Bitmap bmp) {
         try {
             File f = new File(c.getFilesDir(), "logo_custom.png");
-            FileOutputStream fos = new FileOutputStream(f);
-            bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
-            fos.flush();
-            fos.close();
+            // 用自动关闭：以前 compress 抛异常时这个流就漏了，反复换 Logo 会攒下一堆 fd
+            try (FileOutputStream fos = new FileOutputStream(f)) {
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
+                fos.flush();
+            }
             cached = null;
             return true;
         } catch (Throwable t) {
