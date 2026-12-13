@@ -25,6 +25,11 @@ public class WatermarkTemplates {
 
     /** 当前这一帧生效的配色（draw 已用 synchronized(P) 串起来，静态复用是安全的） */
     private static final RectF LAYER = new RectF();
+    // 每帧都会用到的临时矩形：预览是逐帧重画的，别每帧 new 四个对象喂 GC
+    private static final RectF R2 = new RectF();
+    private static final RectF R3 = new RectF();
+    private static final RectF R4 = new RectF();
+    private static final RectF R5 = new RectF();
 
     private static int curPrim = 0xFF3C79D6;
     private static int curAcc = 0xFFFFC83D;
@@ -73,7 +78,8 @@ public class WatermarkTemplates {
         P.setColor(Color.WHITE);
         c.drawRoundRect(r, cs * 0.012f, cs * 0.012f, P);
         P.setColor(curPrim);
-        RectF lf = new RectF(r.left, r.top, r.left + leftW, r.bottom);
+        RectF lf = R2;
+        lf.set(r.left, r.top, r.left + leftW, r.bottom);
         c.drawRoundRect(lf, cs * 0.012f, cs * 0.012f, P);
         P.setColor(curPrim);
         c.drawRect(r.left + leftW - cs * 0.02f, r.top, r.left + leftW, r.bottom, P);
@@ -106,7 +112,7 @@ public class WatermarkTemplates {
         P.setTextSize(cs * 0.13f);
         P.setColor(curPrim);
         P.setShadowLayer(cs * 0.012f, 0, cs * 0.008f, 0xCC000000);
-        y += P.getFontMetrics().descent - P.getFontMetrics().ascent;
+        y += (P.descent() - P.ascent());
         c.drawText(tTime, x, y, P);
 
         P.clearShadowLayer();
@@ -116,7 +122,7 @@ public class WatermarkTemplates {
         P.setShadowLayer(cs * 0.008f, 0, cs * 0.005f, 0xCC000000);
         y += cs * 0.048f * 1.0f;
         String l = (tDate + "  " + nz(cfg.loc)).trim();
-        c.drawText(ell(P, l, r.width() - cs * 0.04f), x, y + P.getFontMetrics().descent * 1.2f, P);
+        c.drawText(ell(P, l, r.width() - cs * 0.04f), x, y + P.descent() * 1.2f, P);
         P.clearShadowLayer();
     }
 
@@ -127,7 +133,8 @@ public class WatermarkTemplates {
         c.drawRoundRect(r, cs * 0.014f, cs * 0.014f, P);
 
         float d = cs * 0.075f;
-        RectF cir = new RectF(r.left + cs * 0.016f, r.centerY() - d / 2f,
+        RectF cir = R3;
+        cir.set(r.left + cs * 0.016f, r.centerY() - d / 2f,
                 r.left + cs * 0.016f + d, r.centerY() + d / 2f);
         P.setColor(curAcc);
         c.drawCircle(cir.centerX(), cir.centerY(), d / 2f, P);
@@ -154,13 +161,15 @@ public class WatermarkTemplates {
         float topH = r.height() * 0.48f;
         P.setStyle(Paint.Style.FILL);
         P.setColor(curPrim);
-        RectF top = new RectF(r.left, r.top, r.right, r.top + topH);
+        RectF top = R4;
+        top.set(r.left, r.top, r.right, r.top + topH);
         c.drawRoundRect(top, cs * 0.012f, cs * 0.012f, P);
         P.setColor(curPrim);
         c.drawRect(r.left, r.top + topH - cs * 0.02f, r.right, r.top + topH, P);
 
         P.setColor(curAcc);
-        RectF bot = new RectF(r.left, r.top + topH, r.right, r.bottom);
+        RectF bot = R5;
+        bot.set(r.left, r.top + topH, r.right, r.bottom);
         c.drawRoundRect(bot, cs * 0.012f, cs * 0.012f, P);
         P.setColor(curAcc);
         c.drawRect(r.left, r.top + topH, r.right, r.top + topH + cs * 0.02f, P);
@@ -380,7 +389,7 @@ public class WatermarkTemplates {
         P.setColor(Color.WHITE);
         P.setTypeface(BOLD);
         P.setTextSize(cs * 0.15f);
-        float h = P.getFontMetrics().descent - P.getFontMetrics().ascent;
+        float h = (P.descent() - P.ascent());
         y += h;
         c.drawText(tTime, x, y, P);
 
@@ -395,12 +404,12 @@ public class WatermarkTemplates {
         P.setTextSize(cs * 0.055f);
         P.setColor(Color.WHITE);
         String line2 = (tDate + " " + tWeek).trim();
-        c.drawText(ell(P, line2, r.width() - pad * 2), x, y + P.getFontMetrics().descent * 1.1f, P);
+        c.drawText(ell(P, line2, r.width() - pad * 2), x, y + P.descent() * 1.1f, P);
 
         y += cs * 0.055f * 1.6f;
         String w = nz(cfg.weather);
         String line3 = w.isEmpty() ? nz(cfg.loc) : (w + "  " + nz(cfg.loc)).trim();
-        c.drawText(ell(P, line3, r.width() - pad * 2), x, y + P.getFontMetrics().descent * 1.1f, P);
+        c.drawText(ell(P, line3, r.width() - pad * 2), x, y + P.descent() * 1.1f, P);
     }
 
     /** 考勤打卡：黑底卡，时间 + 日期 + 地点 + 不可修改提示 */
@@ -415,7 +424,7 @@ public class WatermarkTemplates {
         P.setColor(Color.WHITE);
         P.setTypeface(BOLD);
         P.setTextSize(cs * 0.10f);
-        y += P.getFontMetrics().descent - P.getFontMetrics().ascent;
+        y += (P.descent() - P.ascent());
         c.drawText(tTimeSec, x, y, P);
 
         // 右上角黄色标签
@@ -434,17 +443,17 @@ public class WatermarkTemplates {
         P.setTextSize(cs * 0.052f);
         P.setColor(curAcc);
         c.drawText(ell(P, (tDate + " " + tWeek).trim(), r.width() - cs * 0.07f), x,
-                y + P.getFontMetrics().descent * 1.1f, P);
+                y + P.descent() * 1.1f, P);
 
         y += cs * 0.055f * 1.7f;
         P.setColor(Color.WHITE);
         c.drawText(ell(P, nz(cfg.loc), r.width() - cs * 0.07f), x,
-                y + P.getFontMetrics().descent * 1.1f, P);
+                y + P.descent() * 1.1f, P);
 
         y += cs * 0.055f * 1.7f;
         P.setColor(0xFF9AA1AC);
         P.setTextSize(cs * 0.042f);
-        c.drawText("时间地点不可修改", x, y + P.getFontMetrics().descent * 1.1f, P);
+        c.drawText("时间地点不可修改", x, y + P.descent() * 1.1f, P);
     }
 
     /** 自定义：左侧黄竖条 + 标题 + 日期/地点 */
@@ -463,7 +472,7 @@ public class WatermarkTemplates {
         P.setColor(Color.WHITE);
         P.setTypeface(BOLD);
         P.setTextSize(cs * 0.075f);
-        y += P.getFontMetrics().descent - P.getFontMetrics().ascent;
+        y += (P.descent() - P.ascent());
         String title = nz(cfg.project).trim().isEmpty() ? nz(cfg.content) : cfg.project;
         if (nz(title).trim().isEmpty()) title = "施工记录";
         c.drawText(ell(P, title, r.width() - cs * 0.07f), x, y, P);
@@ -473,11 +482,11 @@ public class WatermarkTemplates {
         P.setColor(0xFFD6D9DE);
         y += cs * 0.052f * 0.75f;
         c.drawText(ell(P, (tDate + " " + tTime).trim(), r.width() - cs * 0.07f), x,
-                y + P.getFontMetrics().descent * 1.1f, P);
+                y + P.descent() * 1.1f, P);
 
         y += cs * 0.052f * 1.7f;
         c.drawText(ell(P, nz(cfg.loc), r.width() - cs * 0.07f), x,
-                y + P.getFontMetrics().descent * 1.1f, P);
+                y + P.descent() * 1.1f, P);
     }
 
     /** 执勤：黄头 + 蓝底，内容/时间/地点 */
@@ -506,13 +515,13 @@ public class WatermarkTemplates {
         P.setTextSize(cs * 0.052f);
         P.setColor(Color.WHITE);
         String l1 = nz(cfg.content).trim().isEmpty() ? nz(cfg.area) : cfg.content;
-        y += P.getFontMetrics().descent - P.getFontMetrics().ascent;
+        y += (P.descent() - P.ascent());
         c.drawText(ell(P, l1, r.width() - cs * 0.06f), x, y, P);
         y += cs * 0.052f * 0.75f;
-        c.drawText((tDate + " " + tTime).trim(), x, y + P.getFontMetrics().descent * 1.1f, P);
+        c.drawText((tDate + " " + tTime).trim(), x, y + P.descent() * 1.1f, P);
         y += cs * 0.052f * 1.75f;
         c.drawText(ell(P, nz(cfg.loc), r.width() - cs * 0.06f), x,
-                y + P.getFontMetrics().descent * 1.1f, P);
+                y + P.descent() * 1.1f, P);
     }
 
     /** 秒表：等宽数字 + 竖线 + 内容/地点 */
@@ -526,7 +535,7 @@ public class WatermarkTemplates {
         P.setColor(Color.WHITE);
         P.setTypeface(Typeface.MONOSPACE);
         P.setTextSize(cs * 0.10f);
-        y += P.getFontMetrics().descent - P.getFontMetrics().ascent;
+        y += (P.descent() - P.ascent());
         c.drawText(tTimeSec, x, y, P);
 
         P.setColor(curAcc);
@@ -539,10 +548,10 @@ public class WatermarkTemplates {
         P.setColor(curAcc);
         y += cs * 0.05f * 0.7f;
         String l1 = nz(cfg.content).trim().isEmpty() ? nz(cfg.area) : cfg.content;
-        c.drawText(ell(P, l1, r.width() - cs * 0.08f), x, y + P.getFontMetrics().descent * 1.1f, P);
+        c.drawText(ell(P, l1, r.width() - cs * 0.08f), x, y + P.descent() * 1.1f, P);
         y += cs * 0.05f * 1.8f;
         P.setColor(Color.WHITE);
         c.drawText(ell(P, (tDate + " " + nz(cfg.loc)).trim(), r.width() - cs * 0.06f), x,
-                y + P.getFontMetrics().descent * 1.1f, P);
+                y + P.descent() * 1.1f, P);
     }
 }

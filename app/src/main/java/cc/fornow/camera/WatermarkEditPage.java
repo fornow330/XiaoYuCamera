@@ -608,7 +608,7 @@ public class WatermarkEditPage extends LinearLayout {
     /** 离开页面前立刻落盘 */
     public void flush() {
         saveHandler.removeCallbacks(persistRunnable);
-        cfg.save(ctx);
+        if (cfg != null && ctx != null) cfg.save(ctx);
     }
 
     /* ---------------- 行 ---------------- */
@@ -1402,10 +1402,13 @@ public class WatermarkEditPage extends LinearLayout {
         rowsChanged();
         // 落位给个明确回执，不用自己数现在排第几
         String nm = (mv.label == null || mv.label.trim().isEmpty()) ? "栏目" : mv.label.trim();
+        // 只数「照片上真的会显示」的行：隐藏栏目也算进去的话，用户照着提示数对不上
         int shown = 0;
         for (int i = 0; i <= to && i < cfg.rows.size(); i++) {
+            WmConfig.Row rr = cfg.rows.get(i);
+            if (!rr.show) continue;
             if (WmConfig.TPL_ENGINEERING.equals(cfg.template)
-                    || WmConfig.usedRows(cfg.template).contains(cfg.rows.get(i).id)) shown++;
+                    || WmConfig.usedRows(cfg.template).contains(rr.id)) shown++;
         }
         UiKit.hint(ctx, "「" + nm + "」已排到第 " + Math.max(1, shown) + " 位" );
     }

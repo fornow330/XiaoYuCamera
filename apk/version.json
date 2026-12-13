@@ -1,7 +1,7 @@
 {
-  "versionCode": 350,
-  "versionName": "1.0.350",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.350.apk",
+  "versionCode": 360,
+  "versionName": "1.0.360",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.360.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "changelog": "1.0.350：单位为空时校验码改印卡片右下角；换照片清理旧手势"
+  "changelog": "1.0.360：水印绘制零分配；排序提示位次修正"
 }
