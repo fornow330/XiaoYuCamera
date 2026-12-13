@@ -822,6 +822,7 @@ public class VideoWatermark {
             ContentResolver cr = ctx.getContentResolver();
             Uri out = cr.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
             if (out != null) {
+                boolean copied = false;
                 try (java.io.InputStream is = cr.openInputStream(src);
                      java.io.OutputStream os = cr.openOutputStream(out)) {
                     if (is != null && os != null) {
@@ -829,13 +830,21 @@ public class VideoWatermark {
                         int n;
                         while ((n = is.read(buf)) > 0) os.write(buf, 0, n);
                         os.flush();
-                        video = true;
+                        copied = true;
                     }
+                } catch (Throwable t) {
+                    copied = false;
                 }
-                if (Build.VERSION.SDK_INT >= 29) {
-                    ContentValues done = new ContentValues();
-                    done.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                    cr.update(out, done, null, null);
+                if (!copied) {
+                    // 读不到源视频或拷贝失败时，别在相册里留一条 0 字节的记录
+                    try { cr.delete(out, null, null); } catch (Throwable ignored) { }
+                } else {
+                    video = true;
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        ContentValues done = new ContentValues();
+                        done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                        cr.update(out, done, null, null);
+                    }
                 }
             }
         } catch (Throwable ignored) {
@@ -890,6 +899,11 @@ public class VideoWatermark {
                 int n;
                 while ((n = is.read(buf)) > 0) os.write(buf, 0, n);
                 os.flush();
+            } catch (Throwable t) {
+                // 拷贝中途失败（存储满、被中断）时这条记录会一直停在 pending，
+                // 相册里看不到、空间也占着，直接删掉更干净
+                try { cr.delete(out, null, null); } catch (Throwable ignored) { }
+                throw t;
             }
             if (Build.VERSION.SDK_INT >= 29) {
                 ContentValues done = new ContentValues();

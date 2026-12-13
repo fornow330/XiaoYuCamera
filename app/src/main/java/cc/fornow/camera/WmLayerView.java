@@ -243,6 +243,13 @@ public class WmLayerView extends View {
 
     /** 双指缩放：上一次两指间距 */
     private float pinchLast = -1f;
+    /**
+     * 这一串手势里出现了双指。
+     * 以前没有这个标记：捏合结束后剩下一根手指，事件回到单指分支，
+     * 记着的 mode 还是 MOVE、dragged 还是 false，于是松手就当成「单击水印」跳进编辑页，
+     * 或者手指一动就把水印拖走了。捏过一次之后，这串手势就不再管单指动作了。
+     */
+    private boolean pinchLock = false;
 
     private boolean handlePinch(MotionEvent e) {
         if (e.getPointerCount() < 2) {
@@ -263,7 +270,27 @@ public class WmLayerView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (cfg == null) return false;
-        if (e.getPointerCount() >= 2) return handlePinch(e);
+        if (e.getPointerCount() >= 2) {
+            pinchLock = true;
+            return handlePinch(e);
+        }
+        if (pinchLock) {
+            // 双指抬起后还会来一串单指事件：这里只看松手，把状态清干净，不拖动、不触发单击
+            if (e.getActionMasked() == MotionEvent.ACTION_UP
+                    || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                pinchLock = false;
+                pinchLast = -1f;
+                mode = NONE;
+                dragged = false;
+                emptyTap = false;
+                if (snapX != 0 || snapY != 0) {
+                    snapX = 0;
+                    snapY = 0;
+                }
+                invalidate();
+            }
+            return true;
+        }
         RectF r = wmRect();
         if (r.width() <= 0 || r.height() <= 0) return false;
 
@@ -273,6 +300,7 @@ public class WmLayerView extends View {
                 downY = ly(e);
                 downAt = e.getEventTime();
                 dragged = false;
+                pinchLock = false;
                 RectF ir = imageRect();
                 img.set(ir);
                 // 命中热区：卡片外扩 12dp 都算点到水印（小卡片也按得准）

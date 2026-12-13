@@ -1,10 +1,10 @@
 {
-  "versionCode": 270,
-  "versionName": "1.0.270",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.270.apk",
+  "versionCode": 280,
+  "versionName": "1.0.280",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.280.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.270.apk",
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.280.apk",
   "size": 1193374,
-  "date": "2026-12-12",
-  "notes": "按你截图上的问题改的三处：①台账里照片名少了一个数字（20261212_091002 显示成 0261212_091002），是截前缀「小羽水印_」时多砍了一位；②施工内容没填时，标题和日报里不再拿「—」或其他栏目顶上去，空就是空，只显示真填过的内容；③日报最后一列校验码以前只在记录自带码时才显示，现在缺码就按「宽高+水印时间+六个字段」当场重算（算法和拍照时一模一样，记录没改过文字就一定和照片上印的一致），导出的 CSV 也一并补上。"
+  "date": "2026-12-13",
+  "notes": "这轮修 4 处：①双指缩放水印后，松手会被当成「单击水印」直接跳进编辑页，或者剩下那根手指一动就把水印拖走，现在捏过一次的手势不再响应单指动作；②录完视频点「看成品」，老系统上给的是 file:// 地址，播放器会当成越权读取，点了没反应，已换成 FileProvider 地址；③加水印视频拷贝到相册中途失败时，相册里会留一条一直显示不出来的视频记录，现在失败就删掉；④视频转码兜底另存原视频时，如果读不到源视频，会在相册里留一条 0 字节的空视频，现在也会清掉。"
 }

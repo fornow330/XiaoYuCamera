@@ -2677,8 +2677,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     final Uri open = ok ? out : null;
                     noticeDone(ok ? "视频加水印完成" : "视频加水印失败", msg, open == null ? null : () -> {
                         try {
+                            // 老系统出的视频是 file://，直接给播放器会被系统当成越权读取，
+                            // 表现就是点了「看成品」没反应。换成 FileProvider 的 content://。
+                            Uri view = open;
+                            if ("file".equals(open.getScheme())) {
+                                view = androidx.core.content.FileProvider.getUriForFile(
+                                        MainActivity.this, getPackageName() + ".fileprovider",
+                                        new java.io.File(open.getPath()));
+                            }
                             Intent v = new Intent(Intent.ACTION_VIEW);
-                            v.setDataAndType(open, "video/mp4");
+                            v.setDataAndType(view, "video/mp4");
                             v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                             startActivity(v);
                         } catch (Throwable ignored) {
