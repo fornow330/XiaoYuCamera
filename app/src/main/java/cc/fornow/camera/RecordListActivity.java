@@ -566,15 +566,22 @@ public class RecordListActivity extends Activity {
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
         StringBuilder sb = new StringBuilder();
         sb.append("时间：").append(f.format(new Date(r.ts))).append('\n');
-        sb.append("项目：").append(nz(r.project)).append('\n');
-        sb.append("单位：").append(nz(r.unit)).append('\n');
-        sb.append("区域：").append(nz(r.area)).append('\n');
-        sb.append("内容：").append(nz(r.content)).append('\n');
-        sb.append("问题：").append(nz(r.problem)).append('\n');
-        sb.append("地点：").append(nz(r.loc)).append('\n');
-        sb.append("天气：").append(nz(r.weather)).append('\n');
-        sb.append("校验码：").append(RecordStore.code(r)).append('\n');
-        sb.append("文件：").append(nz(r.file)).append('\n');
+        // 栏目没填就留空，不要拿「—」顶上去：空着才是真的空
+        sb.append("项目：").append(raw(r.project)).append('\n');
+        sb.append("单位：").append(raw(r.unit)).append('\n');
+        sb.append("区域：").append(raw(r.area)).append('\n');
+        sb.append("内容：").append(raw(r.content)).append('\n');
+        sb.append("问题：").append(raw(r.problem)).append('\n');
+        sb.append("地点：").append(raw(r.loc)).append('\n');
+        sb.append("天气：").append(raw(r.weather)).append('\n');
+        sb.append("校验码：").append(RecordStore.code(r));
+        if (!RecordStore.consistent(r)) {
+            // 校验码是拍照时按当时的水印文字算的。之后在台账里改过区域/内容/问题，
+            // 照片上印的还是老文字，两边就对不上了——这里说清楚，别让甲方验码时一头雾水
+            sb.append("（台账文字已改，与照片上印的不一致）");
+        }
+        sb.append('\n');
+        sb.append("文件：").append(raw(r.file)).append('\n');
         sb.append("尺寸：").append(r.w).append("×").append(r.h);
         new AlertDialog.Builder(this)
                 .setTitle("记录详情")
@@ -629,6 +636,11 @@ public class RecordListActivity extends Activity {
 
     private static String nz(String s) {
         return s == null || s.trim().isEmpty() ? "—" : s.trim();
+    }
+
+    /** 原样返回（去掉首尾空白），空就是空字符串 */
+    private static String raw(String s) {
+        return s == null ? "" : s.trim();
     }
 
     private TextView hint;
@@ -721,20 +733,21 @@ public class RecordListActivity extends Activity {
             boolean manual = r.file == null || r.file.isEmpty();
             String title = a.isEmpty() ? c : (c.isEmpty() ? a : a + " · " + c);
             h.main.setText((manual ? "【补录】" : "") + title);
-            String pj = nz(r.project);
+            // 副标题同样按「有才拼、没有就不拼」：以前项目名没填时会显示「— · 问题：…」
+            String pj = raw(r.project);
+            String loc = raw(r.loc);
+            StringBuilder sb = new StringBuilder(pj);
             if (r.problem != null && !r.problem.trim().isEmpty()) {
-                h.sub.setText(pj + " · 问题：" + r.problem.trim());
+                sb.append(sb.length() > 0 ? " · " : "").append("问题：").append(r.problem.trim());
                 h.sub.setTextColor(0xFFE8453C);
             } else if (manual) {
-                h.sub.setText(pj + " · 无照片");
-                h.sub.setTextColor(UiKit.fgSub());
-            } else if (nz(r.loc).equals("—")) {
-                h.sub.setText(pj);
+                sb.append(sb.length() > 0 ? " · " : "").append("无照片");
                 h.sub.setTextColor(UiKit.fgSub());
             } else {
-                h.sub.setText(pj + " · " + r.loc);
+                if (!loc.isEmpty()) sb.append(sb.length() > 0 ? " · " : "").append(loc);
                 h.sub.setTextColor(UiKit.fgSub());
             }
+            h.sub.setText(sb.toString());
             if (!manual) {
                 // 把照片文件名（20261212_091000）挂在后面，一眼就能对上相册里那张
                 String fn = shortFileOf(r.file);

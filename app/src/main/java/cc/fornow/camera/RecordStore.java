@@ -131,6 +131,18 @@ public class RecordStore {
         }
     }
 
+    /**
+     * 这条记录的文字是否还和照片上印的一致。
+     * 拍照时 verify 是按「宽高 + 水印时间 + 项目/区域/内容/问题/单位」算的；
+     * 之后在台账里改过这些字段，重算出来的就对不上了（照片上印的还是老文字）。
+     * 没照片、或本来就没有校验码的记录不算不一致。
+     */
+    public static boolean consistent(Rec r) {
+        if (r == null || r.verify == null || r.verify.isEmpty()) return true;
+        String now = computeCode(r);
+        return now.isEmpty() || now.equals(r.verify);
+    }
+
     /** 缓存：文件大小+时间没变就不重新解析（台账、日报、PDF 会各读一次） */
     private static List<Rec> cache;
     private static long cacheStamp = -1;

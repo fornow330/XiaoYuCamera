@@ -1,10 +1,10 @@
 {
-  "versionCode": 290,
-  "versionName": "1.0.290",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.290.apk",
+  "versionCode": 300,
+  "versionName": "1.0.300",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.300.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.290.apk",
-  "size": 1193374,
-  "date": "2026-12-13",
-  "notes": "这轮修 3 处：①手机内存紧张把 App 杀掉后重进，或者系统重建界面，会莫名跳回「给照片加水印」并显示一张很旧的照片，现在只有当时真停在那页才恢复；②文字补录记的项目名取的是「项目条的名字」，和拍照记录的项目全名对不上，日报/CSV 里同一项目被拆成两行，已统一用项目全名；③检查更新的网络流以前只在正常读完时才关，读一半出错连接就一直挂着，已改成自动关闭。"
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.300.apk",
+  "size": 1197470,
+  "date": "2026-12-14",
+  "notes": "这轮修 3 处（都围绕「台账文字要和照片上印的一致、空栏目就空着」）：①记录详情页里没填的栏目会显示「—」顶替，现在空着就是空；②台账列表的副标题在项目名为空时会显示「— · 问题：…」，现在只拼真填过的；③在台账里改过区域/内容/问题之后，照片上印的还是老文字，两边就断链了——详情页现在会明确提示「台账文字已改，与照片上印的不一致」，甲方验码时不会一头雾水。"
 }
