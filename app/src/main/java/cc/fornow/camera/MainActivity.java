@@ -504,10 +504,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
         });
         ctl.addView(shutter);
 
-        LinearLayout rightCol = new LinearLayout(this);
+        rightCol = new LinearLayout(this);
         rightCol.setOrientation(LinearLayout.VERTICAL);
         rightCol.setGravity(Gravity.CENTER);
         TextView flip = UiKit.text(this, "前后摄", 15, 0xFFFFFFFF, false);
+        flipBtn = flip;
         flip.setGravity(Gravity.CENTER);
         // 右列在横握/窄屏时会被压窄，默认多行的 TextView 会一字一行折下来，下半截还被裁掉
         flip.setSingleLine(true);
@@ -515,7 +516,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         flip.setHorizontallyScrolling(true);
         flip.setPadding(d(4), d(2), d(4), d(2));
         flip.setOnClickListener(v -> switchCamera());
-        rightCol.addView(flip, new LinearLayout.LayoutParams(UiKit.MATCH, d(30)));
+        rightCol.addView(flip, new LinearLayout.LayoutParams(UiKit.MATCH, d(30)));   // 竖屏：上下排
         modeBtn = UiKit.text(this, "切换录像", 13, 0xAAFFFFFF, false);
         modeBtn.setGravity(Gravity.CENTER);
         modeBtn.setSingleLine(true);
@@ -524,7 +525,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         modeBtn.setPadding(d(4), d(2), d(4), d(2));
         modeBtn.setOnClickListener(v -> toggleVideoMode());
         LinearLayout.LayoutParams mblp = new LinearLayout.LayoutParams(UiKit.MATCH, d(28));
-        mblp.topMargin = d(12);   // 旋转 90° 后上下排列会变成左右并排，留出间距才不糊成一团
+        mblp.topMargin = d(12);
         rightCol.addView(modeBtn, mblp);
         ctl.addView(rightCol, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
         rotTargets.add(flip);
@@ -1284,6 +1285,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private boolean pendingRecStart = false;
     /** 安全上限：以前写死 15 秒，录工程过程常被莫名截断；放到 5 分钟，结束前 30 秒给提示 */
     private static final int MOTION_MAX_MS = 5 * 60 * 1000;
+    /** 快门右侧那一列（前后摄 / 切换录像）：横屏时两个按钮各自绕中心转 90°，竖着排必然叠在一起，改成横排 */
+    private LinearLayout rightCol;
+    private TextView flipBtn;
     /** 自己录出来的临时 mp4：加水印出片后要删，不然 cache 里每次录制都留几十兆 */
     private File motionSrcFile;
     /* 录制中常驻计时提示：不走 tip() 的 1.9 秒自动淡出，自己每半秒刷一次文本 */
@@ -2150,6 +2154,30 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     .setDuration(160);
             tb.setTag(oa);
             oa.start();
+        }
+        // 右列两个按钮：横屏时它们各自绕中心转 90°，文字变成竖排、竖向长度比按钮中心距还长，
+        // 于是两列字重叠糊成一团。横屏改成左右排，两列字的横向位置分开，就不再叠着。
+        if (rightCol != null && flipBtn != null && modeBtn != null) {
+            if (land) {
+                rightCol.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams f = new LinearLayout.LayoutParams(0, UiKit.MATCH, 1f);
+                f.leftMargin = d(2);
+                flipBtn.setLayoutParams(f);
+                LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(0, UiKit.MATCH, 1f);
+                m.leftMargin = d(10);
+                modeBtn.setLayoutParams(m);
+                flipBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f);
+                modeBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            } else {
+                rightCol.setOrientation(LinearLayout.VERTICAL);
+                flipBtn.setLayoutParams(new LinearLayout.LayoutParams(UiKit.MATCH, d(30)));
+                LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(UiKit.MATCH, d(28));
+                m.topMargin = d(12);
+                modeBtn.setLayoutParams(m);
+                flipBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f);
+                modeBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f);
+            }
+            rightCol.requestLayout();
         }
         // 横握时顶栏那句提示太长，先让位（控件还在，布局宽度不变）
         if (camHint != null) camHint.setVisibility(land ? View.INVISIBLE : View.VISIBLE);
@@ -3542,36 +3570,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
         String msg = "最新版本：" + info.versionName + "\n"
                 + "当前版本：" + BuildConfig.VERSION_NAME + "\n"
-                + (info.notes.trim().isEmpty() ? "" : "\n更新内容：\n" + info.notes)
-                + "\n\n（长按「稍后」＝以后不再提示这个版本）";
-        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+                + (info.notes.trim().isEmpty() ? "" : "\n更新内容：\n" + info.notes);
+        new android.app.AlertDialog.Builder(this)
                 .setTitle("发现新版本 " + info.versionName)
                 .setMessage(msg)
-                .setPositiveButton("立即下载", (d, w) -> {
-                    // 直链优先：GitHub 直链/镜像装了浏览器就能下；为空再退回云盘
-                    if (info.downloadUrl != null && !info.downloadUrl.trim().isEmpty()) {
-                        openUrl(info.downloadUrl.trim());
-                    } else {
-                        openFolder();
-                    }
+                .setPositiveButton("去云盘下载", (d, w) -> openFolder())
+                .setNeutralButton("忽略此版本", (d, w) -> {
+                    up.edit().putInt("skipCode", info.versionCode).apply();
+                    toast("以后不再提示 " + info.versionName);
                 })
-                .setNeutralButton("去云盘", (d, w) -> openFolder())
                 .setNegativeButton("稍后", null)
-                .create();
-        dlg.setOnShowListener(x -> {
-            // 三个按钮放不下「忽略」，挪到长按「稍后」上，避免自动提示反复弹
-            try {
-                dlg.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)
-                        .setOnLongClickListener(v -> {
-                            up.edit().putInt("skipCode", info.versionCode).apply();
-                            toast("以后不再提示 " + info.versionName);
-                            dlg.dismiss();
-                            return true;
-                        });
-            } catch (Throwable ignored) {
-            }
-        });
-        dlg.show();
+                .show();
     }
 
     private void openFolder() {
