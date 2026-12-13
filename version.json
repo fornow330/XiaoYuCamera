@@ -1,10 +1,10 @@
 {
-  "versionCode": 310,
-  "versionName": "1.0.310",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.310.apk",
+  "versionCode": 320,
+  "versionName": "1.0.320",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.320.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.310.apk",
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.320.apk",
   "size": 1197470,
   "date": "2026-12-14",
-  "notes": "这轮修 5 处，主体在视频加水印这条线：①解封装的解封装器（读视频轨/音频轨）是在大 try 之前创建的，取轨阶段一抛异常就漏掉 native 资源，反复失败几次新视频就解不出来——现在失败即释放；②读视频拍摄时间的取元数据器，release 写在正常路径上，坏文件抛异常时同样漏一个解码器；③转码失败兜底「至少存一张带水印封面」时，取封面帧的元数据器也是同一个毛病，兜底流程重复几次容易把解码器耗尽；④⑤日报：文字补录那几行的「文件名」列会印一个破折号，页眉项目/单位没填也印破折号——册子上现在留白，空就是空。"
+  "notes": "这轮修 4 处：①非工程版式把卡片拉得很宽、文字又长时，卡片会整块顶出画面右边/下边被切掉（以前只有「放得下」时才夹边距，放不下时越界）——现在放不下就居中，两边均分；②天气接口读流以前读一半断了不关，连接一直挂在那里，改成自动关闭；③拍完抽检糊片时，小于 320 宽的小图会被放大到 320 再算拉普拉斯方差，插值把方差抬高了，糊片被当成清晰——现在不放大，太小的图直接不判；④栏目改了但样式名在样式库里对不上时，以前静默丢掉改动，下次切样式回来白改——现在补建同名样式把改动存住。"
 }

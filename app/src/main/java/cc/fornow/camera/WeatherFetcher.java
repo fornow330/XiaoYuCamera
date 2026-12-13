@@ -152,12 +152,14 @@ public class WeatherFetcher {
             conn.setReadTimeout(8000);
             conn.setRequestProperty("User-Agent", "WatermarkCam/1.0");
             if (conn.getResponseCode() != 200) return null;
-            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = br.readLine()) != null) sb.append(line);
-            br.close();
-            return new JSONObject(sb.toString());
+            // 读流要自动关闭：读一半网络断了抛异常时，以前这个连接就一直挂着
+            try (BufferedReader br = new BufferedReader(
+                    new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+                return new JSONObject(sb.toString());
+            }
         } catch (Throwable t) {
             return null;
         } finally {

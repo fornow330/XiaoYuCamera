@@ -13,8 +13,11 @@ public class ShotCheck {
         if (src == null) return null;
         Bitmap small = null;
         try {
-            int sw = 320;
+            // 别把小图放大到 320：拉普拉斯方差会跟着插值一起变高，
+            // 本来就糊的小图会被判成「清晰」，糊片提示就永远不出现
+            int sw = Math.min(320, src.getWidth());
             int sh = Math.max(1, Math.round(sw * src.getHeight() / (float) src.getWidth()));
+            if (sw < 8 || sh < 8) return null;   // 太小了没法判断，别乱报糊
             small = Bitmap.createScaledBitmap(src, sw, sh, false);
             int w = small.getWidth(), h = small.getHeight();
             int[] px = new int[w * h];

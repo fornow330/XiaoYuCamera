@@ -264,9 +264,20 @@ public class WatermarkTemplates {
             left = W * 0.026f;
             top = H - H * 0.024f - ch;
         }
-        left = Math.max(W * 0.008f, Math.min(left, W - cw - W * 0.008f));
-        top = Math.max(H * 0.008f, Math.min(top, H - ch - H * 0.008f));
+        // 卡片比画面还宽/还高时（版式拉得很宽 + 文字很长），上下界会倒过来，
+        // 以前直接取 max 会把卡片顶到画面外，右边/下边被切掉看不见。
+        // 这种情况改成居中，超出部分至少两边均分，不至于整块跑到画面外
+        left = fitAxis(left, cw, W);
+        top = fitAxis(top, ch, H);
         return new RectF(left, top, left + cw, top + ch);
+    }
+
+    /** 单轴摆放：放得下就夹在留白内，放不下就居中 */
+    private static float fitAxis(float v, float size, float total) {
+        float lo = total * 0.008f;
+        float hi = total - size - total * 0.008f;
+        if (hi < lo) return (total - size) / 2f;   // 放不下：居中，别整块甩出画面
+        return Math.max(lo, Math.min(hi, v));
     }
 
     /* ---------------- 绘制 ---------------- */

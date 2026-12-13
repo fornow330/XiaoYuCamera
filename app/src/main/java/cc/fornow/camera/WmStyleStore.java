@@ -672,7 +672,14 @@ public class WmStyleStore {
     public static void updateRows(Context ctx, WmConfig cfg) {
         List<Style> list = load(ctx);
         Style s = find(list, cfg.styleName);
-        if (s == null) return;
+        if (s == null) {
+            // 以前这里直接 return：样式名对不上（比如从别处导入、或改过名）时，
+            // 栏目改了却谁都没记住，下次切样式回来改动就白做了。现在补建一条同名的。
+            s = fromConfig(cfg, cfg.styleName == null || cfg.styleName.trim().isEmpty()
+                    ? "工程记录" : cfg.styleName.trim());
+            cfg.styleName = s.name;
+            list.add(s);
+        }
         s.rowsJson = cfg.rowsJson();
         save(ctx, list);
     }
