@@ -200,7 +200,7 @@ public class GalleryActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // 刚看过大图再回来，30 秒内列表不可能变，重扫一遍 MediaStore 只是白卡一下
-        if (lastScanMs != 0 && System.currentTimeMillis() - lastScanMs < 30_000L
+        if (!sDirty && lastScanMs != 0 && System.currentTimeMillis() - lastScanMs < 30_000L
                 && !items.isEmpty()) {
             return;
         }
@@ -210,11 +210,20 @@ public class GalleryActivity extends Activity {
     /** 查询放后台：照片上千张时 MediaStore 查询要几十到上百毫秒，之前卡在首帧上 */
     private long lastReloadMs;
     private long lastScanMs;
+    /**
+     * 相簿内容可能变了（拍了一张、加完水印、删了一张）。
+     * 以前 onResume 只按「30 秒内刚扫过」就跳过重扫：拍完一张马上进相册，
+     * 30 秒内列表还是旧的，新照片根本不出现。现在由外面置脏标记，脏了就必须重扫。
+     */
+    private static volatile boolean sDirty = true;
+
+    public static void markDirty() { sDirty = true; }
 
     private void reload() {
         // 从加水印页、系统相册来回快速切时，别每次都重扫一遍 MediaStore
         long now = System.currentTimeMillis();
-        if (!items.isEmpty() && now - lastReloadMs < 1200L) return;
+        if (!sDirty && !items.isEmpty() && now - lastReloadMs < 1200L) return;
+        sDirty = false;
         lastReloadMs = now;
         loader.execute(() -> {
             final List<Uri> li = new ArrayList<>();

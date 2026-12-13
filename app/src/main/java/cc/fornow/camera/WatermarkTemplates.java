@@ -198,7 +198,10 @@ public class WatermarkTemplates {
         P.setTextSize(size);
         P.setTextAlign(Paint.Align.RIGHT);
         P.setAlpha(0xCC);
-        P.setColor(0xFFFFFFFF);
+        // 卡底色偏亮时白字看不见，换深色字
+        int pr = (curPrim >> 16) & 0xFF, pg = (curPrim >> 8) & 0xFF, pb = curPrim & 0xFF;
+        float lum = (0.299f * pr + 0.587f * pg + 0.114f * pb) / 255f;
+        P.setColor(lum > 0.62f ? 0xFF202124 : 0xFFFFFFFF);
         float x = r.right - cs * 0.022f;
         float y = r.bottom - cs * 0.012f - P.descent();
         c.drawText(code, x, y, P);

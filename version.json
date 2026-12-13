@@ -1,10 +1,10 @@
 {
-  "versionCode": 330,
-  "versionName": "1.0.330",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.330.apk",
+  "versionCode": 340,
+  "versionName": "1.0.340",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.340.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.330.apk",
-  "size": 1197470,
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.340.apk",
+  "size": 1197474,
   "date": "2026-12-14",
-  "notes": "①执勤、考勤两种版式：照片右下角补一枚半透明小校验码（小字，不挡内容）；②自定义版式：编辑页多一个「照片上印校验码」开关，自己决定印不印（默认不印）；③工程卡片照旧用页脚右边那枚；时间地点/极简/横版条/秒表/徽章/双色块仍然不印；④加水印页预览现在也按这张图的实际尺寸算码，预览上看到的和存出来的完全一致，改时间会跟着重算。"
+  "notes": "①拍完/加完水印马上进相册，30 秒内看到的还是旧列表、新照片不出现——现在存图会置脏标记，脏了就必重扫；②执勤/考勤/自定义卡片上的校验码字色跟着卡底色走，浅色卡自动换深色字，不再白字糊在白底上；③顺带把相簿删除后的刷新也走同一套脏标记，删完再进来不会漏刷新。"
 }

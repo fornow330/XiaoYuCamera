@@ -1453,6 +1453,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /** 左下角缩略图：本相簿里最新的一张（250ms 去抖，连拍时不重复查库） */
     private void loadLatestThumb() {
+        // 每次「有新照片存进来了」都会走到这里：顺手把相簿标脏，
+        // 保证马上进相册能看到刚拍/刚加完水印的那张
+        GalleryActivity.markDirty();
         if (albumThumb == null) return;
         if (thumbPending) { thumbDirty = true; return; }
         thumbPending = true;
