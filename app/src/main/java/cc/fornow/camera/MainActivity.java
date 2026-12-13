@@ -509,11 +509,18 @@ public class MainActivity extends Activity implements LifecycleOwner {
         rightCol.setGravity(Gravity.CENTER);
         TextView flip = UiKit.text(this, "前后摄", 15, 0xFFFFFFFF, false);
         flip.setGravity(Gravity.CENTER);
+        // 右列在横握/窄屏时会被压窄，默认多行的 TextView 会一字一行折下来，下半截还被裁掉
+        flip.setSingleLine(true);
+        flip.setIncludeFontPadding(false);
+        flip.setHorizontallyScrolling(true);
         flip.setPadding(d(4), d(2), d(4), d(2));
         flip.setOnClickListener(v -> switchCamera());
         rightCol.addView(flip, new LinearLayout.LayoutParams(UiKit.MATCH, d(26)));
         modeBtn = UiKit.text(this, "切换录像", 13, 0xAAFFFFFF, false);
         modeBtn.setGravity(Gravity.CENTER);
+        modeBtn.setSingleLine(true);
+        modeBtn.setIncludeFontPadding(false);
+        modeBtn.setHorizontallyScrolling(true);
         modeBtn.setPadding(d(4), d(2), d(4), d(2));
         modeBtn.setOnClickListener(v -> toggleVideoMode());
         rightCol.addView(modeBtn, new LinearLayout.LayoutParams(UiKit.MATCH, d(24)));
@@ -1010,12 +1017,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
         // 后台跑完的结果，等回到前台再弹出来
         main.postDelayed(this::checkPendingDone, 60);
         if (orientListener != null) orientListener.enable();
+        startAccelTracking();
         if (currentPage == PAGE_CAM) refreshWeatherIfNeeded();
         if (currentPage == PAGE_CAM) loadLatestThumb();
     }
 
     @Override
     protected void onPause() {
+        stopAccelTracking();
         // 长按连拍时来电话/切到别的 App，连拍定时器会继续跑，在后台一张张拍到存储满
         stopBurstQuiet();
         stopMotionQuiet();
@@ -1072,6 +1081,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             orientListener.disable();
             orientListener = null;
         }
+        stopAccelTracking();
+        sensorMgr = null;
         tipBar = null;
         taskTip = null;
         taskTipAction = null;
@@ -1991,12 +2002,54 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
     }
 
+    /** 重力在屏幕法线上的占比：≈1 表示手机平放（屏幕朝上/朝下），这时方向传感器给的角度是乱的 */
+    private volatile float flatZ = 0f;
+    private android.hardware.SensorManager sensorMgr;
+    private android.hardware.SensorEventListener accelListener;
+
+    private void startAccelTracking() {
+        if (accelListener != null || sensorMgr == null) return;
+        android.hardware.Sensor acc = sensorMgr.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+        if (acc == null) return;
+        accelListener = new android.hardware.SensorEventListener() {
+            @Override public void onSensorChanged(android.hardware.SensorEvent e) {
+                if (e == null || e.values == null || e.values.length < 3) return;
+                float x = e.values[0], y = e.values[1], z = e.values[2];
+                float m = (float) Math.sqrt(x * x + y * y + z * z);
+                flatZ = m > 0.5f ? Math.abs(z) / m : 0f;
+            }
+
+            @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
+        };
+        try {
+            sensorMgr.registerListener(accelListener, acc, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+        } catch (Throwable ignored) {
+            accelListener = null;
+        }
+    }
+
+    private void stopAccelTracking() {
+        if (accelListener == null || sensorMgr == null) return;
+        try {
+            sensorMgr.unregisterListener(accelListener);
+        } catch (Throwable ignored) {
+        }
+        accelListener = null;
+    }
+
     /** 只让取景框跟着手机转，界面布局保持竖屏不动 */
     private void startOrientationTracking() {
         if (orientListener != null) { orientListener.enable(); return; }
+        if (sensorMgr == null) {
+            sensorMgr = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+        }
+        startAccelTracking();
         orientListener = new android.view.OrientationEventListener(this) {
             @Override public void onOrientationChanged(int deg) {
                 if (deg == ORIENTATION_UNKNOWN) return;
+                // 手机平放在桌面/靠水平面上拍时，方向传感器报的角度是随机的，
+                // 照着转就会「明明竖着拿，界面自己转了 90°」，这里直接锁住当前朝向
+                if (flatZ > 0.86f) return;
                 lastDeg = deg;
                 int rot = rotFromDeg();
                 boolean land = wantLandscape();
