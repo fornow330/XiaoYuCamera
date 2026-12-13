@@ -446,7 +446,12 @@ public class RecordListActivity extends Activity {
                     }
                     RecordStore.Rec r = new RecordStore.Rec();
                     r.ts = System.currentTimeMillis();
-                    r.project = ProjectStore.currentName(this, cfg);
+                    // 项目名要和拍照记录一致：以前这里取的是「项目条的名字」（简称），
+                    // 而拍照记录存的是项目全名，日报/CSV 里同一个项目会被拆成两行，
+                    // 项目条没匹配上时干脆是空的。优先用当前配置里的全名。
+                    String pj = cfg.project == null ? "" : cfg.project.trim();
+                    if (pj.isEmpty()) pj = ProjectStore.currentName(this, cfg);
+                    r.project = pj;
                     r.unit = cfg.unit == null ? "" : cfg.unit;
                     r.area = area;
                     r.content = content;

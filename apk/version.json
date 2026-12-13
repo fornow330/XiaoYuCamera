@@ -1,10 +1,10 @@
 {
-  "versionCode": 280,
-  "versionName": "1.0.280",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.280.apk",
+  "versionCode": 290,
+  "versionName": "1.0.290",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.290.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.280.apk",
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.290.apk",
   "size": 1193374,
   "date": "2026-12-13",
-  "notes": "这轮修 4 处：①双指缩放水印后，松手会被当成「单击水印」直接跳进编辑页，或者剩下那根手指一动就把水印拖走，现在捏过一次的手势不再响应单指动作；②录完视频点「看成品」，老系统上给的是 file:// 地址，播放器会当成越权读取，点了没反应，已换成 FileProvider 地址；③加水印视频拷贝到相册中途失败时，相册里会留一条一直显示不出来的视频记录，现在失败就删掉；④视频转码兜底另存原视频时，如果读不到源视频，会在相册里留一条 0 字节的空视频，现在也会清掉。"
+  "notes": "这轮修 3 处：①手机内存紧张把 App 杀掉后重进，或者系统重建界面，会莫名跳回「给照片加水印」并显示一张很旧的照片，现在只有当时真停在那页才恢复；②文字补录记的项目名取的是「项目条的名字」，和拍照记录的项目全名对不上，日报/CSV 里同一项目被拆成两行，已统一用项目全名；③检查更新的网络流以前只在正常读完时才关，读一半出错连接就一直挂着，已改成自动关闭。"
 }

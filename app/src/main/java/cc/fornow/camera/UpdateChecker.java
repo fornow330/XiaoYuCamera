@@ -154,22 +154,22 @@ public class UpdateChecker {
             conn.setUseCaches(false);
             conn.setRequestProperty("User-Agent", "XiaoYuCamera/" + BuildConfig.VERSION_NAME);
             conn.setRequestProperty("Accept", "application/json");
-            if (conn.getResponseCode() < 200 || conn.getResponseCode() > 299) return null;
-            InputStream in = conn.getInputStream();
-            ByteArrayOutputStream bos = new ByteArrayOutputStream(4096);
-            byte[] buf = new byte[8192];
-            int total = 0;
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                total += n;
-                if (total > 512 * 1024) {
-                    in.close();
-                    return null;
+            // 以前这里叫了两次 getResponseCode()（等价于发了两次请求头解析），
+            // 而且流只在正常读完才关：读到一半抛 IOException 时连接就一直挂着没还。
+            int code = conn.getResponseCode();
+            if (code < 200 || code > 299) return null;
+            try (InputStream in = conn.getInputStream();
+                 ByteArrayOutputStream bos = new ByteArrayOutputStream(4096)) {
+                byte[] buf = new byte[8192];
+                int total = 0;
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    if (total > 512 * 1024) return null;
+                    bos.write(buf, 0, n);
                 }
-                bos.write(buf, 0, n);
+                return bos.toString("UTF-8");
             }
-            in.close();
-            return bos.toString("UTF-8");
         } catch (Throwable t) {
             return null;
         } finally {

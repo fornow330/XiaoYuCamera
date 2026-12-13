@@ -938,7 +938,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         super.onRestoreInstanceState(in);
         int page = in.getInt("page", PAGE_CAM);
         String uriStr = in.getString("photoUri");
-        if (uriStr != null) {
+        // 只有当时真的停在「给照片加水印」这一页才恢复那张照片。
+        // 以前是不管在哪一页，只要曾经选过图就跳回加水印页：手机内存紧张把 App 杀掉重进，
+        // 或者系统重建界面，用户会莫名其妙看到一张很旧的照片，而不是相机取景。
+        if (page == PAGE_ADD && uriStr != null) {
             try {
                 lastPhotoUri = Uri.parse(uriStr);
                 showPage(PAGE_ADD);
