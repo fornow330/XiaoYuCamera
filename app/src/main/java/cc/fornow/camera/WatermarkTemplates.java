@@ -188,6 +188,26 @@ public class WatermarkTemplates {
         }
     }
 
+    /** 卡片右下角的半透明校验码（执勤/考勤/自定义版式） */
+    private static void drawVerifyCode(Canvas c, RectF r, float cs, WmConfig cfg) {
+        String code = cfg.verifyCode;
+        if (code == null || code.isEmpty()) return;
+        float size = Math.max(cs * 0.030f, 11f);
+        P.setStyle(Paint.Style.FILL);
+        P.setTypeface(NORMAL);
+        P.setTextSize(size);
+        P.setTextAlign(Paint.Align.RIGHT);
+        P.setAlpha(0xCC);
+        P.setColor(0xFFFFFFFF);
+        float x = r.right - cs * 0.022f;
+        float y = r.bottom - cs * 0.012f - P.descent();
+        c.drawText(code, x, y, P);
+        // 共享画笔，画完把状态复位，别把后面的绘制带歪
+        P.setTextAlign(Paint.Align.LEFT);
+        P.setAlpha(255);
+        P.setColor(Color.WHITE);
+    }
+
     private static String nz(String s) {
         return s == null ? "" : s;
     }
@@ -332,6 +352,11 @@ public class WatermarkTemplates {
                 break;
             default:
                 break;
+        }
+        // 执勤 / 考勤 / 自定义（用户自己开）在卡片右下角补一枚小校验码，
+        // 尺寸跟前两种卡片一样小、半透明，不挡内容；其余版式这里根本不会执行
+        if (!WmConfig.TPL_ENGINEERING.equals(tpl) && WmConfig.printsVerify(cfg)) {
+            drawVerifyCode(canvas, all, cs, cfg);
         }
         if (layer >= 0) canvas.restoreToCount(layer);
     }

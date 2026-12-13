@@ -89,6 +89,17 @@ public class WmConfig {
         return TPL_CUSTOM.equals(template) || TPL_DUTY.equals(template) || TPL_DUO.equals(template);
     }
 
+    /** 该版式的照片上要不要印校验码 */
+    public static boolean printsVerify(WmConfig c) {
+        if (c == null) return false;
+        String t = c.template == null ? TPL_ENGINEERING : c.template;
+        if (TPL_ENGINEERING.equals(t)) return true;       // 工程卡片：页脚右侧本来就有
+        if (TPL_DUTY.equals(t)) return true;              // 执勤
+        if (TPL_ATTENDANCE.equals(t)) return true;        // 考勤
+        if (TPL_CUSTOM.equals(t)) return c.verifyOnPhoto; // 自定义：用户自己选
+        return false;                                     // 其余版式一律不印
+    }
+
     /** 该版式是否画单位页脚 */
     public static boolean templateUsesUnit(String template) {
         return template == null || TPL_ENGINEERING.equals(template);
@@ -102,6 +113,9 @@ public class WmConfig {
     public boolean showUnit = true;
     /** 取景时是否显示九宫格参考线 */
     public boolean gridOn = false;
+
+    /** 自定义版式：照片右下角要不要印校验码（只对「自定义」版式生效，其它版式按版式本身的规定） */
+    public boolean verifyOnPhoto = false;
 
     /** 版式配色，0 表示跟当前模板的默认配色走 */
     public int colorPrimary = 0;
@@ -277,7 +291,7 @@ public class WmConfig {
             c.rows.add(n);
         }
         c.widthRatio = widthRatio; c.posX = posX; c.posY = posY; c.opacity = opacity;
-        c.loc = loc; c.gridOn = gridOn;
+        c.loc = loc; c.gridOn = gridOn; c.verifyOnPhoto = verifyOnPhoto;
         c.colorPrimary = colorPrimary; c.colorAccent = colorAccent;
         c.styleName = styleName;
         c.template = template;
@@ -392,6 +406,7 @@ public class WmConfig {
         c.showProject = sp.getBoolean("showProject", true);
         c.showUnit = sp.getBoolean("showUnit", true);
         c.gridOn = sp.getBoolean("gridOn", false);
+        c.verifyOnPhoto = sp.getBoolean("verifyOnPhoto", false);
         c.colorPrimary = sp.getInt("colorPrimary", 0);
         c.colorAccent = sp.getInt("colorAccent", 0);
 
@@ -446,6 +461,7 @@ public class WmConfig {
                 .putBoolean("showProject", showProject)
                 .putBoolean("showUnit", showUnit)
                 .putBoolean("gridOn", gridOn)
+                .putBoolean("verifyOnPhoto", verifyOnPhoto)
                 .putInt("colorPrimary", colorPrimary)
                 .putInt("colorAccent", colorAccent)
                 .putFloat("widthRatio", widthRatio)

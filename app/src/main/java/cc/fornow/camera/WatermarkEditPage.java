@@ -205,6 +205,8 @@ public class WatermarkEditPage extends LinearLayout {
             addRow(editRow("单位名称", cfg.unit, cfg.showUnit, v -> {
                 cfg.showUnit = v; save(); }, "填了会印在水印页脚", s -> {
                 cfg.unit = s; save(); }, false, "unit"));
+            // 自定义版式：校验码印不印由用户自己定（执勤、考勤是固定印，不用问）
+            if (WmConfig.TPL_CUSTOM.equals(cfg.template)) addRow(rowVerifyToggle());
         } else {
             if (WmConfig.templateUsesTitle(cfg.template)) {
                 addRow(editRow("标题", cfg.project, true, v -> { }, "不填用默认标题", s -> {
@@ -722,6 +724,24 @@ public class WatermarkEditPage extends LinearLayout {
         sw.setThumbTintList(thumb);
         sw.setTrackTintList(track);
         return sw;
+    }
+
+    /** 自定义版式专用：照片右下角要不要印校验码 */
+    private View rowVerifyToggle() {
+        LinearLayout row = baseRow();
+        Switch sw = makeSwitch(cfg.verifyOnPhoto);
+        sw.setOnCheckedChangeListener((b, c) -> {
+            cfg.verifyOnPhoto = c;
+            save();
+            UiKit.hint(ctx, c ? "照片右下角会印一枚小校验码" : "照片上不印校验码（台账里照样有）");
+        });
+        row.addView(sw, new LayoutParams(d(52), UiKit.WRAP));
+        TextView tv = UiKit.text(ctx, "照片上印校验码", 16, UiKit.fg(), false);
+        tv.setMaxLines(1);
+        row.addView(tv, new LayoutParams(0, UiKit.WRAP, 1f));
+        TextView sub = UiKit.text(ctx, "右下角小字", 12, UiKit.fgSub(), false);
+        row.addView(sub, new LayoutParams(UiKit.WRAP, UiKit.WRAP));
+        return row;
     }
 
     private View rowLogo(Bitmap logo) {

@@ -622,6 +622,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (originalShotTime == null) return false;
             photoView.time = originalShotTime;
             updateTimeChip();
+            refreshPreviewVerify();
             photoView.invalidate();
             toast("已恢复原拍摄时间");
             return true;
@@ -817,6 +818,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 photoView.time = dt;
                 originalShotTime = dt;
                 updateTimeChip();
+                // 预览上就按这张图的实际尺寸把校验码算出来：预览看到的码 = 存出来的码
+                if (fixed != null) {
+                    cfg.verifyCode = verifyOf(fixed.getWidth(), fixed.getHeight(),
+                            FMT.get().format(dt), cfg);
+                    photoView.invalidate();
+                }
                 // 后台还在保存上一张时不能立刻回收：那个线程手里握着的可能是同一块
                 // 位图内存，回收早了会抛「Canvas: trying to use a recycled bitmap」。
                 // 交给 GC 慢慢收，最多多占一张的内存。
@@ -916,6 +923,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                         cal.set(Calendar.MINUTE, minute);
                         photoView.time = new Date(cal.getTimeInMillis());
                         updateTimeChip();
+                        refreshPreviewVerify();
                         photoView.invalidate();
                         toast("时间已改为 " + new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
                                 .format(photoView.time));
@@ -967,6 +975,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
                                 ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
             }
         }
+        // 校验码只属于「某一张定了图/定了时间的照片」。回到相机页就清掉，
+        // 不然取景器上会挂着上一次选的那张照片的码，跟拍出来的那张对不上。
+        if (idx == PAGE_CAM && cfg != null) cfg.verifyCode = "";
         if (idx == PAGE_EDIT && editPageView == null) ensureEditPage();
         if (idx == PAGE_CAM) ensureCamera();
         else releaseCameraForOtherPage();
@@ -2381,6 +2392,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     /** 崩了也留个记录，下次能捞出来看 */
+
+    /** 加水印页预览用的校验码：和存图时同一套算法、同一张位图尺寸 */
+    private void refreshPreviewVerify() {
+        Bitmap b = photoView == null ? null : photoView.bmp;
+        if (b == null || cfg == null) return;
+        Date t = photoView.time != null ? photoView.time : new Date();
+        cfg.verifyCode = verifyOf(b.getWidth(), b.getHeight(), FMT.get().format(t), cfg);
+    }
 
     /** 相册子目录：只用项目简称，例如「3号楼2层」 */
     /** 画面尺寸 + 水印文字内容做 SHA-256，取前 8 位当校验码 */

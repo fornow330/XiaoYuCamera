@@ -1,10 +1,10 @@
 {
-  "versionCode": 320,
-  "versionName": "1.0.320",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.320.apk",
+  "versionCode": 330,
+  "versionName": "1.0.330",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.330.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.320.apk",
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.330.apk",
   "size": 1197470,
   "date": "2026-12-14",
-  "notes": "这轮修 4 处：①非工程版式把卡片拉得很宽、文字又长时，卡片会整块顶出画面右边/下边被切掉（以前只有「放得下」时才夹边距，放不下时越界）——现在放不下就居中，两边均分；②天气接口读流以前读一半断了不关，连接一直挂在那里，改成自动关闭；③拍完抽检糊片时，小于 320 宽的小图会被放大到 320 再算拉普拉斯方差，插值把方差抬高了，糊片被当成清晰——现在不放大，太小的图直接不判；④栏目改了但样式名在样式库里对不上时，以前静默丢掉改动，下次切样式回来白改——现在补建同名样式把改动存住。"
+  "notes": "①执勤、考勤两种版式：照片右下角补一枚半透明小校验码（小字，不挡内容）；②自定义版式：编辑页多一个「照片上印校验码」开关，自己决定印不印（默认不印）；③工程卡片照旧用页脚右边那枚；时间地点/极简/横版条/秒表/徽章/双色块仍然不印；④加水印页预览现在也按这张图的实际尺寸算码，预览上看到的和存出来的完全一致，改时间会跟着重算。"
 }
