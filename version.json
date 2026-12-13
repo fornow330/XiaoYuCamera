@@ -1,8 +1,8 @@
 {
-  "versionCode": 380,
-  "versionName": "1.0.380",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.380.apk",
+  "versionCode": 381,
+  "versionName": "1.0.381",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.381.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "notes": "1.0.380 修复\n- 检查更新弹窗里的「更新内容」不再空白，会显示本版的改动说明\n- 手机平放时界面不再自己转成横屏；底栏「前后摄 / 切换录像」强制单行",
-  "changelog": "1.0.380 修复\n- 检查更新弹窗里的「更新内容」不再空白，会显示本版的改动说明\n- 手机平放时界面不再自己转成横屏；底栏「前后摄 / 切换录像」强制单行"
+  "notes": "1.0.381 修复\n- 竖握手机时界面不再莫名转成横屏（改用重力方向做判据）\n- 横屏下「前后摄 / 切换录像」拉开间距，不再糊成一团\n- 更新说明能正常显示；更新弹窗新增「立即下载」直链",
+  "changelog": "1.0.381 修复\n- 竖握手机时界面不再莫名转成横屏（改用重力方向做判据）\n- 横屏下「前后摄 / 切换录像」拉开间距，不再糊成一团\n- 更新说明能正常显示；更新弹窗新增「立即下载」直链"
 }

@@ -515,7 +515,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         flip.setHorizontallyScrolling(true);
         flip.setPadding(d(4), d(2), d(4), d(2));
         flip.setOnClickListener(v -> switchCamera());
-        rightCol.addView(flip, new LinearLayout.LayoutParams(UiKit.MATCH, d(26)));
+        rightCol.addView(flip, new LinearLayout.LayoutParams(UiKit.MATCH, d(30)));
         modeBtn = UiKit.text(this, "切换录像", 13, 0xAAFFFFFF, false);
         modeBtn.setGravity(Gravity.CENTER);
         modeBtn.setSingleLine(true);
@@ -523,7 +523,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         modeBtn.setHorizontallyScrolling(true);
         modeBtn.setPadding(d(4), d(2), d(4), d(2));
         modeBtn.setOnClickListener(v -> toggleVideoMode());
-        rightCol.addView(modeBtn, new LinearLayout.LayoutParams(UiKit.MATCH, d(24)));
+        LinearLayout.LayoutParams mblp = new LinearLayout.LayoutParams(UiKit.MATCH, d(28));
+        mblp.topMargin = d(12);   // 旋转 90° 后上下排列会变成左右并排，留出间距才不糊成一团
+        rightCol.addView(modeBtn, mblp);
         ctl.addView(rightCol, new LinearLayout.LayoutParams(0, UiKit.WRAP, 1f));
         rotTargets.add(flip);
         rotTargets.add(modeBtn);
@@ -1725,12 +1727,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             main.postDelayed(motionAutoStop, MOTION_MAX_MS);
             // 快到上限时提醒一次，别让录像在用户不知情的时候自己停掉
             motionWarn = () -> {
-                if (motionRec != null) {
-                    try {
-                        android.widget.Toast.makeText(this, "30 秒后自动结束录制，需要更长请分段录",
-                                android.widget.Toast.LENGTH_LONG).show();
-                    } catch (Throwable ignored) { }
-                }
+                if (motionRec != null) tip("30 秒后自动结束录制，需要更长请分段录");
             };
             main.postDelayed(motionWarn, MOTION_MAX_MS - 30_000L);
         } catch (Throwable t) {
@@ -2004,6 +2001,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /** 重力在屏幕法线上的占比：≈1 表示手机平放（屏幕朝上/朝下），这时方向传感器给的角度是乱的 */
     private volatile float flatZ = 0f;
+    /**
+     * 加速度计给出的「横握 / 竖握」：1 横、0 竖、-1 还不确定。
+     * 方向传感器（OrientationEventListener）里掺了磁力计，室内钢筋/靠墙时常常把竖握报成 90°，
+     * 界面就整片横躺、所有字竖着显示。重力方向不受磁场影响，拿它做硬判据。
+     */
+    private volatile int accelLand = -1;
     private android.hardware.SensorManager sensorMgr;
     private android.hardware.SensorEventListener accelListener;
 
@@ -2017,6 +2020,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 float x = e.values[0], y = e.values[1], z = e.values[2];
                 float m = (float) Math.sqrt(x * x + y * y + z * z);
                 flatZ = m > 0.5f ? Math.abs(z) / m : 0f;
+                float h = (float) Math.sqrt(x * x + y * y);
+                if (h > 2f) {
+                    // 横向比重：横握时 x 占大头，竖握时 y 占大头；留一段滞回，斜着拿不会来回抖
+                    float r = Math.abs(x) / h;
+                    if (r > 0.72f) accelLand = 1;
+                    else if (r < 0.52f) accelLand = 0;
+                }
             }
 
             @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
@@ -2052,7 +2062,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 if (flatZ > 0.86f) return;
                 lastDeg = deg;
                 int rot = rotFromDeg();
-                boolean land = wantLandscape();
+                // 竖握就绝不转横（哪怕方向传感器说 90°）；横握才跟着转
+                boolean land = accelLand != 0 && wantLandscape();
                 boolean neg = land && rot == android.view.Surface.ROTATION_270;
                 if (land != uiLandscape || (land && neg != uiLandNeg)) {
                     uiLandscape = land;
@@ -3531,17 +3542,36 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
         String msg = "最新版本：" + info.versionName + "\n"
                 + "当前版本：" + BuildConfig.VERSION_NAME + "\n"
-                + (info.notes.trim().isEmpty() ? "" : "\n更新内容：\n" + info.notes);
-        new android.app.AlertDialog.Builder(this)
+                + (info.notes.trim().isEmpty() ? "" : "\n更新内容：\n" + info.notes)
+                + "\n\n（长按「稍后」＝以后不再提示这个版本）";
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
                 .setTitle("发现新版本 " + info.versionName)
                 .setMessage(msg)
-                .setPositiveButton("去云盘下载", (d, w) -> openFolder())
-                .setNeutralButton("忽略此版本", (d, w) -> {
-                    up.edit().putInt("skipCode", info.versionCode).apply();
-                    toast("以后不再提示 " + info.versionName);
+                .setPositiveButton("立即下载", (d, w) -> {
+                    // 直链优先：GitHub 直链/镜像装了浏览器就能下；为空再退回云盘
+                    if (info.downloadUrl != null && !info.downloadUrl.trim().isEmpty()) {
+                        openUrl(info.downloadUrl.trim());
+                    } else {
+                        openFolder();
+                    }
                 })
+                .setNeutralButton("去云盘", (d, w) -> openFolder())
                 .setNegativeButton("稍后", null)
-                .show();
+                .create();
+        dlg.setOnShowListener(x -> {
+            // 三个按钮放不下「忽略」，挪到长按「稍后」上，避免自动提示反复弹
+            try {
+                dlg.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)
+                        .setOnLongClickListener(v -> {
+                            up.edit().putInt("skipCode", info.versionCode).apply();
+                            toast("以后不再提示 " + info.versionName);
+                            dlg.dismiss();
+                            return true;
+                        });
+            } catch (Throwable ignored) {
+            }
+        });
+        dlg.show();
     }
 
     private void openFolder() {
