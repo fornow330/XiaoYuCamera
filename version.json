@@ -1,10 +1,7 @@
 {
-  "versionCode": 340,
-  "versionName": "1.0.340",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.340.apk",
+  "versionCode": 350,
+  "versionName": "1.0.350",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.350.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.340.apk",
-  "size": 1197474,
-  "date": "2026-12-14",
-  "notes": "①拍完/加完水印马上进相册，30 秒内看到的还是旧列表、新照片不出现——现在存图会置脏标记，脏了就必重扫；②执勤/考勤/自定义卡片上的校验码字色跟着卡底色走，浅色卡自动换深色字，不再白字糊在白底上；③顺带把相簿删除后的刷新也走同一套脏标记，删完再进来不会漏刷新。"
+  "changelog": "1.0.350：单位为空时校验码改印卡片右下角；换照片清理旧手势"
 }

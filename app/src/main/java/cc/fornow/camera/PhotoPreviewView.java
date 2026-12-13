@@ -94,6 +94,10 @@ public class PhotoPreviewView extends WmLayerView {
             preview = null;
         }
         bmp = b;
+        // 换照片时把上一张留下的手势/选中态清掉：
+        // 不然正在拖水印时换图，下一串触摸事件还按旧状态算，水印会莫名跳一下
+        clearSelection();
+        resetGesture();
         invalidate();
     }
 

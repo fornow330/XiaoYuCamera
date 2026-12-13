@@ -190,6 +190,17 @@ public class WmLayerView extends View {
         if (landscape) canvas.restore();
     }
 
+    /** 清掉进行中的手势状态（换图、切版式时用） */
+    protected void resetGesture() {
+        mode = NONE;
+        dragged = false;
+        emptyTap = false;
+        pinchLock = false;
+        pinchLast = -1f;
+        snapX = 0;
+        snapY = 0;
+    }
+
     /** 外部配置变化后清理选中态 */
     public void clearSelection() {
         if (selected) {

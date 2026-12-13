@@ -344,6 +344,23 @@ public class Watermark {
             }
         }
 
+        // 单位没填/关掉「单位」行时没有页脚，校验码就没地方印了。
+        // 台账里照样有码，照片上没有，甲方拿册子逐条对就对断——这里补画在卡片右下角内侧。
+        if (m.footH <= 0 && cfg.verifyCode != null && !cfg.verifyCode.isEmpty()) {
+            Paint vp3 = PEN.unit;
+            float oldSize = vp3.getTextSize();
+            vp3.setTextSize(Math.max(cs * 0.030f, 11f));
+            vp3.setTextAlign(Paint.Align.RIGHT);
+            vp3.setAlpha(0xCC);
+            vp3.setColor(0xFF5A6270);
+            float vy = top + m.headerH + m.bodyH - cs * 0.008f - vp3.descent();
+            canvas.drawText(cfg.verifyCode, left + cs - cs * 0.014f, vy, vp3);
+            vp3.setTextSize(oldSize);
+            vp3.setTextAlign(Paint.Align.LEFT);
+            vp3.setAlpha(255);
+            vp3.setColor(0xFFFFFFFF);
+        }
+
         // 外描边
         p.setColor(0x33FFFFFF);
         p.setStyle(Paint.Style.STROKE);
