@@ -1,10 +1,10 @@
 {
-  "versionCode": 300,
-  "versionName": "1.0.300",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.300.apk",
+  "versionCode": 310,
+  "versionName": "1.0.310",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.310.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "apk/XiaoYuWatermarkCam_v1.0.300.apk",
+  "apk": "apk/XiaoYuWatermarkCam_v1.0.310.apk",
   "size": 1197470,
   "date": "2026-12-14",
-  "notes": "这轮修 3 处（都围绕「台账文字要和照片上印的一致、空栏目就空着」）：①记录详情页里没填的栏目会显示「—」顶替，现在空着就是空；②台账列表的副标题在项目名为空时会显示「— · 问题：…」，现在只拼真填过的；③在台账里改过区域/内容/问题之后，照片上印的还是老文字，两边就断链了——详情页现在会明确提示「台账文字已改，与照片上印的不一致」，甲方验码时不会一头雾水。"
+  "notes": "这轮修 5 处，主体在视频加水印这条线：①解封装的解封装器（读视频轨/音频轨）是在大 try 之前创建的，取轨阶段一抛异常就漏掉 native 资源，反复失败几次新视频就解不出来——现在失败即释放；②读视频拍摄时间的取元数据器，release 写在正常路径上，坏文件抛异常时同样漏一个解码器；③转码失败兜底「至少存一张带水印封面」时，取封面帧的元数据器也是同一个毛病，兜底流程重复几次容易把解码器耗尽；④⑤日报：文字补录那几行的「文件名」列会印一个破折号，页眉项目/单位没填也印破折号——册子上现在留白，空就是空。"
 }

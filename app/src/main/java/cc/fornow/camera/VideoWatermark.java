@@ -145,9 +145,14 @@ public class VideoWatermark {
     static long videoStartMs(Context ctx, Uri src, long durationUs) {
         try {
             android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
-            r.setDataSource(ctx, src);
-            String d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DATE);
-            r.release();
+            String d;
+            try {
+                r.setDataSource(ctx, src);
+                d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DATE);
+            } finally {
+                // 以前 release 写在正常路径上，取元数据抛异常（坏文件很常见）就漏一个解码器
+                try { r.release(); } catch (Throwable ignored) { }
+            }
             long ms = parseDateMs(d);
             if (ms > 0) return ms;
         } catch (Throwable ignored) {
@@ -343,21 +348,28 @@ public class VideoWatermark {
         cleanCache(ctx);
         ContentResolver cr = ctx.getContentResolver();
 
+        // 取轨是在下面那个大 try 之前做的：这里任何一步抛异常都会绕过 finally，
+        // 解封装器（native 资源）就漏了，反复失败几次之后新视频直接解不出来。
         MediaExtractor vEx = new MediaExtractor();
-        vEx.setDataSource(ctx, src, null);
         int vTrack = -1;
         MediaFormat vFmt = null;
-        for (int i = 0; i < vEx.getTrackCount(); i++) {
-            MediaFormat f = vEx.getTrackFormat(i);
-            String mime = f.getString(MediaFormat.KEY_MIME);
-            if (mime != null && mime.startsWith("video/")) {
-                vTrack = i;
-                vFmt = f;
-                break;
+        try {
+            vEx.setDataSource(ctx, src, null);
+            for (int i = 0; i < vEx.getTrackCount(); i++) {
+                MediaFormat f = vEx.getTrackFormat(i);
+                String mime = f.getString(MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("video/")) {
+                    vTrack = i;
+                    vFmt = f;
+                    break;
+                }
             }
+            if (vTrack < 0) throw new Exception("这个文件里没有视频轨");
+            vEx.selectTrack(vTrack);
+        } catch (Throwable t) {
+            try { vEx.release(); } catch (Throwable ignored) { }
+            throw t instanceof Exception ? (Exception) t : new Exception(t);
         }
-        if (vTrack < 0) throw new Exception("这个文件里没有视频轨");
-        vEx.selectTrack(vTrack);
 
         String mime = vFmt.getString(MediaFormat.KEY_MIME);
         int srcW = vFmt.getInteger(MediaFormat.KEY_WIDTH);
@@ -381,27 +393,32 @@ public class VideoWatermark {
 
         // 音频（可选，直接搬运）
         MediaExtractor aEx = new MediaExtractor();
-        aEx.setDataSource(ctx, src, null);
         int aTrack = -1;
         MediaFormat aFmt = null;
-        for (int i = 0; i < aEx.getTrackCount(); i++) {
-            MediaFormat f = aEx.getTrackFormat(i);
-            String m = f.getString(MediaFormat.KEY_MIME);
-            if (m != null && m.startsWith("audio/")) {
-                aTrack = i;
-                aFmt = f;
-                break;
+        try {
+            aEx.setDataSource(ctx, src, null);
+            for (int i = 0; i < aEx.getTrackCount(); i++) {
+                MediaFormat f = aEx.getTrackFormat(i);
+                String m = f.getString(MediaFormat.KEY_MIME);
+                if (m != null && m.startsWith("audio/")) {
+                    aTrack = i;
+                    aFmt = f;
+                    break;
+                }
             }
-        }
-        if (aTrack >= 0) {
-            aEx.selectTrack(aTrack);
-            MediaFormat clean = cleanAudioFormat(aFmt);
-            if (clean == null) {
-                aTrack = -1;
-                aFmt = null;
-            } else {
-                aFmt = clean;
+            if (aTrack >= 0) {
+                aEx.selectTrack(aTrack);
+                MediaFormat clean = cleanAudioFormat(aFmt);
+                if (clean == null) {
+                    aTrack = -1;
+                    aFmt = null;
+                } else {
+                    aFmt = clean;
+                }
             }
+        } catch (Throwable t) {
+            try { aEx.release(); } catch (Throwable ignored) { }
+            throw t instanceof Exception ? (Exception) t : new Exception(t);
         }
 
         MediaCodec dec = null, enc = null;
@@ -796,9 +813,14 @@ public class VideoWatermark {
         String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
         try {
             android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
-            r.setDataSource(ctx, src);
-            Bitmap f = r.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-            r.release();
+            Bitmap f;
+            try {
+                r.setDataSource(ctx, src);
+                f = r.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            } finally {
+                // 兜底流程本来就是「已经出错了」才会走到，再漏解码器只会越错越死
+                try { r.release(); } catch (Throwable ignored) { }
+            }
             if (f != null) {
                 Bitmap m = f.copy(Bitmap.Config.ARGB_8888, true);
                 if (m != null) {

@@ -81,8 +81,8 @@ public class DailyReport {
 
             p.setTextSize(9.5f);
             p.setColor(0xFF8A919E);
-            c.drawText("项目：" + nz(cfg.project), LEFT, 94, p);
-            c.drawText("单位：" + nz(cfg.unit), LEFT, 108, p);
+            c.drawText("项目：" + blank(cfg.project), LEFT, 94, p);
+            c.drawText("单位：" + blank(cfg.unit), LEFT, 108, p);
             p.setTextAlign(Paint.Align.RIGHT);
             c.drawText("共 " + rows.size() + " 条", RIGHT, 94, p);
             // 整册指纹：交给甲方存底的那一份，事后改了册子就会对不上
@@ -170,7 +170,8 @@ public class DailyReport {
 
     /** 「小羽水印_20261212_083506.jpg」→「20261212_083506」：册子上放得下，相册里能直接搜到 */
     private static String shortFile(String f) {
-        if (f == null || f.trim().isEmpty()) return "—";
+        // 文字补录没有照片，文件名这一列就空着（册子上留白，别印个破折号冒充文件名）
+        if (f == null || f.trim().isEmpty()) return "";
         String s = f.trim();
         int slash = s.lastIndexOf('/');
         if (slash >= 0) s = s.substring(slash + 1);
