@@ -1,0 +1,2 @@
+1.0.380
+- 修：检查更新的「更新内容」一直是空的——仓库清单写的是 changelog，客户端只认 notes，现在两种（及 changelogText/updateInfo）都认

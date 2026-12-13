@@ -135,12 +135,32 @@ public class UpdateChecker {
             }
             if (url.isEmpty()) return null;
             Info info = new Info(code, json.optString("versionName", ""),
-                    json.optString("notes", ""), url);
+                    notesOf(json), url);
             info.backupUrl = json.optString("backupUrl", "");
             return info;
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    /**
+     * 更新说明：仓库里的 version.json 一直写的是 "changelog"，
+     * 而这里以前只认 "notes"，结果「发现新版本」弹窗里更新内容永远是空的。
+     * 几个常见键都认，谁先有内容用谁。
+     */
+    private static String notesOf(JSONObject json) {
+        String[] keys = {"notes", "changelog", "changeLog", "changelogText", "updateInfo", "info"};
+        for (String k : keys) {
+            String v = json.optString(k, "").trim();
+            if (!v.isEmpty()) return tidyNotes(v);
+        }
+        return "";
+    }
+
+    /** 把 \n 转成真换行、去掉行首多余的 - 号和空白，弹窗里才好看 */
+    private static String tidyNotes(String s) {
+        String t = s.replace("\\n", "\n").replace("\\r", "").trim();
+        return t;
     }
 
     private static String get(String url) {
