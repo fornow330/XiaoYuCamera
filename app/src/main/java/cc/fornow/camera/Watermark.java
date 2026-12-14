@@ -126,10 +126,26 @@ public class Watermark {
                 ? Math.max(cfg.showLogo ? logoBox : 0, textBlockH) + headerVPad * 2
                 : 0;
 
-        int rows = cfg.visibleRows().size();
+        java.util.List<WmConfig.Row> vis0 = cfg.visibleRows();
         float rowH = cs * 0.078f;
         float bodyVPad = cs * 0.014f;
-        m.bodyH = rows > 0 ? rows * rowH + bodyVPad * 2 : 0;
+        float bodySum = 0f;
+        if (!vis0.isEmpty()) synchronized (PEN) {
+            // 文字放不下就折行，所以每行占的高度不固定：先按和绘制时完全一样的排版量一遍
+            float padX0 = cs * 0.030f;
+            Paint lp0 = PEN.label, vp0 = PEN.value;
+            float maxLabelW0 = 0f;
+            for (WmConfig.Row r : vis0) maxLabelW0 = Math.max(maxLabelW0, lp0.measureText(r.label + "："));
+            maxLabelW0 = Math.min(maxLabelW0, cs * 0.46f);
+            float valueX0 = padX0 + maxLabelW0 + cs * 0.010f;
+            float valueMaxW0 = Math.max(cs * 0.10f, cs - padX0 - valueX0);
+            for (WmConfig.Row r : vis0) {
+                String val = cfg.valueOf(r, "00:00:00");   // 时刻宽度基本一致，量排版够用
+                int n = wrapLines(vp0, val, valueMaxW0, MAX_VALUE_LINES).size();
+                bodySum += rowH * Math.max(1, n);
+            }
+        }
+        m.bodyH = vis0.isEmpty() ? 0 : bodySum + bodyVPad * 2;
 
         m.footH = (cfg.showUnit && cfg.unit != null && !cfg.unit.trim().isEmpty()) ? cs * 0.074f : 0;
 
@@ -304,11 +320,16 @@ public class Watermark {
                 String label = r.label + "：";
                 if (lp.measureText(label) > maxLabelW) label = ellipsize(lp, label, maxLabelW);
                 String val = cfg.valueOf(r, timeStr);
-                if (vp.measureText(val) > valueMaxW) val = ellipsize(vp, val, valueMaxW);
-                float centerY = rowTop + rowH / 2f;
-                drawLineCentered(canvas, lp, label, left + padX, centerY);
-                drawLineCentered(canvas, vp, val, valueX, centerY);
-                rowTop += rowH;
+                // 放不下就折成多行，别用「…」把内容吞掉：甲方要对照片上的字，少一个字都对不上
+                java.util.List<String> vlines = wrapLines(vp, val, valueMaxW, MAX_VALUE_LINES);
+                if (vlines.isEmpty()) vlines.add("");
+                float blockH = rowH * vlines.size();
+                drawLineCentered(canvas, lp, label, left + padX, rowTop + blockH / 2f);
+                for (int k = 0; k < vlines.size(); k++) {
+                    if (vlines.get(k).isEmpty()) continue;
+                    drawLineCentered(canvas, vp, vlines.get(k), valueX, rowTop + rowH * (k + 0.5f));
+                }
+                rowTop += blockH;
             }
             y += m.bodyH;
         }
@@ -389,6 +410,36 @@ public class Watermark {
             if (p.measureText(t) <= maxW) return t;
         }
         return ell;
+    }
+
+    /** 值最多折几行：再多也只是一张水印卡片，卡片太高就顶出画面了 */
+    private static final int MAX_VALUE_LINES = 4;
+
+    /** 按可用宽度把一段文字折成若干行；只有超过 maxLines 时最后一行才补省略号 */
+    private static java.util.List<String> wrapLines(Paint p, String text, float maxW, int maxLines) {
+        java.util.List<String> out = new ArrayList<>();
+        if (text == null || text.isEmpty()) return out;
+        if (p.measureText(text) <= maxW) {
+            out.add(text);
+            return out;
+        }
+        StringBuilder cur = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            String next = cur.toString() + ch;
+            if (p.measureText(next) > maxW && cur.length() > 0) {
+                out.add(cur.toString());
+                cur.setLength(0);
+                if (out.size() >= maxLines) {
+                    out.set(out.size() - 1,
+                            ellipsize(p, out.get(out.size() - 1) + text.substring(i), maxW));
+                    return out;
+                }
+            }
+            cur.append(ch);
+        }
+        if (cur.length() > 0) out.add(cur.toString());
+        return out;
     }
 
     /** 中文逐字换行，超出 maxLines 最后一行省略 */
