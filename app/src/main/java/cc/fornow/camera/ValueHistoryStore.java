@@ -66,29 +66,68 @@ public class ValueHistoryStore {
         return load(c, key).size();
     }
 
-    /** 取最相近的 n 条：有查询词时先按包含匹配、再按前缀、再按长度差 */
+    /**
+     * 取最相近的 n 条。
+     * 以前只做「历史以输入开头」或「历史包含输入」两种硬匹配：输入框里已经有半句话
+     * （比如「墙体砌筑 三层」）时，历史里的「墙体砌筑」既不等于前缀也不包含整句，
+     * 一条都匹配不到，弹层直接不出现，看着就像"有内容就不给备选"。
+     * 现在按相似度分层：
+     *   0 历史以输入开头 → 1 输入以历史开头（在补全） → 2 公共开头 ≥2 字 → 3 输入里的词出现在历史里
+     * 全都不像时再按最近记录补齐，保证有历史就始终有候选可选。
+     */
     public static List<String> suggest(Context c, String key, String query, int n) {
         List<String> all = load(c, key);
-        if (all.isEmpty()) return all;
+        if (all.isEmpty() || n <= 0) return new ArrayList<>();
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        if (q.isEmpty()) return all.subList(0, Math.min(n, all.size()));
+        if (q.isEmpty()) return new ArrayList<>(all.subList(0, Math.min(n, all.size())));
 
-        List<String> hit = new ArrayList<>();
-        List<String> contains = new ArrayList<>();
+        final List<String> out = new ArrayList<>();
+        // 分桶收集，桶号越小越像
+        List<String>[] tiers = new List[]{new ArrayList<>(), new ArrayList<>(),
+                new ArrayList<>(), new ArrayList<>()};
         for (String s : all) {
             String low = s.toLowerCase(Locale.ROOT);
-            if (low.startsWith(q)) hit.add(s);
-            else if (low.contains(q)) contains.add(s);
+            if (low.startsWith(q)) {
+                tiers[0].add(s);
+                continue;
+            }
+            if (q.startsWith(low)) {
+                tiers[1].add(s);
+                continue;
+            }
+            int lcp = commonPrefix(low, q);
+            if (lcp >= 2) {
+                // 开头越像越前，同分时保留原来的「最近优先」顺序
+                tiers[2].add(s);
+                continue;
+            }
+            if (low.contains(q) || sharesWord(low, q)) tiers[3].add(s);
         }
-        List<String> out = new ArrayList<>();
-        for (String s : hit) {
-            if (out.size() >= n) break;
-            out.add(s);
+        for (List<String> t : tiers) {
+            for (String s : t) {
+                if (out.size() >= n) return out;
+                out.add(s);
+            }
         }
-        for (String s : contains) {
+        // 一条都不像：拿最近的几条兜底，用户至少能看到自己以前填过什么
+        for (String s : all) {
             if (out.size() >= n) break;
-            out.add(s);
+            if (!out.contains(s)) out.add(s);
         }
         return out;
+    }
+
+    private static int commonPrefix(String a, String b) {
+        int i = 0, max = Math.min(a.length(), b.length());
+        while (i < max && a.charAt(i) == b.charAt(i)) i++;
+        return i;
+    }
+
+    /** 输入里的词（按空格/标点切）有没有在历史里出现过 */
+    private static boolean sharesWord(String low, String q) {
+        for (String w : q.split("[\\s，,。.;；:：/·、]+")) {
+            if (w.length() >= 2 && low.contains(w)) return true;
+        }
+        return false;
     }
 }

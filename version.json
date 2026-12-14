@@ -1,8 +1,8 @@
 {
-  "versionCode": 382,
-  "versionName": "1.0.382",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.382.apk",
+  "versionCode": 383,
+  "versionName": "1.0.383",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.383.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "notes": "1.0.382 修复\n- 横屏时「前后摄 / 切换录像」不再叠在一起：改为左右排列并拉开间距\n- 更新弹窗恢复云盘下载入口",
-  "changelog": "1.0.382 修复\n- 横屏时「前后摄 / 切换录像」不再叠在一起：改为左右排列并拉开间距\n- 更新弹窗恢复云盘下载入口"
+  "notes": "1.0.383 修复\n- 栏目输入框已有内容时，历史候选会按相似度给出（不再一条都不显示）\n- 选中候选后弹层不会再自己弹回来",
+  "changelog": "1.0.383 修复\n- 栏目输入框已有内容时，历史候选会按相似度给出（不再一条都不显示）\n- 选中候选后弹层不会再自己弹回来"
 }

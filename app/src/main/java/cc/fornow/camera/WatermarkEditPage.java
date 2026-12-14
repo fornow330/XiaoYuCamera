@@ -1008,6 +1008,8 @@ public class WatermarkEditPage extends LinearLayout {
         // 弹层收起来后清掉「上次弹过什么」，下次同样内容还能再弹
         histKey = null;
         histQuery = null;
+        // 点候选/删候选会改文字并触发去抖，那个 140ms 后的任务会把弹层又弹回来，这里先撤掉
+        if (histHandler != null && histRunnable != null) histHandler.removeCallbacks(histRunnable);
         if (histPop != null && histPop.isShowing()) {
             try {
                 histPop.dismiss();
