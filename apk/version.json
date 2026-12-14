@@ -1,8 +1,8 @@
 {
-  "versionCode": 384,
-  "versionName": "1.0.384",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.384.apk",
+  "versionCode": 385,
+  "versionName": "1.0.385",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.385.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "notes": "1.0.384\n- 水印卡片里的内容/问题等文字，放不下自动折行，不再显示省略号",
-  "changelog": "1.0.384\n- 水印卡片里的内容/问题等文字，放不下自动折行，不再显示省略号"
+  "notes": "1.0.385 修复\n- 天气不再瞎报「毛毛雨」：结合降水量、雨量、雪量、云量按温度自行判定晴/多云/阴/小雨/雪",
+  "changelog": "1.0.385 修复\n- 天气不再瞎报「毛毛雨」：结合降水量、雨量、雪量、云量按温度自行判定晴/多云/阴/小雨/雪"
 }

@@ -51,8 +51,7 @@ public class WeatherFetcher {
                     post(cb, null, "天气服务连不上");
                     return;
                 }
-                int code = (int) tc[1];
-                text = (desc(code).isEmpty() ? "" : desc(code) + " ") + Math.round(tc[0]) + "℃";
+                text = describe(tc);
                 post(cb, text, null);
             } catch (Throwable t) {
                 post(cb, null, t.getMessage() == null ? "获取失败" : t.getMessage());
@@ -128,19 +127,63 @@ public class WeatherFetcher {
      * 以前代码写进静态 lastCode，两次刷新并发跑的时候，B 的代码可能被 A 拿去用，
      * 结果水印上出现「暴雨 22℃」这种对不上的组合。现在不再有共享状态。
      */
+    /**
+     * 取回 {温度, WMO代码, 降水量, 降雨量, 降雪量, 云量}。
+     * 只拿 weather_code 会被模型的毛毛雨/阵雨标签带偏：宜昌冬天 2℃ 也报「51 毛毛雨」，
+     * 实际上要么是雨夹雪、要么根本没降水。这里把雨/雪/云量一起拿回来自己判。
+     */
     private static float[] queryTemp(Context ctx, double lat, double lon) {
         try {
             JSONObject o = call("https://api.open-meteo.com/v1/forecast?latitude="
                     + String.format(Locale.US, "%.4f", lat)
                     + "&longitude=" + String.format(Locale.US, "%.4f", lon)
-                    + "&current=temperature_2m,weather_code&timezone=Asia%2FShanghai");
+                    + "&current=temperature_2m,weather_code,precipitation,rain,snowfall,cloud_cover"
+                    + "&timezone=Asia%2FShanghai");
             if (o == null) return null;
             JSONObject cur = o.getJSONObject("current");
-            return new float[]{(float) cur.getDouble("temperature_2m"),
-                    cur.optInt("weather_code", -1)};
+            return new float[]{
+                    (float) cur.getDouble("temperature_2m"),
+                    cur.optInt("weather_code", -1),
+                    (float) cur.optDouble("precipitation", 0),
+                    (float) cur.optDouble("rain", 0),
+                    (float) cur.optDouble("snowfall", 0),
+                    (float) cur.optDouble("cloud_cover", -1)};
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    /** 按温度 + 雨/雪/云量自己判天气，代码只当辅助 */
+    static String describe(float[] d) {
+        float t = d[0];
+        int code = (int) d[1];
+        float precip = d.length > 2 ? d[2] : 0f;
+        float rain = d.length > 3 ? d[3] : 0f;
+        float snow = d.length > 4 ? d[4] : 0f;
+        float cloud = d.length > 5 ? d[5] : -1f;
+
+        String word;
+        if (snow >= 0.1f || (t <= 1.0f && (rain >= 0.1f || precip >= 0.1f))) {
+            // 温度在 0℃ 上下还报「雨」，落到地上就是雪/雨夹雪，按雪给更贴近现场
+            if (snow >= 1.5f || precip >= 3f) word = "中雪";
+            else if (snow >= 0.1f) word = "小雪";
+            else word = "雨夹雪";
+        } else if (rain >= 0.1f || precip >= 0.1f) {
+            if (precip >= 3f) word = "大雨";
+            else if (precip >= 1f) word = "中雨";
+            else word = "小雨";
+        } else if (code == 45 || code == 48) {
+            word = "雾";
+        } else if (cloud >= 0f) {
+            if (cloud <= 15f) word = "晴";
+            else if (cloud <= 55f) word = "多云";
+            else if (cloud <= 85f) word = "阴";
+            else word = "阴";
+        } else {
+            word = desc(code);   // 拿不到云量就退回老办法
+        }
+        String temp = Math.round(t) + "℃";
+        return word.isEmpty() ? temp : word + " " + temp;
     }
 
     private static JSONObject call(String urlStr) {
