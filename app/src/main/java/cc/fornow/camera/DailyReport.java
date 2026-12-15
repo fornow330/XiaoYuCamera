@@ -56,6 +56,13 @@ public class DailyReport {
         SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss", Locale.CHINA);
         String day = dateFmt.format(new Date(fromTs));
 
+        // 页眉的项目/单位要跟这一天的记录对得上：换过项目后，当前配置里的项目名
+        // 可能已经是别人的工地，日报印上去就跟照片上的字不一致了。
+        String headProj = dominant(rows, true);
+        String headUnit = dominant(rows, false);
+        if (headProj.isEmpty()) headProj = blank(cfg.project);
+        if (headUnit.isEmpty()) headUnit = blank(cfg.unit);
+
         int pageNo = 1;
         int idx = 0;
         while (idx < rows.size() || pageNo == 1) {
@@ -81,8 +88,8 @@ public class DailyReport {
 
             p.setTextSize(9.5f);
             p.setColor(0xFF8A919E);
-            c.drawText("项目：" + blank(cfg.project), LEFT, 94, p);
-            c.drawText("单位：" + blank(cfg.unit), LEFT, 108, p);
+            c.drawText("项目：" + headProj, LEFT, 94, p);
+            c.drawText("单位：" + headUnit, LEFT, 108, p);
             p.setTextAlign(Paint.Align.RIGHT);
             c.drawText("共 " + rows.size() + " 条", RIGHT, 94, p);
             // 整册指纹：交给甲方存底的那一份，事后改了册子就会对不上
@@ -161,6 +168,24 @@ public class DailyReport {
         res.uri = pdf.write(ctx, name);
         res.file = pdf.file;
         return res;
+    }
+
+    /** 取记录里出现次数最多的项目（project=true）或单位，空串表示这些记录都没填 */
+    private static String dominant(List<RecordStore.Rec> rows, boolean project) {
+        java.util.HashMap<String, Integer> votes = new java.util.HashMap<>();
+        String best = "";
+        int bestN = 0;
+        for (RecordStore.Rec r : rows) {
+            String v = project ? blank(r.project) : blank(r.unit);
+            if (v.isEmpty()) continue;
+            int n = votes.containsKey(v) ? votes.get(v) + 1 : 1;
+            votes.put(v, n);
+            if (n > bestN) {
+                bestN = n;
+                best = v;
+            }
+        }
+        return best;
     }
 
     private static int pages(int rows) {

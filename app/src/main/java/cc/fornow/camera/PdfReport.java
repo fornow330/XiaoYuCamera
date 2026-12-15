@@ -82,6 +82,9 @@ public class PdfReport {
         String coverUnit = cfg.unit;
         int best = 0;
         java.util.HashMap<String, Integer> projVotes = new java.util.HashMap<>();
+        // 单位也按「出现最多的」取：原来每遇到一条就覆盖，最后一页的单位会顶掉整本的封面
+        java.util.HashMap<String, Integer> unitVotes = new java.util.HashMap<>();
+        int bestUnit = 0;
         long minTs = Long.MAX_VALUE, maxTs = 0L;
         for (Uri u : uris) {
             RecordStore.Rec r = recMap.get(nameOf(ctx, u));
@@ -94,7 +97,14 @@ public class PdfReport {
                     coverProj = r.project.trim();
                 }
             }
-            if (r.unit != null && !r.unit.trim().isEmpty()) coverUnit = r.unit.trim();
+            if (r.unit != null && !r.unit.trim().isEmpty()) {
+                int un = unitVotes.containsKey(r.unit.trim()) ? unitVotes.get(r.unit.trim()) + 1 : 1;
+                unitVotes.put(r.unit.trim(), un);
+                if (un > bestUnit) {
+                    bestUnit = un;
+                    coverUnit = r.unit.trim();
+                }
+            }
             if (r.ts > 0) {
                 minTs = Math.min(minTs, r.ts);
                 maxTs = Math.max(maxTs, r.ts);

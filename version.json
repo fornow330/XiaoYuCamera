@@ -1,8 +1,8 @@
 {
-  "versionCode": 385,
-  "versionName": "1.0.385",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.385.apk",
+  "versionCode": 386,
+  "versionName": "1.0.386",
+  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.386.apk",
   "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "notes": "1.0.385 修复\n- 天气不再瞎报「毛毛雨」：结合降水量、雨量、雪量、云量按温度自行判定晴/多云/阴/小雨/雪",
-  "changelog": "1.0.385 修复\n- 天气不再瞎报「毛毛雨」：结合降水量、雨量、雪量、云量按温度自行判定晴/多云/阴/小雨/雪"
+  "notes": "1.0.386 修复\n- 水印不再跨栏目顶替内容（内容空就空）\n- 考勤/执勤/自定义/时间/秒表/极简版式卡片底部空白修正\n- 日报与影像记录的页眉/封面按记录实际的项目、单位生成",
+  "changelog": "1.0.386 修复\n- 水印不再跨栏目顶替内容（内容空就空）\n- 考勤/执勤/自定义/时间/秒表/极简版式卡片底部空白修正\n- 日报与影像记录的页眉/封面按记录实际的项目、单位生成"
 }

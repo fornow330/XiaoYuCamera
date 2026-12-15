@@ -178,7 +178,7 @@ public class WatermarkTemplates {
         P.setTextSize(cs * 0.052f);
         P.setColor(Color.WHITE);
         String head = nz(cfg.project).trim();
-        if (head.isEmpty()) head = nz(cfg.content).trim().isEmpty() ? "工程记录" : cfg.content;
+        if (head.isEmpty()) head = "工程记录";   // 固定版式标题，不再拿别的栏目凑
         c.drawText(ell(P, head, r.width() - cs * 0.05f), r.left + cs * 0.026f,
                 r.top + topH * 0.62f, P);
 
@@ -247,20 +247,24 @@ public class WatermarkTemplates {
         String tpl = cfg.template == null ? WmConfig.TPL_ENGINEERING : cfg.template;
 
         switch (tpl) {
+            // 高度按绘制里真实的起始偏移 + 行距累加（原来的 1.75×3 行算法比实际画的多出 0.1cs，
+            // 卡片底下会白空一大截，看着像字体没对齐）
             case WmConfig.TPL_CLOCK:
-                m.totalH = cs * 0.15f * 1.15f + cs * 0.055f * 1.6f + cs * 0.055f * 1.6f + cs * 0.03f;
+                m.totalH = cs * (0.02f + 0.15f + 0.055f * 0.6f + 0.055f * 1.6f + 0.055f * 1.1f + 0.02f);
                 break;
             case WmConfig.TPL_ATTENDANCE:
-                m.totalH = cs * 0.115f + cs * 0.055f * 1.7f * 3 + cs * 0.05f;
+                m.totalH = cs * (0.02f + 0.10f + 0.055f * 0.55f + 0.055f * 1.7f
+                        + 0.055f * 1.7f + 0.042f * 1.1f + 0.022f);
                 break;
             case WmConfig.TPL_CUSTOM:
-                m.totalH = cs * 0.085f * 1.35f + cs * 0.052f * 1.7f * 2 + cs * 0.045f;
+                m.totalH = cs * (0.02f + 0.075f + 0.052f * 0.75f + 0.050f * 1.7f + 0.050f * 1.1f + 0.02f);
                 break;
             case WmConfig.TPL_DUTY:
-                m.totalH = cs * 0.105f + cs * 0.052f * 1.75f * 3 + cs * 0.03f;
+                m.totalH = cs * (0.105f + 0.012f + 0.052f + 0.052f * 0.75f
+                        + 0.052f * 1.75f + 0.052f * 1.1f + 0.018f);
                 break;
             case WmConfig.TPL_STOPWATCH:
-                m.totalH = cs * 0.11f * 1.25f + cs * 0.05f * 1.8f * 2 + cs * 0.03f;
+                m.totalH = cs * (0.018f + 0.10f + 0.05f * 0.7f + 0.05f * 1.8f + 0.048f * 1.1f + 0.02f);
                 break;
             case WmConfig.TPL_BANNER:
                 m.totalW = cs * 1.10f;
@@ -268,7 +272,7 @@ public class WatermarkTemplates {
                 break;
             case WmConfig.TPL_MINIMAL:
                 m.totalW = cs * 0.78f;
-                m.totalH = cs * 0.15f * 1.25f + cs * 0.048f * 1.7f + cs * 0.02f;
+                m.totalH = cs * (0.02f + 0.13f + 0.048f * 1.0f + 0.045f * 1.2f + 0.02f);
                 break;
             case WmConfig.TPL_BADGE:
                 m.totalW = cs * 0.86f;
@@ -473,8 +477,9 @@ public class WatermarkTemplates {
         P.setTypeface(BOLD);
         P.setTextSize(cs * 0.075f);
         y += (P.descent() - P.ascent());
-        String title = nz(cfg.project).trim().isEmpty() ? nz(cfg.content) : cfg.project;
-        if (nz(title).trim().isEmpty()) title = "施工记录";
+        // 只有版式自己的固定标题，不再用「施工内容」冒充项目名
+        String title = nz(cfg.project).trim();
+        if (title.isEmpty()) title = "施工记录";
         c.drawText(ell(P, title, r.width() - cs * 0.07f), x, y, P);
 
         P.setTypeface(NORMAL);
@@ -514,7 +519,8 @@ public class WatermarkTemplates {
         P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.052f);
         P.setColor(Color.WHITE);
-        String l1 = nz(cfg.content).trim().isEmpty() ? nz(cfg.area) : cfg.content;
+        // 施工内容为空就空着，别拿「施工区域」冒充，否则照片上印的和台账里填的不是一回事
+        String l1 = nz(cfg.content).trim();
         y += (P.descent() - P.ascent());
         c.drawText(ell(P, l1, r.width() - cs * 0.06f), x, y, P);
         y += cs * 0.052f * 0.75f;
@@ -547,7 +553,7 @@ public class WatermarkTemplates {
         P.setTextSize(cs * 0.048f);
         P.setColor(curAcc);
         y += cs * 0.05f * 0.7f;
-        String l1 = nz(cfg.content).trim().isEmpty() ? nz(cfg.area) : cfg.content;
+        String l1 = nz(cfg.content).trim();   // 空就空，不拿区域冒充
         c.drawText(ell(P, l1, r.width() - cs * 0.08f), x, y + P.descent() * 1.1f, P);
         y += cs * 0.05f * 1.8f;
         P.setColor(Color.WHITE);
