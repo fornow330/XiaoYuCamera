@@ -708,23 +708,28 @@ public class GalleryActivity extends Activity {
         }
         new AlertDialog.Builder(this)
                 .setTitle("删除 " + picked.size() + " 张照片？")
-                .setMessage("删掉后能从手机相册回收站找回 30 天，台账记录会同步清除。")
+                // 回收站只在 Android 11 以上、且相册开着回收站时才有；老系统删了就是真删
+                .setMessage("台账里这几条记录会一起删掉；Android 11 以上、相册开着回收站时还能找回。")
                 .setPositiveButton("删除", (d, w) -> {
                     final android.app.Activity act = this;
                     pool.execute(() -> {
                         if (isFinishing()) return;
+                        int gone = 0;
                         for (Uri u : picked) {
                             try {
-                                act.getContentResolver().delete(u, null, null);
+                                if (act.getContentResolver().delete(u, null, null) > 0) gone++;
                             } catch (Throwable ignored) { }
                         }
                         RecordStore.removeByNames(act, pnames);
+                        final int goneFinal = gone;
                         runOnUiThread(() -> {
                             if (isFinishing() || isDestroyed()) return;
                             lastReloadMs = 0;      // 这次必须真刷新，别被去抖挡掉
                             setSelectMode(false);
                             reload();
-                            toast("已删除 " + picked.size() + " 张");
+                            if (goneFinal == picked.size()) toast("已删除 " + goneFinal + " 张");
+                            else toast("删掉 " + goneFinal + " 张，另有 " + (picked.size() - goneFinal)
+                                    + " 张系统里已经没有了");
                         });
                     });
                 })
@@ -735,7 +740,8 @@ public class GalleryActivity extends Activity {
     private void confirmDelete(Uri uri) {
         new AlertDialog.Builder(this)
                 .setTitle("删除这张照片？")
-                .setMessage("只从手机相册里删掉，不影响已经归档到电脑上的。")
+                // 实际会同时把台账里这条记录删掉，原来写「不影响归档」会让人以为台账还在
+                .setMessage("照片和台账里的这条记录都会删掉；已经导出到电脑的 CSV/PDF 不受影响。")
                 .setPositiveButton("删除", (d, w) -> {
                     final String nm = nameOf(uri);
                     // 以前删除在主线程做跨进程调用，接着立刻 reload——删的动作还没落地，

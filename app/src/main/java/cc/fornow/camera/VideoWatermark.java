@@ -682,7 +682,7 @@ public class VideoWatermark {
         Uri outUri = publish(ctx, useFile, name);
         if (!useFile.equals(cacheFile)) useFile.delete();
         cacheFile.delete();
-        cb.onDone(true, "视频已保存：" + frames + " 帧，在 相片/小羽水印相机", outUri);
+        cb.onDone(true, "视频已保存：" + frames + " 帧，在 相册 · 小羽水印相机", outUri);
         } finally {
             // 中途出错也要把编解码器和封装器放掉，不然再来几次就抢不到编码器了
             if (enc != null) {

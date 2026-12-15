@@ -298,7 +298,7 @@ public class VideoWatermarkGlCpu {
             File f = cacheFile;
             cacheFile = null;
             f.delete();
-            cb.onDone(true, "视频已保存：" + frames + " 帧，在 相片/小羽水印相机", outUri);
+            cb.onDone(true, "视频已保存：" + frames + " 帧，在 相册 · 小羽水印相机", outUri);
         } finally {
             if (layer != null && !layer.isRecycled()) layer.recycle();
             if (rawBmp != null && !rawBmp.isRecycled()) rawBmp.recycle();

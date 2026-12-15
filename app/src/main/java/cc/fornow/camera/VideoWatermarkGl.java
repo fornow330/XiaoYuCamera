@@ -353,7 +353,7 @@ public class VideoWatermarkGl {
             File f = cacheFile;
             cacheFile = null;
             f.delete();
-            cb.onDone(true, "视频已保存：" + frames + " 帧，在 相片/小羽水印相机", outUri);
+            cb.onDone(true, "视频已保存：" + frames + " 帧，在 相册 · 小羽水印相机", outUri);
         } finally {
             // 中途抛异常时看门狗还在睡，不喊停就要多挂 15 秒才自己退出
             if (aliveOut != null) aliveOut[0] = false;

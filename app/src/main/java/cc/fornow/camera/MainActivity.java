@@ -2500,8 +2500,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 画面尺寸 + 水印文字内容做 SHA-256，取前 8 位当校验码 */
     private static String verifyOf(int w, int h, String timeText, WmConfig c) {
         try {
-            String raw = w + "x" + h + "|" + timeText + "|" + c.project + "|" + c.area + "|"
-                    + c.content + "|" + c.problem + "|" + c.unit;
+            // 必须和 RecordStore.computeCode 逐字一致：那边空字段当空串，这边直接拼会把 null 写成 "null"，
+            // 同一条记录两边算出来不同，台账就会把正常照片标成「已改动」
+            String raw = w + "x" + h + "|" + safe(timeText) + "|" + safe(c.project) + "|" + safe(c.area)
+                    + "|" + safe(c.content) + "|" + safe(c.problem) + "|" + safe(c.unit);
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
             byte[] d = md.digest(raw.getBytes("UTF-8"));
             StringBuilder sb = new StringBuilder("#");
@@ -2510,6 +2512,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         } catch (Throwable t) {
             return "";
         }
+    }
+
+    private static String safe(String s) {
+        return s == null ? "" : s;
     }
 
     /** 台账记录共用的字段填充 */
@@ -3138,7 +3144,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             main.post(() -> {
                 if (success) {
                     if (burstHeld) burstCount++;
-                    else toast("已保存到相册 · 我的图片/小羽水印相机");
+                    else toast("已保存到相册 · 相册 · 小羽水印相机");
                     loadLatestThumb();
                 }
             });
@@ -3234,7 +3240,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     // 连拍时每张都弹一句就看不见画面了，等松手统一报张数
                     if (!burstHeld) {
                         if (warnMsg != null) tip(warnMsg);
-                        else tip("已保存 · 我的图片/小羽水印相机");
+                        else tip("已保存 · 相册 · 小羽水印相机");
                     } else if (warnMsg != null) {
                         blurShots++;
                     }
