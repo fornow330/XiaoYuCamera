@@ -1,8 +1,8 @@
 {
-  "versionCode": 386,
-  "versionName": "1.0.386",
-  "downloadUrl": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.386.apk",
-  "backupUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "notes": "1.0.386 修复\n- 水印不再跨栏目顶替内容（内容空就空）\n- 考勤/执勤/自定义/时间/秒表/极简版式卡片底部空白修正\n- 日报与影像记录的页眉/封面按记录实际的项目、单位生成",
-  "changelog": "1.0.386 修复\n- 水印不再跨栏目顶替内容（内容空就空）\n- 考勤/执勤/自定义/时间/秒表/极简版式卡片底部空白修正\n- 日报与影像记录的页眉/封面按记录实际的项目、单位生成"
+  "code": 387,
+  "versionName": "1.0.387",
+  "url": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.387.apk",
+  "notes": "1) 台账详情：文字补录（无照片）记录不再显示「尺寸 0×0」，改为「照片：无（文字补录，台账/日报/CSV 都计入）」。\n2) 换 Logo 不再吃内存：自定义 Logo 保存时缩到 512 长边，读取按采样解码，避免大图 OOM。\n3) 项目条名称匹配加上施工区域，两个项目条同名同单位不同区域时不再张冠李戴。",
+  "changelog": "1) 台账详情：文字补录（无照片）记录不再显示「尺寸 0×0」，改为「照片：无（文字补录，台账/日报/CSV 都计入）」。\n2) 换 Logo 不再吃内存：自定义 Logo 保存时缩到 512 长边，读取按采样解码，避免大图 OOM。\n3) 项目条名称匹配加上施工区域，两个项目条同名同单位不同区域时不再张冠李戴。",
+  "size": 1197474
 }

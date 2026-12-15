@@ -581,8 +581,14 @@ public class RecordListActivity extends Activity {
             sb.append("（台账文字已改，与照片上印的不一致）");
         }
         sb.append('\n');
-        sb.append("文件：").append(raw(r.file)).append('\n');
-        sb.append("尺寸：").append(r.w).append("×").append(r.h);
+        // 文字补录没有照片：以前这里印「文件：（空）+ 尺寸：0×0」，看着像照片坏了，
+        // 其实是补录本来就没有图，直接说明清楚
+        if (r.w > 0 && r.h > 0) {
+            sb.append("文件：").append(raw(r.file)).append('\n');
+            sb.append("尺寸：").append(r.w).append("×").append(r.h);
+        } else {
+            sb.append("照片：无（文字补录，台账/日报/CSV 都计入）");
+        }
         new AlertDialog.Builder(this)
                 .setTitle("记录详情")
                 .setMessage(sb.toString())

@@ -84,6 +84,12 @@ public class ProjectStore {
     }
 
     public static String currentName(Context c, WmConfig cfg) {
+        // 两个项目条同名同单位、只是施工区域不同时，只比项目名+单位会返回错的那一条的名字，
+        // 编辑页顶上显示的项目条就张冠李戴了
+        for (P p : load(c)) {
+            if (eq(p.project, cfg.project) && eq(p.unit, cfg.unit) && eq(p.area, cfg.area)) return p.name;
+        }
+        // 区域也对不上就算了（手工改过区域的情况），退回只比项目+单位
         for (P p : load(c)) {
             if (eq(p.project, cfg.project) && eq(p.unit, cfg.unit)) return p.name;
         }
