@@ -56,7 +56,9 @@ public class WmStyleStore {
                         .put("posY", posY)
                         .put("opacity", opacity)
                         .put("colorPrimary", colorPrimary)
-                        .put("colorAccent", colorAccent);
+                        .put("colorAccent", colorAccent)
+                        // 导出/导入走这条路：不带这个标记，导入时宽度 ≤33% 的样式会被当成老版本一律拉回 32%
+                        .put("w32", true);
             } catch (Throwable ignored) {
             }
             return o;

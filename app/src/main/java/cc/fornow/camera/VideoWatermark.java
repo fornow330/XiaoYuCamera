@@ -255,7 +255,10 @@ public class VideoWatermark {
             while (true) {
                 int size = ex.readSampleData(buf, 0);
                 if (size < 0) break;
-                bi.set(0, size, ex.getSampleTime(), 0);
+                // 关键帧标记必须带上：全写 0 等于告诉播放器「没有可跳转的帧」，拖进度条就黑屏
+                bi.set(0, size, ex.getSampleTime(),
+                        (ex.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0
+                                ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
                 mx.writeSampleData(outTrack, buf, bi);
                 ex.advance();
             }

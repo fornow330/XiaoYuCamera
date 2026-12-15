@@ -55,7 +55,9 @@ public class ShotCheck {
                 }
             }
             double lapVar = lapCount == 0 ? 0 : lapSum / lapCount;
-            if (lapVar < 7.5) return "这张看着有点糊，走动时容易这样，建议补拍一张";
+            // 只按边缘能量判断会误报：对着灰墙、白板、电脑屏幕拍时本来就没边缘，
+            // 画面里明明有对比（std 不低）却没有一点边缘能量，才是真的糊
+            if (lapVar < 4.0 && std > 25) return "这张看着有点糊，走动时容易这样，建议补拍一张";
         } catch (Throwable ignored) {
         } finally {
             if (small != null && small != src) small.recycle();

@@ -67,6 +67,7 @@ public class VideoWatermarkGl {
         MediaExtractor ex = new MediaExtractor();
         MediaCodec dec = null, enc = null;
         MediaMuxer mux = null;
+        boolean[] aliveOut = null;
         Surface decSurface = null;
         SurfaceTexture st = null;
         Egl egl = null;
@@ -94,6 +95,8 @@ public class VideoWatermarkGl {
             int sh = vf.getInteger(MediaFormat.KEY_HEIGHT);
             int rot = vf.containsKey(MediaFormat.KEY_ROTATION) ? vf.getInteger(MediaFormat.KEY_ROTATION) : 0;
             long durUs = vf.containsKey(MediaFormat.KEY_DURATION) ? vf.getLong(MediaFormat.KEY_DURATION) : 0;
+            // 水印上的时间要跟画面走；以前这里直接取当前钟点，同一条视频两条路径出来的时间能差几分钟
+            long baseWall = VideoWatermark.videoStartMs(ctx, src, durUs);
 
             float scale = Math.min(1f, 1280f / (float) Math.max(sw, sh));
             int outW = Math.max(2, even((int) (sw * scale)));
@@ -189,6 +192,7 @@ public class VideoWatermarkGl {
             final MediaCodec decRef = dec;
             final MediaCodec encRef = enc;
             final boolean[] alive = {true};
+            aliveOut = alive;
             final Thread watchdog = new Thread(() -> {
                 while (alive[0]) {
                     try {
@@ -248,7 +252,8 @@ public class VideoWatermarkGl {
                         long stamp = info.presentationTimeUs / 1_000_000L;
                         if (stamp != lastStamp) {
                             lastStamp = stamp;
-                            lastText = VideoWatermark.videoStamp(System.currentTimeMillis());
+                            lastText = VideoWatermark.videoStamp(
+                                    baseWall + info.presentationTimeUs / 1000L);
                         }
                         if (wmLayer == null) {
                             wmLayer = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
@@ -350,6 +355,8 @@ public class VideoWatermarkGl {
             f.delete();
             cb.onDone(true, "视频已保存：" + frames + " 帧，在 相片/小羽水印相机", outUri);
         } finally {
+            // 中途抛异常时看门狗还在睡，不喊停就要多挂 15 秒才自己退出
+            if (aliveOut != null) aliveOut[0] = false;
             if (wmLayer != null && !wmLayer.isRecycled()) wmLayer.recycle();
             if (st != null) st.release();
             if (decSurface != null) decSurface.release();
