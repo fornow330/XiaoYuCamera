@@ -434,10 +434,15 @@ public class RecordListActivity extends Activity {
         note.setPadding(0, d(8), 0, 0);
         box.addView(note);
 
-        new AlertDialog.Builder(this)
+        // 校验不通过时只提示、不关闭弹窗：以前点「登记」直接关掉对话框，刚填的字全没了，得重来一遍
+        final android.app.AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle("文字补录")
                 .setView(new android.widget.ScrollView(this) {{ addView(box); }})
-                .setPositiveButton("登记", (d, w) -> {
+                .setPositiveButton("登记", null)
+                .setNegativeButton("取消", null)
+                .create();
+        dlg.setOnShowListener(shown -> dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
                     String area = eArea.getText().toString().trim();
                     String content = eContent.getText().toString().trim();
                     if (area.isEmpty() && content.isEmpty()) {
@@ -478,9 +483,9 @@ public class RecordListActivity extends Activity {
                     } else {
                         load();
                     }
-                })
-                .setNegativeButton("取消", null)
-                .show();
+                    dlg.dismiss();
+                }));
+        dlg.show();
     }
 
     /** 长按一条：看详情 / 改记录 / 打开照片 */
@@ -517,14 +522,26 @@ public class RecordListActivity extends Activity {
         note.setPadding(0, d(8), 0, 0);
         box.addView(note);
 
-        new AlertDialog.Builder(this)
+        // 同样：改成空值或没写成功都不关窗，别让用户白填一遍
+        final android.app.AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle("修改记录")
                 .setView(new android.widget.ScrollView(this) {{ addView(box); }})
-                .setPositiveButton("保存", (d, w) -> {
+                .setPositiveButton("保存", null)
+                .setNegativeButton("取消", null)
+                .create();
+        dlg.setOnShowListener(shown -> dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
                     String oa = src.area, oc = src.content, op = src.problem;
                     src.area = eArea.getText().toString().trim();
                     src.content = eContent.getText().toString().trim();
                     src.problem = eProblem.getText().toString().trim();
+                    if (src.area.isEmpty() && src.content.isEmpty()) {
+                        src.area = oa;
+                        src.content = oc;
+                        src.problem = op;
+                        toast("区域和内容至少要留一个，不然这条记录就认不出是什么了");
+                        return;
+                    }
                     if (RecordStore.update(this, src)) {
                         toast("已改，台账/导出/日报都按新内容");
                         // 条目数没变、时间也没变，只要重算一遍筛选，不用把整本台账重读一遍
@@ -541,9 +558,9 @@ public class RecordListActivity extends Activity {
                         src.problem = op;
                         toast("这条记录已经找不到了");
                     }
-                })
-                .setNegativeButton("取消", null)
-                .show();
+                    dlg.dismiss();
+                }));
+        dlg.show();
     }
 
     private android.widget.EditText field(LinearLayout box, String label, String value) {
