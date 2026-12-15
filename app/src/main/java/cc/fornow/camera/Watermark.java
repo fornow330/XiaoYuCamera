@@ -373,9 +373,16 @@ public class Watermark {
             vp3.setTextSize(Math.max(cs * 0.030f, 11f));
             vp3.setTextAlign(Paint.Align.RIGHT);
             vp3.setAlpha(0xCC);
-            vp3.setColor(0xFF5A6270);
-            float vy = top + m.headerH + m.bodyH - cs * 0.008f - vp3.descent();
-            canvas.drawText(cfg.verifyCode, left + cs - cs * 0.014f, vy, vp3);
+            // 有页眉时印进页眉右下角：放主体右下会压住最后一行栏目文字，拍出来看着像串行
+            if (m.headerH > 0) {
+                vp3.setColor(0xFFFFFFFF);
+                float vy = top + (m.headerH - (vp3.descent() - vp3.ascent())) / 2f - vp3.ascent();
+                canvas.drawText(cfg.verifyCode, left + cs - cs * 0.030f, vy, vp3);
+            } else {
+                vp3.setColor(0xFF5A6270);
+                float vy = top + m.bodyH - cs * 0.008f - vp3.descent();
+                canvas.drawText(cfg.verifyCode, left + cs - cs * 0.014f, vy, vp3);
+            }
             vp3.setTextSize(oldSize);
             vp3.setTextAlign(Paint.Align.LEFT);
             vp3.setAlpha(255);

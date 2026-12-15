@@ -2642,7 +2642,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             return;
         }
         if (savingCount.get() >= 2) {
-            tip("前两张还在存，稍等半秒");
+            // 存盘要写水印 + 压缩 + 入相册，慢的时候不止半秒，别写死时间
+            tip("前两张还在存，等这一张落盘再按");
             return;
         }
         vibrateTap();

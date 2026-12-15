@@ -26,8 +26,12 @@ public class ReportMeta {
                 .apply();
     }
 
-    /** 报告编号：XY-日期-张数，够用且可追溯 */
-    public static String serial(String date, int count) {
-        return "XY-" + date + "-" + (count < 10 ? "0" + count : String.valueOf(count));
+    /**
+     * 报告编号：XY-日期-时分-张数。
+     * 原来只有日期+张数，同一天选同样张数做两本，编号会一模一样，甲方拿两本册子没法区分哪本是哪本。
+     */
+    public static String serial(String date, String hhmm, int count) {
+        return "XY-" + date + "-" + hhmm + "-"
+                + (count < 10 ? "0" + count : String.valueOf(count));
     }
 }

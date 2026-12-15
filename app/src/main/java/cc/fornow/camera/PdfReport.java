@@ -126,7 +126,10 @@ public class PdfReport {
         y += 32;
         label(cv, p, "记录区间", range, y);
         y += 32;
-        label(cv, p, "报告编号", ReportMeta.serial(day.format(new Date()).replace("-", ""), uris.size()), y);
+        label(cv, p, "报告编号", ReportMeta.serial(
+                new SimpleDateFormat("yyyyMMdd", Locale.CHINA).format(new Date()),
+                new SimpleDateFormat("HHmm", Locale.CHINA).format(new Date()),
+                uris.size()), y);
         y += 46;
 
         p.setColor(0xFF8A919E);
