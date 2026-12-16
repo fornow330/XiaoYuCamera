@@ -154,7 +154,9 @@ public class WmLayerView extends View {
     }
 
     /** 复用格式化器，按秒缓存，拖动时不再每帧新建一个 SimpleDateFormat */
-    private static final java.text.SimpleDateFormat TIME_FMT =
+    // 每个 View 自己一份，别再 static 共享：SimpleDateFormat 不是线程安全的，
+    // 以后谁在后台线程读一下时间文本，就会撞出乱七八糟的日期
+    private final java.text.SimpleDateFormat TIME_FMT =
             new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US);
     private String timeTextCache;
     private long timeTextStamp = Long.MIN_VALUE;

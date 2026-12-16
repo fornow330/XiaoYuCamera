@@ -126,7 +126,8 @@ public class PhotoPreviewView extends WmLayerView {
     }
 
     /** 格式化器很贵，曾经每帧 new 一个，拖动水印时白烧 CPU；这里复用并按秒缓存结果 */
-    private static final java.text.SimpleDateFormat TIME_FMT =
+    // 同上：预览视图自己一份，不共享 static 格式化器
+    private final java.text.SimpleDateFormat TIME_FMT =
             new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US);
     private String timeTextCache;
     private long timeTextStamp = Long.MIN_VALUE;

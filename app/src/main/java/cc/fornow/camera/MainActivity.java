@@ -74,6 +74,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 正在烧水印+写盘的张数：超过 3 张就先不让拍，免得连拍把内存堆爆 */
     private final java.util.concurrent.atomic.AtomicInteger savingCount =
             new java.util.concurrent.atomic.AtomicInteger();
+    /** 加图页「保存到相册」是否正在保存：连点会存出好几张、台账也记好几条 */
+    private final java.util.concurrent.atomic.AtomicBoolean addSaving =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
     /** 单次拍照的兜底定时器：相机回调没回来也不会把快门永久锁死 */
     private Runnable shotGuard;
     /** 更新检查单独一条线程，避免 6 秒超时卡住拍照保存 */
@@ -2564,8 +2567,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
         int cut = p.indexOf('（');
         if (cut < 0) cut = p.indexOf('(');
         String shortName = cut > 0 ? p.substring(0, cut) : p;
-        shortName = shortName.replaceAll("[\\/:*?\"<>|]", "").trim();
-        if (shortName.length() > 14) shortName = shortName.substring(0, 14);
+        // 换行/制表符也得去掉：目录名里夹着换行，相册里那一条看着就是空白
+        shortName = shortName.replaceAll("[\\/:*?\"<>|\\r\\n\\t]", "").trim();
+        // 按码点截断：直接 substring 会把 emoji 这类代理对劈成半个字符，目录名变乱码
+        if (shortName.codePointCount(0, shortName.length()) > 14) {
+            shortName = shortName.substring(0, shortName.offsetByCodePoints(0, 14));
+        }
         subDirCache = shortName;
         return shortName;
     }
@@ -3114,6 +3121,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
             toast("先选一张照片");
             return;
         }
+        if (!addSaving.compareAndSet(false, true)) {
+            toast("上一张还在保存，等它落盘再点");
+            return;
+        }
         final Date t = photoView.time != null ? photoView.time : new Date();
         // 文件名跟着水印上的时间走，改了时间相册里排序才对得上
         String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(t) + ".jpg";
@@ -3175,6 +3186,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
           } catch (Throwable err) {
             final String msg = err.getMessage();
             main.post(() -> toast("保存失败：" + (msg == null ? err.getClass().getSimpleName() : msg)));
+          } finally {
+            // 无论成功失败都要放开，否则一次失败之后「保存到相册」永远提示上一张还在存
+            addSaving.set(false);
           }
         });
     }
