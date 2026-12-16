@@ -177,7 +177,6 @@ public class WeatherFetcher {
         } else if (cloud >= 0f) {
             if (cloud <= 15f) word = "晴";
             else if (cloud <= 55f) word = "多云";
-            else if (cloud <= 85f) word = "阴";
             else word = "阴";
         } else {
             word = desc(code);   // 拿不到云量就退回老办法

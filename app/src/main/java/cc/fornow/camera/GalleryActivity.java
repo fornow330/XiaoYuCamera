@@ -675,10 +675,7 @@ public class GalleryActivity extends Activity {
         else sel.add(key);
         updateSelTitle();
         if (adapter != null) adapter.notifyDataSetChanged();
-        if (sel.isEmpty()) {
-            // 一个都没选就退出，免得空着
-            return;
-        }
+        // 全取消后仍留在选择模式、标题显示「选择照片」：这符合大多数相册的操作习惯
     }
 
     private void updateSelTitle() {

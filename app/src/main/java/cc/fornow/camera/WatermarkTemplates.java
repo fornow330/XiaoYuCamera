@@ -110,20 +110,34 @@ public class WatermarkTemplates {
         P.setStyle(Paint.Style.FILL);
         P.setTypeface(BOLD);
         P.setTextSize(cs * 0.13f);
-        P.setColor(curPrim);
-        P.setShadowLayer(cs * 0.012f, 0, cs * 0.008f, 0xCC000000);
+        // 极简没有底框，字直接压在照片上：浅色背景配白字、深色背景配深字都会糊成一片。
+        // 只加一层投影不够，这里按主色亮度换成真正的描边（先描一圈对比色再填字）
+        int pr = (curPrim >> 16) & 0xFF, pg = (curPrim >> 8) & 0xFF, pb = curPrim & 0xFF;
+        float lum = (0.299f * pr + 0.587f * pg + 0.114f * pb) / 255f;
+        int outline = lum > 0.6f ? 0xE6000000 : 0xE6FFFFFF;
         y += (P.descent() - P.ascent());
+        P.setStyle(Paint.Style.STROKE);
+        P.setStrokeWidth(cs * 0.0045f);
+        P.setColor(outline);
+        c.drawText(tTime, x, y, P);
+        P.setStyle(Paint.Style.FILL);
+        P.setColor(curPrim);
         c.drawText(tTime, x, y, P);
 
-        P.clearShadowLayer();
         P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.045f);
-        P.setColor(0xFFE8EAEE);
-        P.setShadowLayer(cs * 0.008f, 0, cs * 0.005f, 0xCC000000);
         y += cs * 0.048f * 1.0f;
+        // 地点行同理：先描边再填字，雪地/白墙这类浅背景上也认得出来
         String l = (tDate + "  " + nz(cfg.loc)).trim();
-        c.drawText(ell(P, l, r.width() - cs * 0.04f), x, y + P.descent() * 1.2f, P);
-        P.clearShadowLayer();
+        String ls = ell(P, l, r.width() - cs * 0.04f);
+        float ly = y + P.descent() * 1.2f;
+        P.setStyle(Paint.Style.STROKE);
+        P.setStrokeWidth(cs * 0.0028f);
+        P.setColor(0xE6000000);
+        c.drawText(ls, x, ly, P);
+        P.setStyle(Paint.Style.FILL);
+        P.setColor(0xFFE8EAEE);
+        c.drawText(ls, x, ly, P);
     }
 
     /** 徽章：左侧黄色圆章 + 右侧时间/地点白字 */
