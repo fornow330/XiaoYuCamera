@@ -650,7 +650,7 @@ public class RecordListActivity extends Activity {
                                 .format(new Date()) + ".csv");
                 msg = "已导出 " + n + " 条 · 下载/小羽水印相机";
             } catch (Throwable t) {
-                msg = "导出失败：" + t.getMessage();
+                msg = "导出失败：" + UiKit.err(t);
             }
             final String m = msg;
             runOnUiThread(() -> {

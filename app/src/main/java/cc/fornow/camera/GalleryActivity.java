@@ -428,7 +428,9 @@ public class GalleryActivity extends Activity {
                         : "日报已生成：" + r.rows + " 条，整册指纹 " + print;
                 ok = true;
             } catch (Throwable t) {
-                msg = "生成失败：" + t.getMessage();
+                // getMessage 为 null 时以前弹「生成失败：null」，看着像程序坏了
+                msg = "生成失败：" + (t.getMessage() == null
+                        ? t.getClass().getSimpleName() : t.getMessage());
             }
             final String m = msg;
             final boolean done = ok;
@@ -585,7 +587,8 @@ public class GalleryActivity extends Activity {
                 out = r.uri;
                 msg = "报告已生成：" + r.pages + " 页，在 下载/小羽水印相机";
             } catch (Throwable t) {
-                msg = "生成失败：" + t.getMessage();
+                msg = "生成失败：" + (t.getMessage() == null
+                        ? t.getClass().getSimpleName() : t.getMessage());
             }
             final String m = msg;
             final Uri u = out;

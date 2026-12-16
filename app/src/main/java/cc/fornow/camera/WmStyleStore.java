@@ -672,6 +672,8 @@ public class WmStyleStore {
 
     /** 改了栏目（增删/排序/改名/开关）后，把栏目表同步回当前样式 */
     public static void updateRows(Context ctx, WmConfig cfg) {
+        // 没归属任何样式（样式被删掉、或刚恢复默认）就只存在 cfg 里，别凭空补建一条
+        if (cfg.styleName == null || cfg.styleName.trim().isEmpty()) return;
         List<Style> list = load(ctx);
         Style s = find(list, cfg.styleName);
         if (s == null) {

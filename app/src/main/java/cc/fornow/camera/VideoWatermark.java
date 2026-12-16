@@ -61,21 +61,21 @@ public class VideoWatermark {
             return;
         } catch (Throwable t) {
             if (cancel != null && cancel.get()) {
-                cb.onDone(false, "视频加水印失败：" + t.getMessage(), null);
+                cb.onDone(false, "视频加水印失败：" + UiKit.err(t), null);
                 return;
             }
             first = t;
-            lastFail = "CPU 路径 → " + t.getMessage();
+            lastFail = "CPU 路径 → " + UiKit.err(t);
         }
         try {
             VideoWatermarkGlCpu.run(ctx, src, cfg, cancel, cb);
             return;
         } catch (Throwable t2) {
             if (cancel != null && cancel.get()) {
-                cb.onDone(false, "视频加水印失败：" + t2.getMessage(), null);
+                cb.onDone(false, "视频加水印失败：" + UiKit.err(t2), null);
                 return;
             }
-            lastFail = lastFail + " ；Surface 路径 → " + t2.getMessage();
+            lastFail = lastFail + " ；Surface 路径 → " + UiKit.err(t2);
         }
         String keep = salvage(ctx, src, cfg);
         cb.onDone(false, "视频加水印失败：" + lastFail + keep, null);

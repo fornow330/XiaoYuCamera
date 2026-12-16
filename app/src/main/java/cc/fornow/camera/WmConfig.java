@@ -105,8 +105,13 @@ public class WmConfig {
         return template == null || TPL_ENGINEERING.equals(template);
     }
 
-    /** 当前使用的样式方案名 */
+    /** 当前使用的样式方案名；空串表示这套设置不属于任何已存样式（被删掉或刚恢复默认） */
     public String styleName = "工程记录";
+
+    /** 界面上显示用的样式名：没归属任何样式时显示「自定义」，别让标题栏空一块 */
+    public String styleLabel() {
+        return styleName == null || styleName.trim().isEmpty() ? "自定义" : styleName.trim();
+    }
 
     public boolean showLogo = true;
     public boolean showProject = true;

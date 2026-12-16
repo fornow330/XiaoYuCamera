@@ -224,7 +224,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void refreshCamHint() {
         if (camHint == null) return;
-        camHint.setText(cfg.styleName);
+        camHint.setText(cfg.styleLabel());
     }
 
     @Override
@@ -425,7 +425,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         });
         // 单击标题 = 关于/隐私说明：数据去向写得明明白白，也方便上架时核验
         t1.setOnClickListener(v -> showAbout());
-        camHint = UiKit.text(this, cfg.styleName, 12, 0xCCFFFFFF, false);
+        camHint = UiKit.text(this, cfg.styleLabel(), 12, 0xCCFFFFFF, false);
         camHint.setPadding(d(6), d(4), d(6), d(4));
         camHint.setOnClickListener(v -> showStylePicker());
         topBar.addView(camHint);
@@ -2357,12 +2357,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
                         tip("相机正忙，正在重试…");
                     } else {
                         camRetry = 0;
-                        toast("相机启动失败：" + t.getMessage());
+                        toast("相机启动失败：" + UiKit.err(t));
                     }
                 }
             }, command -> runOnUiThread(command));
         } catch (Throwable t) {
-            toast("相机初始化失败：" + t.getMessage());
+            toast("相机初始化失败：" + UiKit.err(t));
         }
     }
 
@@ -2636,7 +2636,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (!burstHeld) return;
         burstHeld = false;
         main.removeCallbacks(burstTick);
-        if (camHint != null) camHint.setText(cfg.styleName);
+        if (camHint != null) camHint.setText(cfg.styleLabel());
         burstCount = 0;
         blurShots = 0;
     }
@@ -2645,7 +2645,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (!burstHeld) return;
         burstHeld = false;
         main.removeCallbacks(burstTick);
-        if (camHint != null) camHint.setText(cfg.styleName);
+        if (camHint != null) camHint.setText(cfg.styleLabel());
         if (burstCount > 1) {
             tip("已连拍 " + burstCount + " 张"
                     + (blurShots > 0 ? "，其中 " + blurShots + " 张可能糊了" : ""));
@@ -2727,7 +2727,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 main.post(() -> {
                     if (shutter != null) shutter.setBtnEnabled(true);
                     // 连拍时别一句话刷十遍
-                    if (!burstHeld) tip("拍照失败：" + exception.getMessage());
+                    if (!burstHeld) tip("拍照失败：" + UiKit.err(exception));
                 });
             }
         });
@@ -2747,7 +2747,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         try {
             startActivityForResult(i, REQ_PICK);
         } catch (Throwable t) {
-            toast("打不开相册选择器：" + t.getMessage());
+            toast("打不开相册选择器：" + UiKit.err(t));
         }
     }
 
@@ -2760,7 +2760,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         try {
             startActivityForResult(i, REQ_BATCH);
         } catch (Throwable t) {
-            toast("打不开相册选择器：" + t.getMessage());
+            toast("打不开相册选择器：" + UiKit.err(t));
         }
     }
 
@@ -2772,7 +2772,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         try {
             startActivityForResult(i, REQ_VIDEO);
         } catch (Throwable t) {
-            toast("打不开视频选择器：" + t.getMessage());
+            toast("打不开视频选择器：" + UiKit.err(t));
         }
     }
 
@@ -3147,7 +3147,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 ok = savedUri != null;
             } catch (Throwable e) {
                 final String msg = e.getMessage();
-                main.post(() -> toast("保存失败：" + msg));
+                main.post(() -> toast("保存失败：" + (msg == null ? "写入相册出错" : msg)));
             } finally {
                 mutable.recycle();
             }
@@ -3235,7 +3235,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     ok = camSavedUri != null;
                 } catch (Throwable t) {
                     final String msg = t.getMessage();
-                    main.post(() -> toast("保存失败：" + msg));
+                    main.post(() -> toast("保存失败：" + (msg == null ? "写入相册出错" : msg)));
                 }
                 mutable.recycle();
             }

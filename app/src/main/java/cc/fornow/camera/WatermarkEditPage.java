@@ -177,7 +177,7 @@ public class WatermarkEditPage extends LinearLayout {
                     cfg.template = WmConfig.TPL_ENGINEERING;
                     cfg.colorPrimary = 0;
                     cfg.colorAccent = 0;
-                    cfg.styleName = "自定义";
+                    cfg.styleName = "";
                     cfg.resetLayout();
                     LogoStore.reset(ctx);
                     cfg.save(ctx);
@@ -576,7 +576,10 @@ public class WatermarkEditPage extends LinearLayout {
                 .setNegativeButton("取消", null)
                 .setPositiveButton("删除", (dd, w) -> {
                     WmStyleStore.remove(ctx, name);
-                    if (name.equals(cfg.styleName)) cfg.styleName = "自定义";
+                    // 置空表示「这套设置不再归属任何样式」。以前写死「自定义」，删了之后
+                    // 一改栏目 updateRows 又按这个名字补建一条，看着像删不掉；
+                    // 而且用户自己存过叫「自定义」的样式时还会被顺手改写
+                    if (name.equals(cfg.styleName)) cfg.styleName = "";
                     cfg.save(ctx);
                     rebuildList();
                     UiKit.hint(ctx, "已删除「" + name + "」" );

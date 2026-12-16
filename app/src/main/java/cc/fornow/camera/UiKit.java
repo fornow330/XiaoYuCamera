@@ -159,4 +159,11 @@ public class UiKit {
         host.addView(t, lp);
         return t;
     }
+
+    /** 异常转给用户看的一句话：绝不让「xxx失败：null」这种看着像程序坏了的提示露出来 */
+    public static String err(Throwable t) {
+        if (t == null) return "未知错误";
+        String m = t.getMessage();
+        return m == null || m.trim().isEmpty() ? t.getClass().getSimpleName() : m.trim();
+    }
 }
