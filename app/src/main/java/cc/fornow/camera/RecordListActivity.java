@@ -591,7 +591,12 @@ public class RecordListActivity extends Activity {
         sb.append("问题：").append(raw(r.problem)).append('\n');
         sb.append("地点：").append(raw(r.loc)).append('\n');
         sb.append("天气：").append(raw(r.weather)).append('\n');
-        sb.append("校验码：").append(RecordStore.code(r));
+        // 来源一眼能分清是拍的、从相册加的，还是纯文字补录的，对账时省得猜
+        sb.append("来源：").append("manual".equals(r.src) ? "文字补录"
+                : "add".equals(r.src) ? "相册图片加水印" : "相机拍摄").append('\n');
+        // 补录没有照片，码本来就是空的（尺寸+文字才算出码），直接留白会让人以为码丢了
+        String code = RecordStore.code(r);
+        sb.append("校验码：").append(code.isEmpty() ? "无（文字补录没有照片指纹）" : code);
         if (!RecordStore.consistent(r)) {
             // 校验码是拍照时按当时的水印文字算的。之后在台账里改过区域/内容/问题，
             // 照片上印的还是老文字，两边就对不上了——这里说清楚，别让甲方验码时一头雾水
