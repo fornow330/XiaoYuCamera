@@ -830,8 +830,9 @@ public class WatermarkEditPage extends LinearLayout {
                         et.setSelection(text.length());
                         WeatherFetcher.markFetched(ctx);
                     } else {
-                        et.setText("");
-                        UiKit.hint(ctx, "这次没取到天气，先手动填吧" );
+                        // 不再顺手清空：用户可能已经手填了天气，一次取失败就把内容抹掉，
+                        // 还得重新敲一遍。保留原来的文字，只提示这次没取到
+                        UiKit.hint(ctx, "这次没取到天气，原来填的保留着，可以手动改" );
                     }
                 });
             });
@@ -912,6 +913,13 @@ public class WatermarkEditPage extends LinearLayout {
                         return;
                     }
                     java.util.List<ProjectStore.P> list = ProjectStore.load(ctx);
+                    // 同名项目会在切换菜单和删除菜单里出现两条一模一样的条目，切哪个都对不上
+                    for (ProjectStore.P p : list) {
+                        if (p != null && p.name != null && p.name.trim().equals(name)) {
+                            UiKit.hint(ctx, "已经有叫「" + name + "」的项目了，换个名字" );
+                            return;
+                        }
+                    }
                     list.add(ProjectStore.fromConfig(cfg, name));
                     ProjectStore.save(ctx, list);
                     rebuildList();
