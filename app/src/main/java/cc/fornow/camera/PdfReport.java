@@ -136,12 +136,19 @@ public class PdfReport {
         p.setTextSize(10);
         cv.drawText("照片数量：" + uris.size() + " 张", 56, y, p);
         cv.drawText("生成时间：" + now.format(new Date()), 56, y + 18, p);
-        cv.drawText("生成工具：小羽水印相机 · 照片页脚含 SHA-256 校验码，可回溯真伪", 56, y + 36, p);
+        // 只有真会印码的版式才这么写：极简/拼图等版式照片上本来没有码，
+        // 封面还写「页脚含校验码」，甲方拿着册子去照片上找，找不到就说我们造假
+        boolean hasCode = WmConfig.printsVerify(cfg);
+        cv.drawText(hasCode
+                ? "生成工具：小羽水印相机 · 照片页脚含 SHA-256 校验码，可回溯真伪"
+                : "生成工具：小羽水印相机 · 照片含拍摄时间与项目信息，可与本册逐条对应", 56, y + 36, p);
 
         p.setColor(0xFFE9EBEE);
         cv.drawRect(56, H - 90, W - 56, H - 89, p);
         p.setColor(0xFF8A919E);
-        cv.drawText("页脚校验码格式：#XXXXXXXX（画面尺寸 + 水印文字内容的 SHA-256 前 4 字节）",
+        cv.drawText(hasCode
+                ? "页脚校验码格式：#XXXXXXXX（画面尺寸 + 水印文字内容的 SHA-256 前 4 字节）"
+                : "说明：本册照片所用版式不在照片上印校验码，逐条核对以台账/日报的校验码为准",
                 56, H - 68, p);
         doc.finishPage(cover);
 
@@ -161,11 +168,14 @@ public class PdfReport {
             String nm = names.get(i);
             // 每张照片用自己的台账记录，没记录才退回当前配置
             RecordStore.Rec rec = recMap.get(nm == null ? "" : nm);
-            String rProj = rec != null && !rec.project.isEmpty() ? rec.project : cfg.project;
-            String rUnit = rec != null && !rec.unit.isEmpty() ? rec.unit : cfg.unit;
-            String rArea = rec != null && !rec.area.isEmpty() ? rec.area : cfg.area;
-            String rContent = rec != null && !rec.content.isEmpty() ? rec.content : cfg.content;
-            String rProblem = rec != null ? rec.problem : cfg.problem;
+            // 台账记录里的字段理论上都是 ""，但手工改过的台账/老版本留下的 json 可能给 null，
+            // 这里统一判空回退，免得整本册子死在一次 isEmpty 的 NPE 上
+            String rProj = nv(rec == null ? null : rec.project, cfg.project);
+            String rUnit = nv(rec == null ? null : rec.unit, cfg.unit);
+            String rArea = nv(rec == null ? null : rec.area, cfg.area);
+            String rContent = nv(rec == null ? null : rec.content, cfg.content);
+            // 检查问题「没有」是真实信息，就不再退回当前配置
+            String rProblem = rec == null ? nz(cfg.problem) : nz(rec.problem);
 
             p.setFakeBoldText(true);
             p.setColor(0xFF17181A);
@@ -208,9 +218,9 @@ public class PdfReport {
             row(c2, p, "施工内容", rContent, ty, 595 - 112);
             ty += 20;
             row(c2, p, "检查问题", rProblem, ty, 595 - 112);
-            if (rec != null && !rec.verify.isEmpty()) {
+            if (rec != null && !nz(rec.verify).isEmpty()) {
                 ty += 20;
-                row(c2, p, "校验码", rec.verify, ty, 595 - 112);
+                row(c2, p, "校验码", nz(rec.verify), ty, 595 - 112);
             }
 
             p.setColor(0xFF8A919E);
@@ -298,6 +308,15 @@ public class PdfReport {
     }
 
     /** 一次查出这批照片的显示名与拍摄时间（逐页查太慢） */
+    /** 台账值优先，空（含 null）才退回当前配置 */
+    private static String nv(String fromRec, String fallback) {
+        return fromRec == null || fromRec.isEmpty() ? nz(fallback) : fromRec;
+    }
+
+    private static String nz(String v) {
+        return v == null ? "" : v;
+    }
+
     private static void fillMeta(Context ctx, List<Uri> uris,
                                  List<String> names, List<String> takenAt) {
         android.database.Cursor c = null;

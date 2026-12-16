@@ -374,7 +374,6 @@ public class WmConfig {
             if (v != null && !v.isEmpty() && idLike.equals(v) && isBuiltinId(v)) {
                 r.value = "";
                 changed = true;
-                changed = true;
             }
         }
         for (Row r : rows) {
