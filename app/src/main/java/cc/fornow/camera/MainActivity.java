@@ -1300,6 +1300,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private boolean recTipOn = false;
     private long recStartAt = 0L;
     private final java.util.List<Bitmap> comboBuf = new java.util.ArrayList<>();
+    /** 正在拼上一组：io 池有两个线程，连拍快时会出现两个线程同时看到「凑满 3 张」而各拼一次 */
+    private boolean comboComposing;
     /** 最近一次往拼图缓冲里放图的时间，超过 10 分钟就作废重来 */
     private long comboLastMs;
     private static final int COMBO_COUNT = 3;
@@ -1864,6 +1866,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             Bitmap rotated = orient(bmp, exifOrientation(srcFile.getAbsolutePath()));
             //noinspection ResultOfMethodCallIgnored
             srcFile.delete();
+            int n;
+            boolean startCompose = false;
             synchronized (comboBuf) {
                 // 隔了很久再拍，上一组半截的图不能接着拼，否则一张图里横跨两天
                 if (!comboBuf.isEmpty() && System.currentTimeMillis() - comboLastMs > 10L * 60 * 1000) {
@@ -1873,12 +1877,19 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 }
                 comboLastMs = System.currentTimeMillis();
                 comboBuf.add(rotated);
+                // 凑满和「该由谁来拼」都必须在锁里判断：锁外读 size 时另一个线程可能已经又塞了一张
+                n = comboBuf.size();
+                if (n >= COMBO_COUNT && !comboComposing) {
+                    comboComposing = true;
+                    startCompose = true;
+                }
             }
-            final int n = comboBuf.size();
-            if (n < COMBO_COUNT) {
+            if (!startCompose) {
                 main.post(() -> {
                     shutter.setBtnEnabled(true);
-                    tip("已拍 " + n + "/" + COMBO_COUNT + " 张，继续");
+                    tip(comboComposing
+                            ? "已拍 " + Math.min(n, COMBO_COUNT) + "/" + COMBO_COUNT + " 张，正在拼上一组…"
+                            : "已拍 " + n + "/" + COMBO_COUNT + " 张，继续");
                 });
             } else {
                 main.post(() -> {
@@ -1910,6 +1921,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /** 三张竖排拼成一张，再统一烧水印 */
     private void composeCombo() {
+        try {
         Bitmap[] src = new Bitmap[COMBO_COUNT];
         synchronized (comboBuf) {
             if (comboBuf.size() < COMBO_COUNT) {
@@ -1979,6 +1991,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
             tip(done ? "拼图已保存，已记进台账" : "拼图保存失败");
             if (done) loadLatestThumb();
         });
+        } finally {
+            // 不管这次拼成没拼成（含素材不齐提前 return、存图抛异常），都得放开，否则下三张永远拼不起来
+            synchronized (comboBuf) {
+                comboComposing = false;
+            }
+        }
     }
 
     /** 九宫格参考线，只是辅助构图，不参与触摸 */
