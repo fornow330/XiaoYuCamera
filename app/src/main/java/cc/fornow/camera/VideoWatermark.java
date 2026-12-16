@@ -941,7 +941,17 @@ public class VideoWatermark {
                     Environment.DIRECTORY_PICTURES), "小羽水印相机");
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
+            // 连录两段同名（同一秒起录）时以前会直接把上一段覆盖掉，录像白录；
+            // 老系统没有系统自动改名，这里自己加序号
             File dst = new File(dir, name);
+            if (dst.exists()) {
+                int dot = name.lastIndexOf('.');
+                String base = dot > 0 ? name.substring(0, dot) : name;
+                String ext = dot > 0 ? name.substring(dot) : "";
+                for (int i = 1; i < 1000 && dst.exists(); i++) {
+                    dst = new File(dir, base + "_" + i + ext);
+                }
+            }
             // 用 try-with-resources：以前读写抛异常时两个流都不会关，反复失败就漏 fd
             try (java.io.FileInputStream is = new java.io.FileInputStream(f);
                  java.io.FileOutputStream os = new java.io.FileOutputStream(dst)) {

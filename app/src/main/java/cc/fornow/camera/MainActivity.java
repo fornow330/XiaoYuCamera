@@ -3581,9 +3581,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
         if (info.versionCode <= BuildConfig.VERSION_CODE) {
             if (manual) {
+                // 版本服务器（GitHub raw / CDN / 镜像）有缓存，刚更新完手动查一次，
+                // 拿到的可能还是上一版的号。直接写「最新版本 1.0.395」会让人以为装错了包
+                String body = info.versionCode == BuildConfig.VERSION_CODE
+                        ? "当前版本 " + BuildConfig.VERSION_NAME + "，已经是最新。"
+                        : "当前版本 " + BuildConfig.VERSION_NAME + "，比服务器上的 "
+                                + info.versionName + " 还新。\n"
+                                + "服务器上的版本信息还没刷新（缓存），过一会儿再查就是最新的。";
                 new android.app.AlertDialog.Builder(this)
                         .setTitle("已是最新版本")
-                        .setMessage("当前版本 " + BuildConfig.VERSION_NAME + "，最新版本 " + info.versionName + "。")
+                        .setMessage(body)
                         .setPositiveButton("好", null).show();
             }
             return;

@@ -54,7 +54,11 @@ public class ImageSaver {
                 // 后面 finally 又把这条记录删了，fd 却漏在那儿
                 try (OutputStream os = ctx.getContentResolver().openOutputStream(uri)) {
                     if (os == null) throw new Exception("openOutputStream failed");
-                    bmp.compress(Bitmap.CompressFormat.JPEG, quality, os);
+                    // compress 存储满/编码失败时返回 false 但不抛异常：
+                    // 以前不看返回值，相册里就留下打不开的空图，台账还记了一条
+                    if (!bmp.compress(Bitmap.CompressFormat.JPEG, quality, os)) {
+                        throw new Exception("jpeg compress failed");
+                    }
                     os.flush();
                 }
                 done = true;
@@ -93,7 +97,10 @@ public class ImageSaver {
             // 老系统这条以前没有 try-with-resources：存储满时 compress 抛异常，
             // 流不关、半张图留在相册里，点开就是「文件已损坏」
             try (FileOutputStream fos = new FileOutputStream(f)) {
-                bmp.compress(Bitmap.CompressFormat.JPEG, quality, fos);
+                // 同 API29 那条：compress 失败只返回 false 不抛异常，必须自己判
+                if (!bmp.compress(Bitmap.CompressFormat.JPEG, quality, fos)) {
+                    throw new Exception("jpeg compress failed");
+                }
                 fos.flush();
             } catch (Exception e) {
                 //noinspection ResultOfMethodCallIgnored

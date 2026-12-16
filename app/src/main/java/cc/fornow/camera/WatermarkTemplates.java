@@ -449,15 +449,19 @@ public class WatermarkTemplates {
         c.drawText(ell(P, (tDate + " " + tWeek).trim(), r.width() - cs * 0.07f), x,
                 y + P.descent() * 1.1f, P);
 
+        // 没拿到地点（没开定位/位置读取失败）时别让这一行空着：
+        // 中间空一行看着像文字被裁了，底下还写「时间地点不可修改」，可地点根本没印出来
+        String loc = nz(cfg.loc).trim();
         y += cs * 0.055f * 1.7f;
         P.setColor(Color.WHITE);
-        c.drawText(ell(P, nz(cfg.loc), r.width() - cs * 0.07f), x,
+        c.drawText(ell(P, loc.isEmpty() ? "现场拍摄" : loc, r.width() - cs * 0.07f), x,
                 y + P.descent() * 1.1f, P);
 
         y += cs * 0.055f * 1.7f;
         P.setColor(0xFF9AA1AC);
         P.setTextSize(cs * 0.042f);
-        c.drawText("时间地点不可修改", x, y + P.descent() * 1.1f, P);
+        c.drawText(loc.isEmpty() ? "时间不可修改" : "时间地点不可修改",
+                x, y + P.descent() * 1.1f, P);
     }
 
     /** 自定义：左侧黄竖条 + 标题 + 日期/地点 */
