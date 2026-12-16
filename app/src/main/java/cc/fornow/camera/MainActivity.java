@@ -168,9 +168,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 + "【麦克风怎么用】\n"
                 + "只有「录像模式」录现场声音时才用，第一次点录像会问你一次权限；录音只写进你自己的视频文件，"
                 + "不上传、不单独保存、不用于任何识别。拍照全程不用麦克风。\n\n"
-                + "【台账册子怎么用】\n"
-                + "每天的台账在相簿页点「日报」生成，另存 CSV 在台账页导出；"
-                + "具体怎么交给甲方、验收时怎么逐条对，见下面一节。\n\n"
                 + "【自动备份已关闭】\n"
                 + "台账、项目与样式不会随系统云备份外传。\n\n"
                 + "【台账册子怎么用（给甲方留底）】\n"
@@ -754,6 +751,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 cfg.save(MainActivity.this);
                 camOverlay.clearSelection();
                 photoView.clearSelection();
+                // 改了栏目文字，校验码就变了：回到加水印页时按新内容重算，预览上的码才是最终印上去的那个
+                if (editReturn == PAGE_ADD && photoView != null && photoView.bmp != null) {
+                    refreshPreviewVerify();
+                    photoView.invalidate();
+                }
                 showPage(editReturn);
             }
 
@@ -800,7 +802,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 .setItems(items, (d, which) -> {
                     photoView.transform(which);
                     if (drawLayer != null) drawLayer.clearAll();
-                    toast("已" + items[which].replace("90°", "90°").trim());
+                    // 转 90° 后宽高互换，校验码跟着画面尺寸算，不重算的话预览上的码和存出来的对不上
+                    refreshPreviewVerify();
+                    photoView.invalidate();
+                    toast("已" + items[which].trim());
                 })
                 .setNegativeButton("取消", null)
                 .show();
