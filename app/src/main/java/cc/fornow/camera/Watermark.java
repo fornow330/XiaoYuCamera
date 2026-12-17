@@ -29,6 +29,8 @@ public class Watermark {
     public static class Metrics {
         /** 整块占位宽度（含右侧二维码贴章） */
         public float totalW, totalH, headerH, bodyH, footH;
+        /** 没页脚时给校验码单留的一条空白（不然会压在最后一行栏目文字上） */
+        public float verifyStripH;
         /** 卡片本体宽度 */
         public float cardW;
     }
@@ -148,6 +150,21 @@ public class Watermark {
         m.bodyH = vis0.isEmpty() ? 0 : bodySum + bodyVPad * 2;
 
         m.footH = (cfg.showUnit && cfg.unit != null && !cfg.unit.trim().isEmpty()) ? cs * 0.074f : 0;
+
+        // 校验码要印在照片上（工程卡片），可单位没填就没有页脚，绘制时只能塞在本体右下角。
+        // 不在这里给那串码留出高度，它就会压住最后一行栏目文字；两处都按同一个值留白。
+        boolean hasCode = cfg.verifyCode != null && !cfg.verifyCode.isEmpty();
+        m.verifyStripH = 0f;
+        if (hasCode && m.footH <= 0) {
+            if (m.headerH > 0) {
+                // 有页眉：印在页眉右下角。页眉加高一条，标题垂直居中后底部自然空出位置
+                m.verifyStripH = cs * 0.030f;
+                m.headerH += m.verifyStripH;
+            } else if (m.bodyH > 0) {
+                m.verifyStripH = cs * 0.052f;
+                m.bodyH += m.verifyStripH;
+            }
+        }
 
         m.totalH = m.headerH + m.bodyH + m.footH;
         return m;
@@ -377,7 +394,8 @@ public class Watermark {
             // 有页眉时印进页眉右下角：放主体右下会压住最后一行栏目文字，拍出来看着像串行
             if (m.headerH > 0) {
                 vp3.setColor(0xFFFFFFFF);
-                float vy = top + (m.headerH - (vp3.descent() - vp3.ascent())) / 2f - vp3.ascent();
+                // measure 已把页眉加高一条：贴这条空白画在右下角，标题居中后正好在它上面
+                float vy = top + m.headerH - cs * 0.010f - vp3.descent();
                 canvas.drawText(cfg.verifyCode, left + cs - cs * 0.030f, vy, vp3);
             } else {
                 vp3.setColor(0xFF5A6270);
