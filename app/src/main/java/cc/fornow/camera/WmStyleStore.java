@@ -389,15 +389,21 @@ public class WmStyleStore {
             } catch (Throwable ignored) {
             }
         }
+        boolean wrote = false;
         if (out.isEmpty()) {
             out = defaults();
             save(ctx, out);
+            wrote = true;
         } else {
             migrateBuiltin(ctx, out);
         }
-        cacheRaw = raw;
-        cacheList = copyOf(out);
-        cacheAt = System.currentTimeMillis();
+        if (!wrote) {
+            // 只有真从 raw 解析出来的那份才配当缓存：写了盘的话 save() 已经把新串和新列表填好了，
+            // 这里再拿旧的 raw（多半是 null）盖回去，下次进来必然又解析又写盘
+            cacheRaw = raw;
+            cacheList = copyOf(out);
+            cacheAt = System.currentTimeMillis();
+        }
         return out;
     }
 

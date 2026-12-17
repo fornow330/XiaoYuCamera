@@ -637,13 +637,18 @@ public class VideoWatermark {
         // ---------- 搬运音频 ----------
         if (aFmt != null && muxStarted && aTrackOut >= 0) {
             ByteBuffer aBuf = ByteBuffer.allocate(256 * 1024);
+            long aFirstPts = -1;   // 音频自己的起点，跟视频一样要归零，否则音画不同步
             while (true) {
                 int size = aEx.readSampleData(aBuf, 0);
                 if (size < 0) break;
                 MediaCodec.BufferInfo ai = new MediaCodec.BufferInfo();
                 ai.offset = 0;
                 ai.size = size;
-                ai.presentationTimeUs = aEx.getSampleTime();
+                long ap = aEx.getSampleTime();
+                if (aFirstPts < 0) aFirstPts = ap;
+                ap -= aFirstPts;
+                if (ap < 0) ap = 0;
+                ai.presentationTimeUs = ap;
                 // MediaExtractor 的 flags（SAMPLE_FLAG_*）不能直接塞给封装器：
                 // 它的 2 是"加密样本"，撞上 MediaCodec 的 CODEC_CONFIG，会被当成参数集丢掉
                 ai.flags = (aEx.getSampleFlags() & 1) != 0 ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0;
@@ -827,8 +832,11 @@ public class VideoWatermark {
             if (f != null) {
                 Bitmap m = f.copy(Bitmap.Config.ARGB_8888, true);
                 if (m != null) {
+                    // 封面图上的时间要按这条视频的拍摄时刻：印「当下」就比原视频晚出好几天，
+                    // 拿这张封面去对留痕时间会对不上
+                    long startMs = videoStartMs(ctx, src, 0);
                     Watermark.draw(new Canvas(m), m.getWidth(), m.getHeight(), cfg,
-                            LogoStore.load(ctx), videoStamp(System.currentTimeMillis()));
+                            LogoStore.load(ctx), videoStamp(startMs));
                     photo = ImageSaver.saveJpeg(ctx, m, "视频封面_" + stamp + ".jpg", 94);
                     m.recycle();
                 }
