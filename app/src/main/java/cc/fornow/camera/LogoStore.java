@@ -55,6 +55,8 @@ public class LogoStore {
     }
 
     public static boolean saveCustom(Context c, Bitmap bmp) {
+        if (bmp == null || bmp.isRecycled()) return false;
+        Bitmap scaled = null;      // 只有我们自己缩出来的那张才归我们回收
         try {
             // 存盘前先缩到 512 长边：原图几 MB 的 PNG 写进去，读的时候又得缩，白白占空间
             Bitmap out = bmp;
@@ -64,24 +66,38 @@ public class LogoStore {
                 float k = (float) MAX_SIDE / longSide;
                 out = Bitmap.createScaledBitmap(bmp, Math.max(1, Math.round(lw * k)),
                         Math.max(1, Math.round(lh * k)), true);
+                if (out == null) return false;
+                scaled = out;
             }
             File f = new File(c.getFilesDir(), "logo_custom.png");
+            File tmpFile = new File(c.getFilesDir(), "logo_custom.png.tmp");
             // 用自动关闭：以前 compress 抛异常时这个流就漏了，反复换 Logo 会攒下一堆 fd
-            try (FileOutputStream fos = new FileOutputStream(f)) {
-                out.compress(Bitmap.CompressFormat.PNG, 100, fos);
+            try (FileOutputStream fos = new FileOutputStream(tmpFile)) {
+                // compress 只返回 false 不抛异常：存坏了下次会回落 App 图标，
+                // 但不能再把「已保存」告诉用户
+                if (!out.compress(Bitmap.CompressFormat.PNG, 100, fos)) {
+                    throw new Exception("png compress failed");
+                }
                 fos.flush();
             }
-            if (out != bmp && !out.isRecycled()) out.recycle();
+            // 先写临时文件再改名：写到一半失败时不会把上一张可用的 logo 顶掉
+            //noinspection ResultOfMethodCallIgnored
+            tmpFile.renameTo(f);
             cached = null;
             return true;
         } catch (Throwable t) {
             return false;
+        } finally {
+            if (scaled != null && !scaled.isRecycled()) scaled.recycle();
         }
     }
 
     public static void reset(Context c) {
         File f = new File(c.getFilesDir(), "logo_custom.png");
         if (f.exists()) f.delete();
+        // 半截的临时文件也清掉，别一直留在私有目录里
+        File tmp = new File(c.getFilesDir(), "logo_custom.png.tmp");
+        if (tmp.exists()) tmp.delete();
         cached = null;
     }
 }

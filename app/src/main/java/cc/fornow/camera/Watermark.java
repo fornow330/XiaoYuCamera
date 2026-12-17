@@ -273,7 +273,7 @@ public class Watermark {
                 List<String> lines = linesOfProject(cs, tp, cfg.project, cfg.showLogo);
                 if (lines.isEmpty()) {
                     // 缓存宽高不一致时兜底重算
-                    lines = wrap(tp, cfg.project.trim(), Math.max(10f, maxW), 5);
+                    lines = wrap(tp, nz(cfg.project).trim(), Math.max(10f, maxW), 5);
                 }
                 float fmH = tp.descent() - tp.ascent();
                 float blockH = lines.size() * projLineH;
@@ -343,7 +343,8 @@ public class Watermark {
             canvas.drawPath(PEN.path, p);
 
             Paint up = PEN.unit;
-            String u = cfg.unit.trim();
+            // 手工构造（或别处复制）的配置里 unit 可能是 null，直接 trim 会崩在绘制这一帧
+            String u = nz(cfg.unit).trim();
             float maxW = cs - padX * 2;
             if (up.measureText(u) > maxW) u = ellipsize(up, u, maxW);
             float fmH = up.descent() - up.ascent();
