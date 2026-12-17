@@ -115,6 +115,16 @@ public class ShutterButton extends View {
     }
 
     @Override
+    protected void onDetachedFromWindow() {
+        // 按钮被移除（重建界面、退到后台）时长按计时器还挂着，
+        // 到点会在别处触发连拍；这里一并撤掉并把按下态复位
+        removeCallbacks(holdTrigger);
+        pressed = false;
+        holdFired = false;
+        super.onDetachedFromWindow();
+    }
+
+    @Override
     protected void onDraw(Canvas canvas) {
         float w = getWidth(), h = getHeight();
         float cx = w / 2f, cy = h / 2f;

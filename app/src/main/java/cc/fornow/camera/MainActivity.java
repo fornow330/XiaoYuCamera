@@ -136,12 +136,27 @@ public class MainActivity extends Activity implements LifecycleOwner {
             toast("还没有项目。去「水印编辑」新建一个项目，这里就能一键切");
             return;
         }
-        String cur = ProjectStore.currentName(this, cfg);
+        // 只认「项目名+单位+区域」都对上的那一条：以前还拿项目名单独比，
+        // 两个项目同项目名、不同区域时两条都会打 ✓，用户不知道该点到哪条
+        int curIdx = -1;
+        java.util.List<ProjectStore.P> all = list;
+        for (int i = 0; i < all.size(); i++) {
+            ProjectStore.P p = all.get(i);
+            if (curIdx < 0 && nzEq(p.area, cfg.area) && nzEq(p.unit, cfg.unit)
+                    && nzEq(p.project, cfg.project)) curIdx = i;
+        }
+        // 手工改过区域时精确匹配会落空，退回只比项目名+单位（与 ProjectStore.currentName 一致）
+        if (curIdx < 0) {
+            for (int i = 0; i < all.size(); i++) {
+                ProjectStore.P p = all.get(i);
+                if (nzEq(p.unit, cfg.unit) && nzEq(p.project, cfg.project)) { curIdx = i; break; }
+            }
+        }
         String[] names = new String[list.size()];
         for (int i = 0; i < list.size(); i++) {
             ProjectStore.P p = list.get(i);
-            String nm = p.name + (p.area.isEmpty() ? "" : " · " + p.area);
-            names[i] = nm.equals(cur) || p.project.equals(cfg.project) ? "✓ " + nm : nm;
+            String nm = p.name + (p.area == null || p.area.trim().isEmpty() ? "" : " · " + p.area);
+            names[i] = (i == curIdx) ? "✓ " + nm : nm;
         }
         new android.app.AlertDialog.Builder(this)
                 .setTitle("切换项目")
@@ -158,11 +173,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     /** 关于本机：版本、数据处理去向、天气来源、许可 */
+    private static boolean nzEq(String a, String b) {
+        return (a == null ? "" : a).equals(b == null ? "" : b);
+    }
+
     private void showAbout() {
         String body = "版本 " + BuildConfig.VERSION_NAME + "（versionCode " + BuildConfig.VERSION_CODE + "）\n\n"
                 + "【数据都留在本机】\n"
                 + "没有账号，没有服务器，不上传照片、视频和水印内容，也不收集任何使用统计。"
-                + "照片与视频只写入系统相册和「下载/小羽水印相机」目录。\n\n"
+                + "照片与视频写入系统相册的「Pictures/小羽水印相机」目录；"
+                + "台账 CSV 与 PDF 报告写入「下载/小羽水印相机」目录。\n\n"
                 + "【定位怎么用】\n"
                 + "只取系统最近一次定位：一是把经纬度写进水印的「经纬度」栏（只存在你自己的照片里），"
                 + "二是向 open-meteo 查当地天气。查询只发送经纬度，不带设备号、账号或任何标识。\n\n"
@@ -2624,6 +2644,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void startBurst() {
+        // 按住快门的同时点了「相册/加水印」页签：页面只是隐藏不销毁，长按计时器照样到点，
+        // 以前会在别的页面上开始连拍，后台一张张往相册里存
+        if (currentPage != PAGE_CAM || isFinishing()) return;
         if (comboMode) {
             toast("拼图模式下不能连拍，先关掉「拼3」");
             return;
