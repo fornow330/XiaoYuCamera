@@ -140,14 +140,14 @@ public class PdfReport {
         // 封面还写「页脚含校验码」，甲方拿着册子去照片上找，找不到就说我们造假
         boolean hasCode = WmConfig.printsVerify(cfg);
         cv.drawText(hasCode
-                ? "生成工具：小羽水印相机 · 照片页脚含 SHA-256 校验码，可回溯真伪"
+                ? "生成工具：小羽水印相机 · 照片上含 SHA-256 校验码，可回溯真伪"
                 : "生成工具：小羽水印相机 · 照片含拍摄时间与项目信息，可与本册逐条对应", 56, y + 36, p);
 
         p.setColor(0xFFE9EBEE);
         cv.drawRect(56, H - 90, W - 56, H - 89, p);
         p.setColor(0xFF8A919E);
         cv.drawText(hasCode
-                ? "页脚校验码格式：#XXXXXXXX（画面尺寸 + 水印文字内容的 SHA-256 前 4 字节）"
+                ? "照片上的校验码格式：#XXXXXXXX（画面尺寸 + 水印文字内容的 SHA-256 前 4 字节）"
                 : "说明：本册照片所用版式不在照片上印校验码，逐条核对以台账/日报的校验码为准",
                 56, H - 68, p);
         doc.finishPage(cover);
@@ -218,9 +218,12 @@ public class PdfReport {
             row(c2, p, "施工内容", rContent, ty, 595 - 112);
             ty += 20;
             row(c2, p, "检查问题", rProblem, ty, 595 - 112);
-            if (rec != null && !nz(rec.verify).isEmpty()) {
+            // 老记录（旧版本拍的、别处补进来的）没存下码，但宽高+时间+五个字段还能当场重算。
+            // 只认 rec.verify 的话这些页干脆不印码，甲方拿册子去照片上对就对不上
+            String codeTxt = rec == null ? "" : RecordStore.code(rec).trim();
+            if (!codeTxt.isEmpty()) {
                 ty += 20;
-                row(c2, p, "校验码", nz(rec.verify), ty, 595 - 112);
+                row(c2, p, "校验码", codeTxt, ty, 595 - 112);
             }
 
             p.setColor(0xFF8A919E);
