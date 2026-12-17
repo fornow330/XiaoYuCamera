@@ -123,9 +123,11 @@ public class RecordListActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setPadding(d(14), 0, d(14), d(8));
-        addChip(bar, "全部", () -> { scope = 0; applyFilter(); });
-        addChip(bar, "今日", () -> { scope = 1; applyFilter(); });
-        addChip(bar, "有问题", () -> { scope = 2; applyFilter(); });
+        // 切范围时把项目筛选一并清掉：以前只改 scope，项目还筛着，
+        // 按钮显示「全部」却只剩一个项目的记录，看着像台账丢了数据
+        addChip(bar, "全部", () -> { scope = 0; projectFilter = null; applyFilter(); });
+        addChip(bar, "今日", () -> { scope = 1; projectFilter = null; applyFilter(); });
+        addChip(bar, "有问题", () -> { scope = 2; projectFilter = null; applyFilter(); });
         addChip(bar, "项目", () -> pickProject());
         root.addView(bar, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
@@ -308,7 +310,14 @@ public class RecordListActivity extends Activity {
             }
         }
         TextView projChip = chips.get(chips.size() - 1);
-        projChip.setText(projectFilter == null ? "项目" : projectFilter);
+        // 项目名普遍很长：整串塞进筛选条会把这一行挤得换行、别的按钮跑出屏幕，
+        // 只留前 6 个字加省略号，点开弹窗里能看到完整名字
+        String pj = projectFilter == null ? "项目" : projectFilter;
+        // 按码点截：项目名里带 emoji 时 substring 会把代理对劈成半个字符
+        if (pj.codePointCount(0, pj.length()) > 6) {
+            pj = pj.substring(0, pj.offsetByCodePoints(0, 6)) + "…";
+        }
+        projChip.setText(pj);
         projChip.setTextColor(projectFilter == null ? UiKit.fgSub() : UiKit.link());
         projChip.setBackground(UiKit.round(
                 projectFilter == null ? UiKit.chipBg() : UiKit.chipSelBg(), d(11)));
