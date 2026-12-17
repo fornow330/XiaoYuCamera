@@ -1326,12 +1326,14 @@ public class WatermarkEditPage extends LinearLayout {
                     et.setHint("获取中…");
                     WeatherFetcher.fetch(ctx, (text, ok) -> {
                         et.setHint(oldHint2);
-                        if (ok && text != null) {
+                        if (ok && text != null && !text.trim().isEmpty()) {
                             et.setText(text);
                             et.setSelection(text.length());
                             WeatherFetcher.markFetched(ctx);
+                        } else if (et.getText().length() > 0) {
+                            // 手填过的天气不能因为一次取失败就被清掉
+                            UiKit.hint(ctx, "这次没取到天气，原来填的保留着" );
                         } else {
-                            et.setText("");
                             UiKit.hint(ctx, "这次没取到天气，先手动填吧" );
                         }
                     });
@@ -1410,7 +1412,10 @@ public class WatermarkEditPage extends LinearLayout {
         }
         if (from < 0 || to < 0 || from == to) return;
         WmConfig.Row mv = cfg.rows.remove(from);
-        cfg.rows.add(to, mv);
+        // 先移除后面的行会把目标下标前移一位：不补这一下，往下拖就只能落在目标行下面，
+        // 往上拖却能占到目标行的位置，两个方向的手感不一致
+        if (from < to) to--;
+        cfg.rows.add(Math.max(0, Math.min(to, cfg.rows.size())), mv);
         draggingRow = null;   // 同一次松手只会移动一次
         rowsChanged();
         // 落位给个明确回执，不用自己数现在排第几

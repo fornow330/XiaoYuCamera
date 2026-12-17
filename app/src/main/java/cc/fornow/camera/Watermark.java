@@ -401,8 +401,8 @@ public class Watermark {
 
     private static void drawLineCentered(Canvas c, Paint p, String text, float x, float centerY) {
         if (text == null || text.isEmpty()) return;
-        Paint.FontMetrics fm = p.getFontMetrics();
-        float base = centerY + (fm.descent - fm.ascent) / 2f - fm.descent;
+        // getFontMetrics() 每次都要新建一个对象；这里是每一行、每一帧都跑（预览+烧录都走这条）
+        float base = centerY + (p.descent() - p.ascent()) / 2f - p.descent();
         c.drawText(text, x, base, p);
     }
 

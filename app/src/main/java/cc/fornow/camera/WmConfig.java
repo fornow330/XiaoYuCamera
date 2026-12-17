@@ -231,9 +231,21 @@ public class WmConfig {
 
     /** 新增自定义栏目 */
     public Row addCustomRow(String label) {
-        Row r = new Row("c" + System.currentTimeMillis(), label, true);
+        // id 只按毫秒时间戳生成：同一毫秒里连点两下会撞号，之后按 id 定位的拖动/删除会认错行
+        long stamp = System.currentTimeMillis();
+        String id = "c" + stamp;
+        int n = 1;
+        while (hasId(id)) {
+            id = "c" + stamp + "_" + (n++);
+        }
+        Row r = new Row(id, label, true);
         rows.add(r);
         return r;
+    }
+
+    private boolean hasId(String id) {
+        for (Row r : rows) if (id.equals(r.id)) return true;
+        return false;
     }
 
     private static String nz(String s) { return s == null ? "" : s; }
