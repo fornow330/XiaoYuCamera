@@ -199,15 +199,18 @@ public class WatermarkTemplates {
         P.setTextSize(cs * 0.042f);
         P.setColor(0xFF17181A);
         P.setTypeface(BOLD);
+        // 下半块两行：日期时间靠下贴边，地点排在它上面。
+        // 原来这幅算的基线是 bottom-0.03 和 bottom-0.025，两行几乎压在一条线上，
+        // 印出来日期和地点糊成一团
         c.drawText((tDate + " " + tTimeSec).trim(), r.left + cs * 0.026f,
-                r.bottom - cs * 0.03f, P);
+                r.bottom - cs * 0.020f, P);
         P.setTextSize(cs * 0.032f);
         P.setColor(0xFF4A4636);
         P.setTypeface(NORMAL);
         String l = nz(cfg.loc);
         if (!l.isEmpty()) {
             c.drawText(ell(P, l, r.width() - cs * 0.05f), r.left + cs * 0.026f,
-                    r.bottom - cs * 0.055f + cs * 0.03f, P);
+                    r.bottom - cs * 0.068f, P);
         }
     }
 

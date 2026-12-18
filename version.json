@@ -1,11 +1,9 @@
 {
-  "versionCode": 415,
-  "versionName": "1.0.415",
-  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.415.apk",
-  "notes": "1.0.415：台账导出文件名不再重复时间戳；相册选择模式按返回先退出选择；补录记录不再给“打开照片”按钮",
+  "versionCode": 416,
+  "versionName": "1.0.416",
+  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.416.apk",
+  "notes": "1.0.416：修复“双色块”版式里日期时间与地点两行叠字",
   "changelog": [
-    "台账页导出的 CSV 以前会被拼两遍时间戳（照片台账_今天_20261218_1243_20261218_1243.csv），现在只由 exportCsv 拼一次",
-    "相册多选模式下按返回键改为先退出选择模式，不再直接关掉相册",
-    "台账记录详情里，文字补录（本来没有照片）的记录不再显示“打开照片”按钮"
+    "双色块（duo）版式下半块：日期时间与地点原来两个基线只差 0.005cs，印出来糊成一片；现在地点上移、日期时间贴底，两行分开"
   ]
 }
