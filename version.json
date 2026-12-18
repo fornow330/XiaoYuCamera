@@ -1,9 +1,1 @@
-{
-  "versionCode": 416,
-  "versionName": "1.0.416",
-  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.416.apk",
-  "notes": "1.0.416：修复“双色块”版式里日期时间与地点两行叠字",
-  "changelog": [
-    "双色块（duo）版式下半块：日期时间与地点原来两个基线只差 0.005cs，印出来糊成一片；现在地点上移、日期时间贴底，两行分开"
-  ]
-}
+{"versionCode":417,"versionName":"1.0.417","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：自定义/双色块版式在编辑页列出的「施工内容」根本印不到照片上，改了没效果——现在不再显示无效栏目","修复：只填了「检查问题」「地点」等文字、没填区域和内容的补录记录会被静默丢掉，不再丢"],"changelog":["修复：自定义/双色块版式在编辑页列出的「施工内容」根本印不到照片上，改了没效果——现在不再显示无效栏目","修复：只填了「检查问题」「地点」等文字、没填区域和内容的补录记录会被静默丢掉，不再丢"]}

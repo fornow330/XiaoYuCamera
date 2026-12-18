@@ -104,8 +104,13 @@ public class RecordStore {
     /** 追加一条；失败只记日志不打断拍照流程 */
     public static synchronized void add(Context ctx, Rec r) {
         if (r == null) return;
-        // 文字补录没有照片文件名，以前这里直接 return，补录的记录根本没落盘
-        if (r.file.isEmpty() && r.area.trim().isEmpty() && r.content.trim().isEmpty()) return;
+        // 文字补录没有照片文件名，以前这里直接 return，补录的记录根本没落盘。
+        // 但只填了「检查问题」「地点」「区域」的补录同样有留痕价值，只看文件名+区域+内容
+        // 会把这些记录静默丢掉——只要有任何一项文字就算有效
+        if (safe(r.file).isEmpty()
+                && safe(r.area).trim().isEmpty() && safe(r.content).trim().isEmpty()
+                && safe(r.problem).trim().isEmpty() && safe(r.loc).trim().isEmpty()
+                && safe(r.weather).trim().isEmpty() && safe(r.project).trim().isEmpty()) return;
         if (r.key.isEmpty()) {
             r.key = Long.toHexString(System.currentTimeMillis()) + "-"
                     + Integer.toHexString((r.area + "|" + r.content).hashCode());

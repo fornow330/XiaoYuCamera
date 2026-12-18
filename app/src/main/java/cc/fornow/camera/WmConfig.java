@@ -57,8 +57,8 @@ public class WmConfig {
                 out.add(ID_LOC);
                 break;
             case TPL_CUSTOM:
-                // 自定义版式的标题是「项目名，没填才用施工内容」，所以施工内容也得能改
-                out.add(ID_CONTENT);
+                // 自定义版式照片上只印「项目名 + 日期时间 + 地点」，施工内容并不画上去；
+                // 以前把它列在这里，编辑页让人改「施工内容」，改完照片没变化，白改
                 out.add(ID_LOC);
                 break;
             case TPL_DUTY:
@@ -74,7 +74,7 @@ public class WmConfig {
                 out.add(ID_LOC);
                 break;
             case TPL_DUO:
-                out.add(ID_CONTENT);
+                // 双色块只印项目名、日期时间、地点，施工内容不参与绘制
                 out.add(ID_LOC);
                 break;
             default:
