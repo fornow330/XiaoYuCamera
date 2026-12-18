@@ -81,8 +81,15 @@ public class LogoStore {
                 fos.flush();
             }
             // 先写临时文件再改名：写到一半失败时不会把上一张可用的 logo 顶掉
-            //noinspection ResultOfMethodCallIgnored
-            tmpFile.renameTo(f);
+            // 改名本身也可能失败（目标已存在时有些文件系统直接拒绝），以前不看返回值、
+            // 一律告诉用户「logo 已更新」，实际还是旧图。失败就把旧文件让开再试一次
+            boolean moved = tmpFile.renameTo(f);
+            if (!moved) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+                moved = tmpFile.renameTo(f);
+            }
+            if (!moved) return false;
             cached = null;
             return true;
         } catch (Throwable t) {

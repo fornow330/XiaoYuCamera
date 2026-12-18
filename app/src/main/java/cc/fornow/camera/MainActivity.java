@@ -1418,7 +1418,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     cfg.save(this);
                     if (camOverlay != null) { camOverlay.cfg = cfg; camOverlay.invalidate(); }
                     if (photoView != null) { photoView.cfg = cfg; photoView.invalidate(); }
-                    toast("已摆到" + items[i]);
+                    toast(i == items.length - 1 ? "已恢复默认位置" : "已摆到" + items[i]);
                 })
                 .show();
     }
@@ -3136,9 +3136,19 @@ public class MainActivity extends Activity implements LifecycleOwner {
         } else if (requestCode == REQ_LOGO) {
             io.execute(() -> {
                 Bitmap bmp = decodeUri(uri, 512);
-                if (bmp == null) return;
-                LogoStore.saveCustom(this, bmp);
+                if (bmp == null) {
+                    main.post(() -> toast("这张图读不出来，换一张试试"));
+                    return;
+                }
+                // saveCustom 失败（写盘满 / 改名失败）以前也照样提示「已更新」，
+                // 用户看着提示却还是旧 logo。返回值要判，临时位图也要回收
+                boolean ok = LogoStore.saveCustom(this, bmp);
+                bmp.recycle();
                 main.post(() -> {
+                    if (!ok) {
+                        toast("logo 保存失败，再试一次或换张小一点的图");
+                        return;
+                    }
                     logo = LogoStore.load(this);
                     camOverlay.logo = logo;
                     camOverlay.invalidate();

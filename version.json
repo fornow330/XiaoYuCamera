@@ -1,10 +1,11 @@
 {
-  "versionCode": 412,
-  "versionName": "1.0.412",
-  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.412.apk",
-  "notes": "1.0.412：更新说明能正确显示数组形式的 changelog，并清掉行首的 - 号",
+  "versionCode": 413,
+  "versionName": "1.0.413",
+  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.413.apk",
+  "notes": "1.0.413：换 Logo 失败会如实报错，不再假装成功；位置菜单末项文案改对",
   "changelog": [
-    "检查更新的弹窗遇到 version.json 里 changelog 写成数组时，以前会直接显示带方括号引号的原文，现在一行一条拼好显示",
-    "更新说明里行首的「- / · / *」前缀会剥掉（只认符号加空格，正文开头的负号不受影响）"
+    "Logo 存盘时先写临时文件再改名，改名失败会重试一次并如实返回失败；界面按返回值提示，失败不再说“logo 已更新”",
+    "读不出来的图给明确提示；临时位图用完回收",
+    "水印位置菜单最后一项「恢复默认位置」，点完提示改成「已恢复默认位置」，不再说「已摆到恢复默认位置」"
   ]
 }
