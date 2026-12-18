@@ -231,12 +231,25 @@ public class RecordListActivity extends Activity {
     }
 
     private void load() {
-        loaded = false;
-        if (empty != null) {
-            empty.setText("正在读取台账…");
-            empty.setVisibility(View.VISIBLE);
+        load(false);
+    }
+
+    private long lastLoadAt;
+
+    /**
+     * silent：回来刷新时别再闪一次「正在读取台账…」、也别把列表藏起来，
+     * 数据回来直接换上去。
+     */
+    private void load(boolean silent) {
+        lastLoadAt = System.currentTimeMillis();
+        if (!silent) {
+            loaded = false;
+            if (empty != null) {
+                empty.setText("正在读取台账…");
+                empty.setVisibility(View.VISIBLE);
+            }
+            if (list != null) list.setVisibility(View.GONE);
         }
-        if (list != null) list.setVisibility(View.GONE);
         exec.execute(() -> {
             final java.util.Set<String> live = queryLiveNames();
             final java.util.List<RecordStore.Rec> got = new java.util.ArrayList<>();
@@ -269,6 +282,14 @@ public class RecordListActivity extends Activity {
                 applyFilter();
             });
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 以前只有 onCreate 读一次台账：去相机拍几张再切回来，列表还是进页面时那几条，
+        // 容易以为照片没进台账。读盘走 mtime 缓存，回来刷一次很便宜
+        if (loaded && System.currentTimeMillis() - lastLoadAt > 800) load(true);
     }
 
     @Override

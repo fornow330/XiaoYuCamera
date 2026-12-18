@@ -56,7 +56,15 @@ public class WatermarkView extends WmLayerView {
     @Override
     protected void drawContent(Canvas canvas) {
         if (cfg == null) return;
-        Watermark.draw(canvas, lw(), lh(), cfg, logo, timeText());
+        // 取景框不该出现校验码：cfg 里那串是上一张照片存盘时算的，画面和时间都换了，
+        // 印在取景上等于给现场看一串对不上的码。真拍照时才按新画面重算（存盘走 snap 副本）
+        String keep = cfg.verifyCode;
+        cfg.verifyCode = null;
+        try {
+            Watermark.draw(canvas, lw(), lh(), cfg, logo, timeText());
+        } finally {
+            cfg.verifyCode = keep;
+        }
     }
 
     @Override
