@@ -1,10 +1,11 @@
 {
-  "versionCode": 414,
-  "versionName": "1.0.414",
-  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.414.apk",
-  "notes": "1.0.414：按项目导出台账不再漏掉带空格的老记录；套用样式时宽度会夹在合理范围内",
+  "versionCode": 415,
+  "versionName": "1.0.415",
+  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.415.apk",
+  "notes": "1.0.415：台账导出文件名不再重复时间戳；相册选择模式按返回先退出选择；补录记录不再给“打开照片”按钮",
   "changelog": [
-    "台账里项目名带前后空格的老记录，按项目导出时以前会被筛掉并提示“这个时间段没有记录”，现在两边都 trim 后比较",
-    "套用样式（含导入的样式）时 widthRatio 按 10%~90% 夹一次：缺键或被改成 0 时不再把水印缩到只有 30px"
+    "台账页导出的 CSV 以前会被拼两遍时间戳（照片台账_今天_20261218_1243_20261218_1243.csv），现在只由 exportCsv 拼一次",
+    "相册多选模式下按返回键改为先退出选择模式，不再直接关掉相册",
+    "台账记录详情里，文字补录（本来没有照片）的记录不再显示“打开照片”按钮"
   ]
 }

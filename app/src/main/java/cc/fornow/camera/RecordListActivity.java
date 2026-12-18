@@ -641,12 +641,15 @@ public class RecordListActivity extends Activity {
         } else {
             sb.append("照片：无（文字补录，台账/日报/CSV 都计入）");
         }
-        new AlertDialog.Builder(this)
+        android.app.AlertDialog.Builder b = new AlertDialog.Builder(this)
                 .setTitle("记录详情")
                 .setMessage(sb.toString())
-                .setPositiveButton("关闭", null)
-                .setNeutralButton("打开照片", (d, w) -> openRecord(r))
-                .show();
+                .setPositiveButton("关闭", null);
+        // 文字补录本来就没有照片，给个「打开照片」按钮点下去只会提示找不到
+        if (r.w > 0 && r.h > 0 && r.file != null && !r.file.trim().isEmpty()) {
+            b.setNeutralButton("打开照片", (d, w) -> openRecord(r));
+        }
+        b.show();
     }
 
     /** 导出还是走原来的范围 + 项目选择，这里只是给个入口 */
@@ -675,9 +678,9 @@ public class RecordListActivity extends Activity {
         new Thread(() -> {
             String msg;
             try {
-                int n = RecordStore.exportCsv(this, from, to, null,
-                        "照片台账" + tag + "_" + new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)
-                                .format(new Date()) + ".csv");
+                // exportCsv 自己会在名字后面拼「_日期_时分.csv」，这里再拼一遍时间戳，
+                // 导出的文件就变成「照片台账_今天_20261218_1243_20261218_1243.csv」
+                int n = RecordStore.exportCsv(this, from, to, null, "照片台账" + tag);
                 msg = "已导出 " + n + " 条 · 下载/小羽水印相机";
             } catch (Throwable t) {
                 msg = "导出失败：" + UiKit.err(t);

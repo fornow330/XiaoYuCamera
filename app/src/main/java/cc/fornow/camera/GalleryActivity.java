@@ -659,6 +659,17 @@ public class GalleryActivity extends Activity {
         }
     }
 
+    @Override
+    public void onBackPressed() {
+        // 选择模式下按返回，以前会直接把整个相册关掉，勾了十几张的人以为要退出页面；
+        // 先退出选择模式更符合相册习惯
+        if (selectMode) {
+            setSelectMode(false);
+            return;
+        }
+        super.onBackPressed();
+    }
+
     private void setSelectMode(boolean on) {
         selectMode = on;
         if (!on) sel.clear();
