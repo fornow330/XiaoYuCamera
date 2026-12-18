@@ -85,6 +85,9 @@ public class ValueHistoryStore {
         // 分桶收集，桶号越小越像
         List<String>[] tiers = new List[]{new ArrayList<>(), new ArrayList<>(),
                 new ArrayList<>(), new ArrayList<>()};
+        // 第 2 桶要按「开头相似度」排，否则填了半句话时，开头只搭两个字的那条会排在
+        // 开头搭八个字的前面，看着像候选乱序
+        final List<Integer> t2Score = new ArrayList<>();
         for (String s : all) {
             String low = s.toLowerCase(Locale.ROOT);
             if (low.startsWith(q)) {
@@ -99,9 +102,26 @@ public class ValueHistoryStore {
             if (lcp >= 2) {
                 // 开头越像越前，同分时保留原来的「最近优先」顺序
                 tiers[2].add(s);
+                t2Score.add(lcp);
                 continue;
             }
             if (low.contains(q) || sharesWord(low, q)) tiers[3].add(s);
+        }
+        if (tiers[2].size() > 1) {
+            // 稳定的降序插入：分数相同就保持先来的（越近越先）
+            List<String> sorted = new ArrayList<>();
+            List<Integer> sortedScore = new ArrayList<>();
+            for (int i = 0; i < tiers[2].size(); i++) {
+                String sv = tiers[2].get(i);
+                int sc = t2Score.get(i);
+                int at = sorted.size();
+                for (int j = 0; j < sortedScore.size(); j++) {
+                    if (sc > sortedScore.get(j)) { at = j; break; }
+                }
+                sorted.add(at, sv);
+                sortedScore.add(at, sc);
+            }
+            tiers[2] = sorted;
         }
         for (List<String> t : tiers) {
             for (String s : t) {

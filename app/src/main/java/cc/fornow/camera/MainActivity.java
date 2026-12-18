@@ -3215,7 +3215,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             main.post(() -> {
                 if (success) {
                     if (burstHeld) burstCount++;
-                    else toast("已保存到相册 · 相册 · 小羽水印相机");
+                    else toast("已保存到相册 · 小羽水印相机");
                     loadLatestThumb();
                 }
             });

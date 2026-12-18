@@ -1,10 +1,10 @@
 {
-  "versionCode": 410,
-  "versionName": "1.0.410",
-  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.410.apk",
-  "notes": "1.0.410：多行项目名的水印标题不再压到校验码；左下角缩略图不再卡住不更新",
+  "versionCode": 411,
+  "versionName": "1.0.411",
+  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.411.apk",
+  "notes": "1.0.411：历史候选按相似度排序；保存成功提示不再重复“相册”",
   "changelog": [
-    "工程卡片无页脚时校验码印在页眉右下角，多行标题以前会压到码上，现在标题只在留白区内居中",
-    "修了缩略图查询的一个挂起状态：相机区重建后 thumbPending 一直不复位，缩略图永久不再刷新"
+    "各栏目历史候选的第 2 档改成按开头相似度排序（开头搭字更多的排前面），同分仍按最近优先",
+    "保存成功提示去掉了重复的“相册 · 相册”，改为“已保存到相册 · 小羽水印相机”"
   ]
 }
