@@ -151,6 +151,21 @@ public class UpdateChecker {
     private static String notesOf(JSONObject json) {
         String[] keys = {"notes", "changelog", "changeLog", "changelogText", "updateInfo", "info"};
         for (String k : keys) {
+            // changelog 在清单里常常写成数组：直接 optString 拿到的是 ["a","b"] 这种原文，
+            // 弹窗里会带一堆方括号和引号。数组就一行一条拼起来
+            org.json.JSONArray arr = json.optJSONArray(k);
+            if (arr != null) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < arr.length(); i++) {
+                    String one = arr.optString(i, "").trim();
+                    if (one.isEmpty()) continue;
+                    if (sb.length() > 0) sb.append('\n');
+                    sb.append(one);
+                }
+                String joined = sb.toString().trim();
+                if (!joined.isEmpty()) return tidyNotes(joined);
+                continue;
+            }
             String v = json.optString(k, "").trim();
             if (!v.isEmpty()) return tidyNotes(v);
         }
@@ -159,8 +174,21 @@ public class UpdateChecker {
 
     /** 把 \n 转成真换行、去掉行首多余的 - 号和空白，弹窗里才好看 */
     private static String tidyNotes(String s) {
+        if (s == null) return "";
         String t = s.replace("\\n", "\n").replace("\\r", "").trim();
-        return t;
+        StringBuilder sb = new StringBuilder();
+        for (String line : t.split("\n")) {
+            String one = line.trim();
+            // 「- 修了什么」这种前缀在弹窗里看着像 Markdown 残留，剥掉。
+            // 只认「符号 + 空格」，别把「-5℃ 小雨」这类正文开头的负号也吃掉
+            while ((one.startsWith("- ") || one.startsWith("· ") || one.startsWith("* "))) {
+                one = one.substring(1).trim();
+            }
+            if (one.isEmpty()) continue;
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(one);
+        }
+        return sb.toString();
     }
 
     private static String get(String url) {

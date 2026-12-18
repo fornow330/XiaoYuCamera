@@ -1,10 +1,10 @@
 {
-  "versionCode": 411,
-  "versionName": "1.0.411",
-  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.411.apk",
-  "notes": "1.0.411：历史候选按相似度排序；保存成功提示不再重复“相册”",
+  "versionCode": 412,
+  "versionName": "1.0.412",
+  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.412.apk",
+  "notes": "1.0.412：更新说明能正确显示数组形式的 changelog，并清掉行首的 - 号",
   "changelog": [
-    "各栏目历史候选的第 2 档改成按开头相似度排序（开头搭字更多的排前面），同分仍按最近优先",
-    "保存成功提示去掉了重复的“相册 · 相册”，改为“已保存到相册 · 小羽水印相机”"
+    "检查更新的弹窗遇到 version.json 里 changelog 写成数组时，以前会直接显示带方括号引号的原文，现在一行一条拼好显示",
+    "更新说明里行首的「- / · / *」前缀会剥掉（只认符号加空格，正文开头的负号不受影响）"
   ]
 }
