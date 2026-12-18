@@ -1,10 +1,10 @@
 {
-  "versionCode": 408,
-  "versionName": "1.0.408",
-  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.408.apk",
-  "notes": "1.0.408：修复切回台账列表不刷新；取景框不再印上一次的旧校验码",
+  "versionCode": 409,
+  "versionName": "1.0.409",
+  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.409.apk",
+  "notes": "1.0.409：切后台时正在录像不再留残缺视频；后台完成的多个结果不再互相吞掉",
   "changelog": [
-    "台账列表加了 onResume 静默刷新：去相机拍几张或从相册回来，列表马上是最新的，不再需要退出重进",
-    "取景实时水印层不再印上一次拍照算出的校验码（那串码对不上当前画面），真正拍照时仍按新画面重算并印在照片上"
+    "onPause 里刚停录像时改成延迟 600ms 解绑相机，文件尾写完再放设备，避免切后台留个残缺 mp4、回前台加水印失败",
+    "处理完成提醒改成逐条弹：先进后台、后完成两件事时，以前第二条会把第一条的通知一起清掉，现在两条都能看到"
   ]
 }

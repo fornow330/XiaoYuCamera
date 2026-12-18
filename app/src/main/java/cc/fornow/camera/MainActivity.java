@@ -1058,13 +1058,18 @@ public class MainActivity extends Activity implements LifecycleOwner {
         stopAccelTracking();
         // 长按连拍时来电话/切到别的 App，连拍定时器会继续跑，在后台一张张拍到存储满
         stopBurstQuiet();
-        stopMotionQuiet();
+        boolean wasRecording = stopMotionQuiet();
         // 切后台时把「延迟解绑」直接兑现：不然 Surface 还挂在相机上，
         // 有些机型后台会继续占着摄像头，别的 App 一拍照这边就被顶掉
         if (pendingUnbind != null) {
             main.removeCallbacks(pendingUnbind);
             pendingUnbind = null;
             unbindCameraQuiet();
+        } else if (wasRecording) {
+            // 切后台这一下正好在录像：刚 stop，文件尾还没写完，立刻 unbind 会留个残缺 mp4，
+            // 回前台再加水印就会失败。和切页那条路一样给它 600ms 收尾
+            pendingUnbind = () -> { pendingUnbind = null; unbindCameraQuiet(); };
+            main.postDelayed(pendingUnbind, 600);
         }
         if (recLostGuard != null) {
             main.removeCallbacks(recLostGuard);
@@ -1145,12 +1150,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void checkPendingDone() {
         if (isFinishing() || isDestroyed()) return;
-        if (pendingDoneGlobal != null) {
+        if (pendingDoneGlobal != null && pendingNotices.isEmpty()) {
+            // 只有「连回调都没留下」的兜底文案才走这条；下面那条每个结果各带自己的文本和按钮
             String[] d = pendingDoneGlobal;
             pendingDoneGlobal = null;
-            pendingNotices.clear();
             main.postDelayed(() -> showDoneDialog(d[0], d[1], null), 250);
         } else if (!pendingNotices.isEmpty() && !doneDialogShowing) {
+            // 以前这里顺手 clear() 了一把：先进后台、后完成两件事时，第二条会把第一条的通知
+            // 连同队列一起清掉，回来只看到最后一条，前一条结果就这么没了。现在兜底文案作废、
+            // 队列逐条弹完
+            pendingDoneGlobal = null;
             java.util.ArrayList<Runnable> list = new java.util.ArrayList<>(pendingNotices);
             pendingNotices.clear();
             for (final Runnable r : list) main.postDelayed(r, 250);
