@@ -381,7 +381,10 @@ public class RecordListActivity extends Activity {
     private static boolean hit(RecordStore.Rec r, String q) {
         String low = r.lowText;
         if (low == null) {
-            low = (r.area == null ? "" : r.area)
+            // 文件名也要进搜索：台账、CSV、日报里都列着「小羽水印_20261218_083506.jpg」，
+            // 想按照片名把某一条翻出来时，以前只搜文字字段，文件名里的数字一个都搜不到
+            low = (r.file == null ? "" : r.file)
+                    + "\u0001" + (r.area == null ? "" : r.area)
                     + "\u0001" + (r.content == null ? "" : r.content)
                     + "\u0001" + (r.project == null ? "" : r.project)
                     + "\u0001" + (r.problem == null ? "" : r.problem)

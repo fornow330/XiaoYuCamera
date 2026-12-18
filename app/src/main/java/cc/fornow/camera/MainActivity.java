@@ -575,7 +575,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
         TextView batch = UiKit.text(this, "批量", 13, 0xFF1677FF, false);
         batch.setPadding(d(10), d(4), d(10), d(4));
-        batch.setOnClickListener(v -> pickPhotosForBatch());
+        batch.setOnClickListener(v -> {
+            // 每次从「批量」按钮重新开始都要清掉上一批：以前不清，
+            // 上次选到一半退出/选择器崩掉留下的 uri，这次进去按返回会把旧照片又捞出来重处理
+            batchPicked.clear();
+            pickPhotosForBatch();
+        });
         head.addView(batch);
 
         TextView photos = UiKit.text(this, "我的照片", 13, UiKit.SUB, false);
