@@ -1,10 +1,10 @@
 {
-  "versionCode": 409,
-  "versionName": "1.0.409",
-  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.409.apk",
-  "notes": "1.0.409：切后台时正在录像不再留残缺视频；后台完成的多个结果不再互相吞掉",
+  "versionCode": 410,
+  "versionName": "1.0.410",
+  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.410.apk",
+  "notes": "1.0.410：多行项目名的水印标题不再压到校验码；左下角缩略图不再卡住不更新",
   "changelog": [
-    "onPause 里刚停录像时改成延迟 600ms 解绑相机，文件尾写完再放设备，避免切后台留个残缺 mp4、回前台加水印失败",
-    "处理完成提醒改成逐条弹：先进后台、后完成两件事时，以前第二条会把第一条的通知一起清掉，现在两条都能看到"
+    "工程卡片无页脚时校验码印在页眉右下角，多行标题以前会压到码上，现在标题只在留白区内居中",
+    "修了缩略图查询的一个挂起状态：相机区重建后 thumbPending 一直不复位，缩略图永久不再刷新"
   ]
 }

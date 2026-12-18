@@ -1564,6 +1564,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
             final Bitmap thumb = b;
             main.post(() -> {
                 if (albumThumb == null) {
+                    // 这里以前直接 return：shutter 区被重建过（albumThumb 变 null）时
+                    // thumbPending 永远停在 true，之后每次 loadLatestThumb 都只标脏不再查，
+                    // 左下角缩略图就永久停住不动了
+                    thumbPending = false;
                     if (thumb != null) thumb.recycle();
                     return;
                 }

@@ -294,7 +294,9 @@ public class Watermark {
                 }
                 float fmH = tp.descent() - tp.ascent();
                 float blockH = lines.size() * projLineH;
-                float contentH = m.headerH - headerVPad * 2;
+                // 页眉底部还留了一条给校验码：标题只在这条之上居中，多行标题（最长 5 行）
+                // 以前会一路压到码上，字和码叠成一团
+                float contentH = m.headerH - headerVPad * 2 - m.verifyStripH;
                 float startY = contentTop + (contentH - blockH) / 2f;
                 float base = startY + (projLineH - fmH) / 2f - tp.ascent();
                 for (String ln : lines) {
