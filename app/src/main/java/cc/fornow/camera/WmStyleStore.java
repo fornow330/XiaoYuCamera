@@ -455,7 +455,9 @@ public class WmStyleStore {
         cfg.showLogo = s.showLogo;
         cfg.showProject = s.showProject;
         cfg.showUnit = s.showUnit;
-        cfg.widthRatio = s.widthRatio;
+        // 导入/老样式里的宽度可能缺键或被手改成 0、超大：0 会让水印缩到只剩 30px 看不清，
+        // 太大又会整块出画面，这里按和设置页一样的范围夹一次
+        cfg.widthRatio = Math.max(WmConfig.MIN_RATIO, Math.min(WmConfig.MAX_RATIO, s.widthRatio));
         cfg.opacity = s.opacity <= 0 ? WmConfig.DEF_OPACITY : s.opacity;
         cfg.colorPrimary = s.colorPrimary;
         cfg.colorAccent = s.colorAccent;

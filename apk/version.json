@@ -1,11 +1,10 @@
 {
-  "versionCode": 413,
-  "versionName": "1.0.413",
-  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.413.apk",
-  "notes": "1.0.413：换 Logo 失败会如实报错，不再假装成功；位置菜单末项文案改对",
+  "versionCode": 414,
+  "versionName": "1.0.414",
+  "apkUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.414.apk",
+  "notes": "1.0.414：按项目导出台账不再漏掉带空格的老记录；套用样式时宽度会夹在合理范围内",
   "changelog": [
-    "Logo 存盘时先写临时文件再改名，改名失败会重试一次并如实返回失败；界面按返回值提示，失败不再说“logo 已更新”",
-    "读不出来的图给明确提示；临时位图用完回收",
-    "水印位置菜单最后一项「恢复默认位置」，点完提示改成「已恢复默认位置」，不再说「已摆到恢复默认位置」"
+    "台账里项目名带前后空格的老记录，按项目导出时以前会被筛掉并提示“这个时间段没有记录”，现在两边都 trim 后比较",
+    "套用样式（含导入的样式）时 widthRatio 按 10%~90% 夹一次：缺键或被改成 0 时不再把水印缩到只有 30px"
   ]
 }

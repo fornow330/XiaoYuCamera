@@ -367,7 +367,10 @@ public class RecordStore {
         List<Rec> all = new ArrayList<>();
         for (Rec r : list(ctx)) {
             if (r.ts < from || r.ts > to) continue;
-            if (project != null && !project.isEmpty() && !project.equals(r.project)) continue;
+            // 台账里的项目名可能带前后空格（早期手工录入留下的），选项目导出时
+            // 菜单传进来的是 trim 过的名字，直接 equals 会全部筛掉，报「这个时间段没有记录」
+            if (project != null && !project.trim().isEmpty()
+                    && !project.trim().equals((r.project == null ? "" : r.project).trim())) continue;
             all.add(r);
         }
         if (all.isEmpty()) return 0;
