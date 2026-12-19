@@ -839,7 +839,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 .show();
     }
 
+    /** 选图代次：io 池有两个线程，连点两次「从相册选」时先解完的那张可能后到主线程，把新选的顶掉 */
+    private int photoLoadGen = 0;
+
     private void loadPhotoForAdd(final Uri uri) {
+        final int gen = ++photoLoadGen;
         io.execute(() -> {
             Bitmap bmp = decodeUri(uri, photoMaxSide());
             Date shotDate = readDateFromUri(uri);
@@ -851,7 +855,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             final Bitmap fixed = orient(bmp, exifOrientation(uri));
             final Date dt = shotDate != null ? shotDate : new Date();
             main.post(() -> {
-                if (isFinishing() || isDestroyed()) {
+                if (isFinishing() || isDestroyed() || gen != photoLoadGen) {
+                    // 已经不是最后一次选的那张：直接丢掉，别把用户刚选的新图顶掉
                     if (fixed != null && !fixed.isRecycled()) fixed.recycle();
                     return;
                 }

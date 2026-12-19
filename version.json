@@ -1,1 +1,1 @@
-{"versionCode":423,"versionName":"1.0.423","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：视频加水印时算好的时间戳归零（相对首帧）从来没写回编码器输出，起点不是 0 的视频仍带原始时间戳封进 mp4，播放器里时长和起点错乱"],"changelog":["修复：视频加水印时间戳未归零导致成品时长错乱"]}
+{"versionCode":424,"versionName":"1.0.424","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：连点两次「从相册选照片」时，两张图在后台同时解码，先完成的那张可能后到主线程，把用户刚选的新图顶掉，显示成前一张"],"changelog":["修复：连续选图时旧图可能覆盖新选的照片"]}
