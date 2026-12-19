@@ -1,1 +1,1 @@
-{"versionCode":427,"versionName":"1.0.427","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：单位名称较长时右下角校验码压在字上，两串字叠在一起","修复：拍照写相册静默失败时界面没有任何提示"],"changelog":["修复：长单位名与校验码重叠","修复：拍照存盘失败无提示"]}
+{"versionCode":428,"versionName":"1.0.428","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：Android 11 起删相册照片走系统确认框，不再被拦下却提示「系统里已经没有了」","修复：删照片时台账只清真正删掉的那几条","修复：重开应用后网格开着但按钮不高亮"],"changelog":["修复：删除照片被系统拦下", "修复：台账误删"]}

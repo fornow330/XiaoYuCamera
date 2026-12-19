@@ -67,6 +67,9 @@ public class GalleryActivity extends Activity {
     private final java.util.LinkedHashSet<String> sel = new java.util.LinkedHashSet<>();
     private TextView selBtn, delBtn, cancelBtn;
     private final List<TextView> normalBtns = new ArrayList<>();
+    /** 系统确认框（Android 11 起删相册照片必须走它）回来时要一起清掉的台账文件名 */
+    private static final int REQ_DEL_PICKED = 0x51;
+    private final List<String> pendingDelNames = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -728,25 +731,49 @@ public class GalleryActivity extends Activity {
                 // 回收站只在 Android 11 以上、且相册开着回收站时才有；老系统删了就是真删
                 .setMessage("台账里这几条记录会一起删掉；Android 11 以上、相册开着回收站时还能找回。")
                 .setPositiveButton("删除", (d, w) -> {
+                    // Android 11 起删相册照片要么是本应用自己创建的，要么得让系统弹它的确认框；
+                    // 以前直接 delete 抛 RecoverableSecurityException 被 catch 吞掉，
+                    // 照片还在、台账却按「系统里已经没有了」提示，等于变相骗人
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        pendingDelNames.clear();
+                        pendingDelNames.addAll(pnames);
+                        try {
+                            android.app.PendingIntent pi = MediaStore.createDeleteRequest(
+                                    getContentResolver(), picked);
+                            startIntentSenderForResult(pi.getIntentSender(), REQ_DEL_PICKED,
+                                    null, 0, 0, 0);
+                            return;
+                        } catch (Throwable ignored) {
+                            // 拿不到系统请求就退回去走直删
+                        }
+                    }
                     final android.app.Activity act = this;
                     pool.execute(() -> {
                         if (isFinishing()) return;
-                        int gone = 0;
-                        for (Uri u : picked) {
+                        // 台账只清真正删掉的那几条：被系统拦下的那些照片还在相簿里，
+                        // 记录先删了就变成「有照片、没台账」，册子再也对不上
+                        java.util.List<Uri> goneUris = new java.util.ArrayList<>();
+                        java.util.List<String> goneNames = new java.util.ArrayList<>();
+                        for (int i = 0; i < picked.size(); i++) {
+                            Uri u = picked.get(i);
                             try {
-                                if (act.getContentResolver().delete(u, null, null) > 0) gone++;
-                            } catch (Throwable ignored) { }
+                                if (act.getContentResolver().delete(u, null, null) > 0) {
+                                    goneUris.add(u);
+                                    if (i < pnames.size()) goneNames.add(pnames.get(i));
+                                }
+                            } catch (Throwable ignored) {
+                            }
                         }
-                        RecordStore.removeByNames(act, pnames);
-                        final int goneFinal = gone;
+                        if (!goneNames.isEmpty()) RecordStore.removeByNames(act, goneNames);
+                        final int goneFinal = goneUris.size();
                         runOnUiThread(() -> {
                             if (isFinishing() || isDestroyed()) return;
                             lastReloadMs = 0;      // 这次必须真刷新，别被去抖挡掉
                             setSelectMode(false);
                             reload();
                             if (goneFinal == picked.size()) toast("已删除 " + goneFinal + " 张");
-                            else toast("删掉 " + goneFinal + " 张，另有 " + (picked.size() - goneFinal)
-                                    + " 张系统里已经没有了");
+                            else toast("删掉 " + goneFinal + " 张，有 "
+                                    + (picked.size() - goneFinal) + " 张系统不让删（相册权限受限），照片还在");
                         });
                     });
                 })
@@ -760,6 +787,21 @@ public class GalleryActivity extends Activity {
                 // 实际会同时把台账里这条记录删掉，原来写「不影响归档」会让人以为台账还在
                 .setMessage("照片和台账里的这条记录都会删掉；已经导出到电脑的 CSV/PDF 不受影响。")
                 .setPositiveButton("删除", (d, w) -> {
+                    // 单张也一样：Android 11 起不是本应用创建的照片，直接 delete 会被系统拦下
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        pendingDelNames.clear();
+                        pendingDelNames.add(nameOf(uri));
+                        try {
+                            java.util.List<Uri> one = new java.util.ArrayList<>();
+                            one.add(uri);
+                            android.app.PendingIntent pi = MediaStore.createDeleteRequest(
+                                    getContentResolver(), one);
+                            startIntentSenderForResult(pi.getIntentSender(), REQ_DEL_PICKED,
+                                    null, 0, 0, 0);
+                            return;
+                        } catch (Throwable ignored) {
+                        }
+                    }
                     final String nm = nameOf(uri);
                     // 以前删除在主线程做跨进程调用，接着立刻 reload——删的动作还没落地，
                     // 查回来的列表里这张还在，看着就是「删了又出现」
@@ -780,6 +822,27 @@ public class GalleryActivity extends Activity {
                 })
                 .setNegativeButton("取消", null)
                 .show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_DEL_PICKED) {
+            // 系统删照片的确认框回来了：删成功的由 isPending 判断，这里直接用文件名清台账
+            if (resultCode == RESULT_OK && !pendingDelNames.isEmpty()) {
+                try {
+                    RecordStore.removeByNames(this, new java.util.ArrayList<>(pendingDelNames));
+                } catch (Throwable ignored) {
+                }
+                toast("已删除 " + pendingDelNames.size() + " 张");
+            } else {
+                toast("没有删除");
+            }
+            pendingDelNames.clear();
+            lastReloadMs = 0;
+            setSelectMode(false);
+            reload();
+        }
     }
 
     private TextView hint;

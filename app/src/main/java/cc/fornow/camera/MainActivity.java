@@ -461,6 +461,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         flashBtn.setPadding(d(8), d(4), d(8), d(4));
         topBar.addView(flashBtn, new LinearLayout.LayoutParams(d(38), d(38)));
         gridBtn = camToolButton("▦", v -> toggleGrid());
+        // 上次开着网格就存下来了，重开应用后按钮还是一片灰，看着像没开；
+        // 这里按存下来的状态给一次高亮，和取景器里实际显示的一致
+        if (cfg.gridOn) gridBtn.setTextColor(0xFF7FB4FF);
         comboBtn = camToolButton("拼3", v -> toggleCombo());
         topBar.addView(gridBtn);
         topBar.addView(comboBtn);
