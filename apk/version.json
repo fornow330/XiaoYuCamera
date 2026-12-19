@@ -1,1 +1,1 @@
-{"versionCode":424,"versionName":"1.0.424","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：连点两次「从相册选照片」时，两张图在后台同时解码，先完成的那张可能后到主线程，把用户刚选的新图顶掉，显示成前一张"],"changelog":["修复：连续选图时旧图可能覆盖新选的照片"]}
+{"versionCode":425,"versionName":"1.0.425","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：上一张正在后台保存时转照片方向，转图会重建并回收位图，保存线程撞上已回收的位图直接崩；现在先提示稍等"],"changelog":["修复：保存中旋转照片导致崩溃"]}

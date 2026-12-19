@@ -828,6 +828,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
         new android.app.AlertDialog.Builder(this)
                 .setTitle("照片方向不对？")
                 .setItems(items, (d, which) -> {
+                    // 后台正在拿这张位图烧印/压 JPEG 时不能原地重建+回收它，
+                    // 那个线程会撞上 recycled bitmap 直接崩在保存上
+                    if (savingCount.get() > 0) {
+                        toast("上一张还在保存，稍等一下再转方向");
+                        return;
+                    }
                     photoView.transform(which);
                     if (drawLayer != null) drawLayer.clearAll();
                     // 转 90° 后宽高互换，校验码跟着画面尺寸算，不重算的话预览上的码和存出来的对不上
