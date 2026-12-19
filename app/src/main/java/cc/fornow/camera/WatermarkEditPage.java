@@ -402,6 +402,9 @@ public class WatermarkEditPage extends LinearLayout {
         posReset.setPadding(d(4), d(8), d(4), d(4));
         posReset.setOnClickListener(v -> {
             cfg.resetLayout();
+            // 样式的尺寸/位置也要一起改：拖动水印时会写回样式，复位以前只写 cfg，
+            // 切到别的样式再切回来，刚复位的位置又被样式里的旧值顶回去
+            WmStyleStore.updateLayout(ctx, cfg);
             cfg.save(ctx);
             host.onCfgChanged();
             rebuildList();
@@ -628,7 +631,9 @@ public class WatermarkEditPage extends LinearLayout {
     private void fillPaletteItems(LinearLayout box) {
         paletteChecks.clear();
         java.util.List<WmPalette.Preset> presets = WmPalette.presets();
-        boolean usingDefault = cfg.colorPrimary == 0;
+        // 主色、强调色都是 0 才真的是「跟模板默认」：只改了强调色时这里以前也打勾，
+        // 看着像没改过，点一下还把用户自己选的强调色抹回默认
+        boolean usingDefault = cfg.colorPrimary == 0 && cfg.colorAccent == 0;
         box.addView(paletteItem("跟模板默认",
                 WmPalette.defaultPrimary(cfg.template),
                 WmPalette.defaultAccent(cfg.template), usingDefault, 0));

@@ -1,1 +1,9 @@
-{"versionCode":429,"versionName":"1.0.429","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：只改强调色时配色名仍显示「跟模板默认」，与实际印出的颜色不符","修复：导出 CSV 一条都没有时仍提示「已导出 0 条」，让人去翻空文件"],"changelog":["修复：配色名与实际颜色不符","修复：空台账导出提示误导"]}
+{
+  "code": 430,
+  "version": "1.0.430",
+  "name": "小羽水印相机",
+  "notes": "1.0.430：修复水印配色「跟模板默认」误打勾（只改强调色时也会被勾上并抹掉自定义色）；水印位置复位、长按快捷摆位现在会同步写回当前样式，切样式再切回不再被旧位置顶回去。",
+  "changelog": "1.0.430：修复水印配色「跟模板默认」误打勾（只改强调色时也会被勾上并抹掉自定义色）；水印位置复位、长按快捷摆位现在会同步写回当前样式，切样式再切回不再被旧位置顶回去。",
+  "url": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
+  "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.430.apk"
+}

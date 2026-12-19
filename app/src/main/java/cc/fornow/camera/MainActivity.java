@@ -1436,6 +1436,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
                         case 4: cfg.posX = 0.5f; cfg.posY = 0.5f; break;
                         default: cfg.posX = -1f; cfg.posY = -1f; break;
                     }
+                    // 和拖动水印一样写回当前样式：快捷摆位以前只存 cfg，
+                    // 切一次样式再切回来，位置就退回样式里记的旧值
+                    WmStyleStore.updateLayout(this, cfg);
                     cfg.save(this);
                     if (camOverlay != null) { camOverlay.cfg = cfg; camOverlay.invalidate(); }
                     if (photoView != null) { photoView.cfg = cfg; photoView.invalidate(); }
