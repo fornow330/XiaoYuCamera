@@ -1709,8 +1709,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
             return;
         }
         if (videoCapture == null || imageCapture != null) {
-            // 录像模式应该是「只绑预览+录像」，还挂着拍照用例说明没切干净，重绑一次
-            releaseCameraForOtherPage();
+            // 录像模式应该是「只绑预览+录像」，还挂着拍照用例说明没切干净，重绑一次。
+            // 不能走 releaseCameraForOtherPage：它会 resetVideoModeQuiet() 把录像模式退回拍照，
+            // 用户按一下快门不但没开录，连模式都被悄悄改回拍照
+            stopBurstQuiet();
+            pendingRecStart = false;
+            torchOffQuiet();
+            unbindCameraQuiet();
             startCamera();
             tip("正在准备录像，稍等一下再按");
             return;

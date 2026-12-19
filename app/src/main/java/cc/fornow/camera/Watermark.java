@@ -98,6 +98,9 @@ public class Watermark {
 
     /* ---------------- 测量 ---------------- */
 
+    /** 与 "yyyy.MM.dd HH:mm:ss" 等宽的占位时间，只用于量排版（量出来的行数要和真印的一样） */
+    private static final String TIME_SAMPLE = "0000.00.00 00:00:00";
+
     public static Metrics measure(float W, float H, WmConfig cfg) {
         if (cfg != null && cfg.template != null
                 && !WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
@@ -142,7 +145,10 @@ public class Watermark {
             float valueX0 = padX0 + maxLabelW0 + cs * 0.010f;
             float valueMaxW0 = Math.max(cs * 0.10f, cs - padX0 - valueX0);
             for (WmConfig.Row r : vis0) {
-                String val = cfg.valueOf(r, "00:00:00");   // 时刻宽度基本一致，量排版够用
+                // 量排版必须用真实长度的占位时间：以前传 "00:00:00"（9 个字符），
+                // 而实际印的是 "2026.12.18 08:31:05"（19 个字符）——窄卡片上时间要折成两行，
+                // 这里只算了一行，bodyH 就矮一行，照片上最后一行会溢出卡片、压住页脚单位
+                String val = cfg.valueOf(r, TIME_SAMPLE);
                 int n = wrapLines(vp0, val, valueMaxW0, MAX_VALUE_LINES).size();
                 bodySum += rowH * Math.max(1, n);
             }
