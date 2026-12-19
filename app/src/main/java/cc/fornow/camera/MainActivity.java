@@ -1315,6 +1315,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private Recording motionRec;
     /** 这台机器的相机组合不了「预览+拍照+录像」，过程记录就整体关掉 */
     private boolean motionUnsupported = false;
+    /** 录像用例绑定失败的次数：偶发一次（相机被别的 App 占着）不该永久判成「不支持录像」，给两次机会 */
+    private int videoFailCount = 0;
     private Runnable motionAutoStop;
     private Runnable motionWarn;
     private Runnable pendingUnbind;
@@ -1684,7 +1686,18 @@ public class MainActivity extends Activity implements LifecycleOwner {
             return;
         }
         tip(videoMode ? "录像模式：按快门开始录，再按一次停" : "已切回拍照模式");
-        releaseCameraForOtherPage();
+        // 千万不能在这里走 releaseCameraForOtherPage()：它内部会调 resetVideoModeQuiet()，
+        // 把刚切好的录像模式又复位回拍照，于是点了「切换录像」只有提示文字变了、
+        // 相机仍然按拍照的用例绑定——表现就是「切换不了录像模式」。
+        // 切模式只是换一套用例组合，直接解绑重绑即可。
+        stopBurstQuiet();
+        pendingRecStart = false;
+        torchOffQuiet();
+        if (pendingUnbind != null) {
+            main.removeCallbacks(pendingUnbind);
+            pendingUnbind = null;
+        }
+        unbindCameraQuiet();
         startCamera();
     }
 
@@ -2357,24 +2370,33 @@ public class MainActivity extends Activity implements LifecycleOwner {
                             videoMode = false;
                             if (modeBtn != null) modeBtn.setText("切换录像");
                             if (shutter != null) shutter.setRecMode(false, false);
-                            cam = cameraProvider.bindToLifecycle(MainActivity.this, sel,
-                                    preview, imageCaptureOf(rotation));
+                            // 只建一个拍照用例：以前 bind 里传的是临时 new 出来的一个，
+                            // 之后又把另一个赋给 imageCapture，字段指向的用例从没绑上相机，
+                            // 按快门会报「未绑定」拍不出照片
                             imageCapture = imageCaptureOf(rotation);
+                            cam = cameraProvider.bindToLifecycle(MainActivity.this, sel,
+                                    preview, imageCapture);
                         } else {
                             try {
                                 cam = cameraProvider.bindToLifecycle(MainActivity.this, sel,
                                         preview, videoCapture);
+                                videoFailCount = 0;
                             } catch (Throwable t4) {
                                 cameraProvider.unbindAll();
                                 videoCapture = null;
-                                motionUnsupported = true;
+                                // 以前这里一次失败就把 motionUnsupported 永久置 true：
+                                // 相机只是被别的 App 占了一下，之后每次点「切换录像」都直接退回，
+                                // 用户看到的就是「录像模式怎么都切不过去」。给两次机会再判设备不支持
+                                boolean giveUp = ++videoFailCount >= 2;
+                                if (giveUp) motionUnsupported = true;
                                 videoMode = false;
                                 if (modeBtn != null) modeBtn.setText("切换录像");
                                 if (shutter != null) shutter.setRecMode(false, false);
                                 imageCapture = imageCaptureOf(rotation);
                                 cam = cameraProvider.bindToLifecycle(MainActivity.this, sel,
                                         preview, imageCapture);
-                                tip("这台设备不支持录像，已退回拍照");
+                                tip(giveUp ? "这台设备不支持录像，已退回拍照"
+                                        : "录像没启动起来，再点一次「切换录像」试试");
                             }
                         }
                     } else {
