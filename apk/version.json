@@ -1,9 +1,9 @@
 {
-  "code": 430,
-  "version": "1.0.430",
+  "code": 431,
+  "version": "1.0.431",
   "name": "小羽水印相机",
-  "notes": "1.0.430：修复水印配色「跟模板默认」误打勾（只改强调色时也会被勾上并抹掉自定义色）；水印位置复位、长按快捷摆位现在会同步写回当前样式，切样式再切回不再被旧位置顶回去。",
-  "changelog": "1.0.430：修复水印配色「跟模板默认」误打勾（只改强调色时也会被勾上并抹掉自定义色）；水印位置复位、长按快捷摆位现在会同步写回当前样式，切样式再切回不再被旧位置顶回去。",
+  "notes": "1.0.431：水印字号拉满又加了很多行长文字时，卡片会比照片还高、上下被裁掉最后几行，现在按画面高度自动收小排满即可；相册里解码失败的照片以前一直是空白格子，刷新列表会重试。",
+  "changelog": "1.0.431：水印字号拉满又加了很多行长文字时，卡片会比照片还高、上下被裁掉最后几行，现在按画面高度自动收小排满即可；相册里解码失败的照片以前一直是空白格子，刷新列表会重试。",
   "url": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.430.apk"
+  "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.431.apk"
 }

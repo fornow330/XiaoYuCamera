@@ -281,6 +281,9 @@ public class GalleryActivity extends Activity {
             updateSelTitle();
             return;
         }
+        // 上一轮解码失败的照片要重试一次：以前失败记录只增不删，一张照片要是当时
+        // 打不开（云同步中、刚拍还没落盘），之后列表刷新多少次它都是空白格子
+        failed.clear();
         items.clear();
         items.addAll(li);
         names.clear();

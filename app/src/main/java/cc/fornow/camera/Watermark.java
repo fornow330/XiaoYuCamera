@@ -106,10 +106,25 @@ public class Watermark {
                 && !WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
             return WatermarkTemplates.measure(W, H, cfg);
         }
-        Metrics m = new Metrics();
         // 横拍时以画面短边为基准，避免水印被拉得过大
         float base = (W > H * 1.25f) ? H * 1.15f : W;
         float cs = Math.max(30f, base * cfg.widthRatio);
+        Metrics m = measureAt(cs, cfg);
+        // 字号拉满再加十几行长文字时，卡片会比照片还高。以前只是把卡片居中，
+        // 上下照样被画面裁掉，印出来的最后几行直接没了。这里按画面上限整体收小重排。
+        float limH = Math.max(1f, H * 0.94f);
+        float limW = Math.max(1f, W * 0.98f);
+        for (int i = 0; i < 3 && (m.totalH > limH || m.totalW > limW); i++) {
+            float f = Math.min(limH / Math.max(1f, m.totalH), limW / Math.max(1f, m.totalW));
+            cs = Math.max(12f, cs * f * 0.97f);
+            m = measureAt(cs, cfg);
+        }
+        return m;
+    }
+
+    /** 按给定卡片宽度量一遍排版；cardRect/measure 算高度都走这里，收小时重算一次 */
+    private static Metrics measureAt(float cs, WmConfig cfg) {
+        Metrics m = new Metrics();
         m.cardW = cs;
         m.totalW = cs;
 
