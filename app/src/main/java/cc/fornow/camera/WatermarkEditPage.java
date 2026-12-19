@@ -205,8 +205,6 @@ public class WatermarkEditPage extends LinearLayout {
             addRow(editRow("单位名称", cfg.unit, cfg.showUnit, v -> {
                 cfg.showUnit = v; save(); }, "填了会印在水印页脚", s -> {
                 cfg.unit = s; save(); }, false, "unit"));
-            // 自定义版式：校验码印不印由用户自己定（执勤、考勤是固定印，不用问）
-            if (WmConfig.TPL_CUSTOM.equals(cfg.template)) addRow(rowVerifyToggle());
         } else {
             if (WmConfig.templateUsesTitle(cfg.template)) {
                 addRow(editRow("标题", cfg.project, true, v -> { }, "不填用默认标题", s -> {
@@ -217,6 +215,9 @@ public class WatermarkEditPage extends LinearLayout {
                 cfg.showUnit = v; save(); }, "填了会印在水印页脚", s -> {
                 cfg.unit = s; save(); }, false, "unit"));
         }
+        // 自定义版式：校验码印不印由用户自己定（执勤、考勤是固定印，不用问）。
+        // 以前这行写在「工程卡」分支里面，自定义版式根本进不去那个分支，开关永远出不来
+        if (WmConfig.TPL_CUSTOM.equals(cfg.template)) addRow(rowVerifyToggle());
 
 
         // 检查更新

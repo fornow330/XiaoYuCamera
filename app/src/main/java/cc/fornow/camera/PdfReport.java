@@ -287,7 +287,9 @@ public class PdfReport {
         cv.drawText(k, 56, y, p);
         p.setColor(0xFF17181A);
         p.setTextSize(13);
-        cv.drawText(v == null || v.isEmpty() ? "—" : v, 128, y, p);
+        // 封面上的项目名常是一长串，以前整行直接画，超出页面右边就被裁掉半截
+        String t = v == null || v.isEmpty() ? "—" : v;
+        cv.drawText(ellipsis(t, 60, p, W - 128 - 56), 128, y, p);
     }
 
     private static void row(Canvas c, Paint p, String k, String v, int y, float maxW) {

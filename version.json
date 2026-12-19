@@ -1,1 +1,1 @@
-{"versionCode":425,"versionName":"1.0.425","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：上一张正在后台保存时转照片方向，转图会重建并回收位图，保存线程撞上已回收的位图直接崩；现在先提示稍等"],"changelog":["修复：保存中旋转照片导致崩溃"]}
+{"versionCode":426,"versionName":"1.0.426","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：自定义版式的「照片上印校验码」开关因判断分支写错一直不显示","修复：相册里没有照片时一直显示「正在读取照片…」","修复：报告 PDF 封面的项目名称过长会被页面右边裁掉"],"changelog":["修复：自定义版式校验码开关不显示","修复：空相册一直显示读取中","修复：报告封面长项目名被裁"]}
