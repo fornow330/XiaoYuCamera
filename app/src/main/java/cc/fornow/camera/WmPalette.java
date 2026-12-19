@@ -52,7 +52,9 @@ public final class WmPalette {
 
     /** 当前配色名（用于设置页显示；改了单个色值就算「自定义」） */
     public static String label(WmConfig cfg) {
-        if (cfg == null || cfg.colorPrimary == 0) return "跟模板默认";
+        // 两个色值都为 0 才是「跟模板默认」；只改了强调色（主色仍是 0）时照片上是自定义色，
+        // 以前这里直接返回「跟模板默认」，设置页显示的名字和实际印出来的颜色对不上
+        if (cfg == null || (cfg.colorPrimary == 0 && cfg.colorAccent == 0)) return "跟模板默认";
         for (Preset p : LIST) {
             if (p.primary == cfg.colorPrimary && p.accent == cfg.colorAccent) return p.name;
         }

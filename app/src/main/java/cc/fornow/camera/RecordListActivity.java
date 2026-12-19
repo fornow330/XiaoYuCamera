@@ -684,7 +684,9 @@ public class RecordListActivity extends Activity {
                 // exportCsv 自己会在名字后面拼「_日期_时分.csv」，这里再拼一遍时间戳，
                 // 导出的文件就变成「照片台账_今天_20261218_1243_20261218_1243.csv」
                 int n = RecordStore.exportCsv(this, from, to, null, "照片台账" + tag);
-                msg = "已导出 " + n + " 条 · 下载/小羽水印相机";
+                // 0 条时 exportCsv 直接返回、根本没写文件，再说「已导出 0 条」会让人去下载目录里翻空文件
+                msg = n <= 0 ? "这个时间段没有记录，没有生成文件"
+                        : "已导出 " + n + " 条 · 下载/小羽水印相机";
             } catch (Throwable t) {
                 msg = "导出失败：" + UiKit.err(t);
             }

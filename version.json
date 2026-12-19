@@ -1,1 +1,1 @@
-{"versionCode":428,"versionName":"1.0.428","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：Android 11 起删相册照片走系统确认框，不再被拦下却提示「系统里已经没有了」","修复：删照片时台账只清真正删掉的那几条","修复：重开应用后网格开着但按钮不高亮"],"changelog":["修复：删除照片被系统拦下", "修复：台账误删"]}
+{"versionCode":429,"versionName":"1.0.429","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：只改强调色时配色名仍显示「跟模板默认」，与实际印出的颜色不符","修复：导出 CSV 一条都没有时仍提示「已导出 0 条」，让人去翻空文件"],"changelog":["修复：配色名与实际颜色不符","修复：空台账导出提示误导"]}
