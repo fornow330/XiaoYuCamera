@@ -1185,11 +1185,23 @@ public class WatermarkEditPage extends LinearLayout {
             wrap.addView(sep);
         }
 
-        TextView add = UiKit.text(ctx, "＋ 添加栏目", 15, UiKit.link(), false);
-        add.setGravity(Gravity.CENTER);
-        add.setPadding(d(4), d(14), d(4), d(12));
-        add.setOnClickListener(v -> askAddRow());
-        wrap.addView(add);
+        // 「添加栏目」只对工程卡片有意义：其它版式是固定排版，压根不读自定义栏目，
+        // 以前不管什么版式都摆着这个按钮，加完在自己的版式里连看都看不见（列表还会把它过滤掉），
+        // 用户以为加上了，照片上什么都没变
+        if (isEngTpl) {
+            TextView add = UiKit.text(ctx, "＋ 添加栏目", 15, UiKit.link(), false);
+            add.setGravity(Gravity.CENTER);
+            add.setPadding(d(4), d(14), d(4), d(12));
+            add.setOnClickListener(v -> askAddRow());
+            wrap.addView(add);
+        } else {
+            TextView note = UiKit.text(ctx,
+                    "自定义栏目只在「工程卡」版式里显示，其它版式是固定排版，换了版式再加也印不出来",
+                    12, UiKit.fgSub(), false);
+            note.setGravity(Gravity.CENTER);
+            note.setPadding(d(16), d(14), d(16), d(12));
+            wrap.addView(note);
+        }
 
         list.addView(wrap);
     }

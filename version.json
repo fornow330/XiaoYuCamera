@@ -1,1 +1,1 @@
-{"versionCode":420,"versionName":"1.0.420","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：工程卡片量排版时用的占位时间是 9 个字符，实际印的是 19 个字符，窄卡片上时间折成两行却没算进去，最后一行溢出卡片、压住页脚单位","修复：录像模式下按快门遇到中间态会走「离开拍摄页」的复位逻辑，把录像模式悄悄改回拍照"],"changelog":["修复：水印卡片高度少算一行导致文字溢出","修复：录像模式按快门时被复位成拍照"]}
+{"versionCode":421,"versionName":"1.0.421","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：非工程卡版式（双色块/自定义/考勤等）下也摆着「＋添加栏目」，加了自定义栏目既被列表过滤、版式本身也不读，用户以为加上了其实照片上没有任何变化；现在只在工程卡里提供，其它版式改成说明"],"changelog":["修复：非工程卡版式下新增栏目无效却仍可添加"]}
