@@ -618,8 +618,11 @@ public class VideoWatermark {
                     if (bb != null) {
                         bb.position(info.offset);
                         bb.limit(info.offset + info.size);
-                        // 直接用编码器给的 info：关键帧标记和时间戳一个字都别动，
-                        // 之前把它们清零重排，封装器就建不出索引，最后只剩一个 3KB 空壳
+                        // 关键帧标记（flags）和 offset/size 一律照编码器给的来，别清零重排，
+                        // 之前那么干封装器建不出索引，最后只剩一个 3KB 空壳。
+                        // 但时间戳只做整体平移：上面辛苦算出的 pts（相对首帧的 0 点）以前从没写回去，
+                        // 起点不是 0 的视频照样带着原始时间戳封进 mp4，播放器里时长/起点就错乱
+                        info.presentationTimeUs = pts;
                         mux.writeSampleData(vTrackOut, bb, info);
                         outSamples++;
                         outBytes += info.size;

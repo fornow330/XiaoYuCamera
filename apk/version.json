@@ -1,1 +1,1 @@
-{"versionCode":422,"versionName":"1.0.422","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：执勤版式的日期时间行没做省略，卡片拉窄时会画到卡片外面","修复：执勤版式顶部黄条四角都圆角，蓝底从圆角缺口露出来，卡片顶部两侧各有一小块蓝色月牙"],"changelog":["修复：执勤版式日期时间溢出卡片","修复：执勤版式顶部黄条圆角漏底"]}
+{"versionCode":423,"versionName":"1.0.423","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：视频加水印时算好的时间戳归零（相对首帧）从来没写回编码器输出，起点不是 0 的视频仍带原始时间戳封进 mp4，播放器里时长和起点错乱"],"changelog":["修复：视频加水印时间戳未归零导致成品时长错乱"]}
