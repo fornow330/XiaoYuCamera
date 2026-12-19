@@ -370,7 +370,10 @@ public class Watermark {
             Paint up = PEN.unit;
             // 手工构造（或别处复制）的配置里 unit 可能是 null，直接 trim 会崩在绘制这一帧
             String u = nz(cfg.unit).trim();
-            float maxW = cs - padX * 2;
+            // 右下角还要印校验码：以前单位名按整条可用宽度算，长单位名（「XX建工集团第X工程有限公司」）
+            // 会一路画到码上，两串字叠在一起看不清。这里给码留出宽度再截断
+            boolean codeOnFoot = cfg.verifyCode != null && !cfg.verifyCode.isEmpty();
+            float maxW = cs - padX * 2 - (codeOnFoot ? cs * 0.16f : 0f);
             if (up.measureText(u) > maxW) u = ellipsize(up, u, maxW);
             float fmH = up.descent() - up.ascent();
             float base = y + (m.footH - fmH) / 2f - up.ascent();

@@ -3318,6 +3318,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             Bitmap mutable = rotated.isMutable() ? rotated
                     : rotated.copy(Bitmap.Config.ARGB_8888, true);
             boolean ok = false;
+            boolean errTip = false;
             String warn = null;
             if (mutable == null) {
                 // copy 失败基本就是内存不够，以前这条静默 return，用户以为拍上了
@@ -3337,6 +3338,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     camSavedUri = ImageSaver.saveJpegUri(this, mutable, saveName, 94, albumSubDir());
                     ok = camSavedUri != null;
                 } catch (Throwable t) {
+                    errTip = true;
                     final String msg = t.getMessage();
                     main.post(() -> toast("保存失败：" + (msg == null ? "写入相册出错" : msg)));
                 }
@@ -3360,9 +3362,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
             }
 
             final boolean success = ok;
+            final boolean showedErr = errTip;
             final String warnMsg = warn;
             main.post(() -> {
                 if (shutter != null) shutter.setBtnEnabled(true);
+                // saveJpegUri 返回空但没抛异常时，以前界面一声不响，用户以为拍上了
+                if (!success && !showedErr) tip("这张没存上，再拍一次试试");
                 if (success) {
                     // 连拍时每张都弹一句就看不见画面了，等松手统一报张数
                     if (!burstHeld) {
