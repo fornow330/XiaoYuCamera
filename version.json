@@ -1,1 +1,1 @@
-{"versionCode":421,"versionName":"1.0.421","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：非工程卡版式（双色块/自定义/考勤等）下也摆着「＋添加栏目」，加了自定义栏目既被列表过滤、版式本身也不读，用户以为加上了其实照片上没有任何变化；现在只在工程卡里提供，其它版式改成说明"],"changelog":["修复：非工程卡版式下新增栏目无效却仍可添加"]}
+{"versionCode":422,"versionName":"1.0.422","url":"https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb","notes":["修复：执勤版式的日期时间行没做省略，卡片拉窄时会画到卡片外面","修复：执勤版式顶部黄条四角都圆角，蓝底从圆角缺口露出来，卡片顶部两侧各有一小块蓝色月牙"],"changelog":["修复：执勤版式日期时间溢出卡片","修复：执勤版式顶部黄条圆角漏底"]}

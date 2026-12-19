@@ -30,6 +30,8 @@ public class WatermarkTemplates {
     private static final RectF R3 = new RectF();
     private static final RectF R4 = new RectF();
     private static final RectF R5 = new RectF();
+    /** 复用路径对象：执勤卡顶部的单侧圆角每帧都要重建 */
+    private static final android.graphics.Path PATH = new android.graphics.Path();
 
     private static int curPrim = 0xFF3C79D6;
     private static int curAcc = 0xFFFFC83D;
@@ -525,7 +527,13 @@ public class WatermarkTemplates {
 
         P.setColor(curAcc);
         R.set(r.left, r.top, r.right, r.top + headH);
-        c.drawRoundRect(R, cs * 0.018f, cs * 0.018f, P);
+        // 黄头只有上沿该圆：以前四角都圆，蓝底从黄条的圆角缺口里露出来，
+        // 卡片顶上两侧各留一小块蓝色月牙，看着像贴歪了
+        float hr = cs * 0.018f;
+        float[] headRadii = {hr, hr, hr, hr, 0, 0, 0, 0};
+        PATH.reset();
+        PATH.addRoundRect(R, headRadii, android.graphics.Path.Direction.CW);
+        c.drawPath(PATH, P);
 
         P.setTextSize(cs * 0.058f);
         P.setTypeface(BOLD);
@@ -545,7 +553,9 @@ public class WatermarkTemplates {
         y += (P.descent() - P.ascent());
         c.drawText(ell(P, l1, r.width() - cs * 0.06f), x, y, P);
         y += cs * 0.052f * 0.75f;
-        c.drawText((tDate + " " + tTime).trim(), x, y + P.descent() * 1.1f, P);
+        // 这一行以前没做省略：卡片拉窄（宽度比 0.10 左右）时日期时间会直接画到卡片外面
+        c.drawText(ell(P, (tDate + " " + tTime).trim(), r.width() - cs * 0.06f), x,
+                y + P.descent() * 1.1f, P);
         y += cs * 0.052f * 1.75f;
         c.drawText(ell(P, nz(cfg.loc), r.width() - cs * 0.06f), x,
                 y + P.descent() * 1.1f, P);
