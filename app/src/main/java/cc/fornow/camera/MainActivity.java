@@ -1070,6 +1070,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
         startAccelTracking();
         if (currentPage == PAGE_CAM) refreshWeatherIfNeeded();
         if (currentPage == PAGE_CAM) loadLatestThumb();
+        // onPause 会把相机解绑（免得后台占着摄像头），但回到前台没人重新绑：
+        // 从别的 App / 锁屏回到本应用，取景框一直黑着，按快门只提示「相机还没准备好」，
+        // 得手动切一下页面才恢复。这里补一次重绑（已有相机时 startCamera 会直接返回）
+        if (currentPage == PAGE_CAM && previewView != null
+                && checkSelfPermission(Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED) {
+            startCamera();
+        }
     }
 
     @Override
@@ -2352,6 +2360,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         camera = null;
         imageCapture = null;
         previewUseCase = null;
+        // 解绑过的用例不能再拿去 bind：录像用例以前留着复用，重绑时偶尔直接抛异常，
+        // 连抛两次就被判成「这台设备不支持录像」。清掉，下次 startCamera 重新建一个
+        videoCapture = null;
     }
 
     private ImageCapture imageCaptureOf(int rotation) {
@@ -2657,6 +2668,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private String subDirCache;
     private String subDirCacheKey;
+
+    /** 提示里写的相册位置：有项目就带上项目子目录，和实际落盘位置一致 */
+    private String albumPath() {
+        String sub = albumSubDir();
+        return sub.isEmpty() ? "小羽水印相机" : "小羽水印相机/" + sub;
+    }
 
     private String albumSubDir() {
         String p = cfg.project == null ? "" : cfg.project;
@@ -3296,7 +3313,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             main.post(() -> {
                 if (success) {
                     if (burstHeld) burstCount++;
-                    else toast("已保存到相册 · 小羽水印相机");
+                    else toast("已保存到相册 · " + albumPath());
                     loadLatestThumb();
                 } else if (!shown) {
                     toast("这张没存上，再点一次保存试试");
@@ -3402,7 +3419,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     // 连拍时每张都弹一句就看不见画面了，等松手统一报张数
                     if (!burstHeld) {
                         if (warnMsg != null) tip(warnMsg);
-                        else tip("已保存 · 相册 · 小羽水印相机");
+                        else tip("已保存 · 相册 · " + albumPath());
                     } else if (warnMsg != null) {
                         blurShots++;
                     }

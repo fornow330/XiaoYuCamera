@@ -689,7 +689,7 @@ public class VideoWatermark {
         Uri outUri = publish(ctx, useFile, name, albumSubDir(cfg));
         if (!useFile.equals(cacheFile)) useFile.delete();
         cacheFile.delete();
-        cb.onDone(true, "视频已保存：" + frames + " 帧，在 相册 · 小羽水印相机", outUri);
+        cb.onDone(true, "视频已保存：" + frames + " 帧，在 相册 · " + albumLabel(cfg), outUri);
         } finally {
             // 中途出错也要把编解码器和封装器放掉，不然再来几次就抢不到编码器了
             if (enc != null) {
@@ -820,7 +820,10 @@ public class VideoWatermark {
     /** 重编码这条路走不通时，至少把带水印的封面图和原视频留下，别让这一趟白做 */
     static String salvage(Context ctx, Uri src, WmConfig cfg) {
         boolean photo = false, video = false;
-        String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        // 封面图和原视频都按视频的拍摄时刻命名，别用「现在」：否则封面文件名比
+        // 画面里印的时间晚好几天，拿去对留痕时间一头雾水
+        long startMs = videoStartMs(ctx, src, 0);
+        String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date(startMs));
         try {
             android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
             Bitmap f;
@@ -836,10 +839,11 @@ public class VideoWatermark {
                 if (m != null) {
                     // 封面图上的时间要按这条视频的拍摄时刻：印「当下」就比原视频晚出好几天，
                     // 拿这张封面去对留痕时间会对不上
-                    long startMs = videoStartMs(ctx, src, 0);
                     Watermark.draw(new Canvas(m), m.getWidth(), m.getHeight(), cfg,
                             LogoStore.load(ctx), videoStamp(startMs));
-                    photo = ImageSaver.saveJpeg(ctx, m, "视频封面_" + stamp + ".jpg", 94);
+                    // 封面也按项目分子目录：跟照片、跟视频产物都放在同一个文件夹
+                    photo = ImageSaver.saveJpeg(ctx, m, "视频封面_" + stamp + ".jpg", 94,
+                            albumSubDir(cfg));
                     m.recycle();
                 }
                 f.recycle();
@@ -914,6 +918,12 @@ public class VideoWatermark {
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    /** 提示里要说的目录名：跟着项目子目录走，别一律写「小羽水印相机」 */
+    static String albumLabel(WmConfig cfg) {
+        String sub = albumSubDir(cfg);
+        return sub.isEmpty() ? "小羽水印相机" : "小羽水印相机/" + sub;
     }
 
     /** 视频也按项目分子目录存：照片在「小羽水印相机/项目名」里，视频得在同一个地方才找得到 */
