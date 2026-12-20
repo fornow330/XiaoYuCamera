@@ -405,8 +405,11 @@ public class RecordStore {
                     .append(csv(r.file)).append(',')
                     .append(r.w).append(',')
                     .append(r.h).append(',')
+                    // 和台账详情里的口径对齐：认不出来的来源写「未标注」，
+                    // 别默认成「相册加水印」，两边说法不一致等于自己拆自己的台
                     .append("cam".equals(r.src) ? "现场拍摄"
-                            : ("manual".equals(r.src) ? "文字补录" : "相册加水印"))
+                            : "manual".equals(r.src) ? "文字补录"
+                            : "add".equals(r.src) ? "相册加水印" : "未标注")
                     .append("\r\n");
         }
         sb.append("\r\n#整册指纹,").append(bookPrint(all))

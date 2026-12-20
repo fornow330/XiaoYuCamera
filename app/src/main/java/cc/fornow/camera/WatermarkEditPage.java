@@ -891,7 +891,9 @@ public class WatermarkEditPage extends LinearLayout {
         final java.util.List<ProjectStore.P> list = ProjectStore.load(ctx);
         String[] names = new String[list.size() + 1];
         for (int i = 0; i < list.size(); i++) {
-            names[i] = list.get(i).name + "（" + list.get(i).area + "）";
+            // 区域没填时以前会拼出「3号楼改造（）」，看着像项目名少了字
+            String area = list.get(i).area == null ? "" : list.get(i).area.trim();
+            names[i] = area.isEmpty() ? list.get(i).name : list.get(i).name + "（" + area + "）";
         }
         names[list.size()] = "＋ 新建项目…";
         new android.app.AlertDialog.Builder(ctx)

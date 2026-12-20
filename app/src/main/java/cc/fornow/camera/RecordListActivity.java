@@ -630,8 +630,12 @@ public class RecordListActivity extends Activity {
         sb.append("地点：").append(raw(r.loc)).append('\n');
         sb.append("天气：").append(raw(r.weather)).append('\n');
         // 来源一眼能分清是拍的、从相册加的，还是纯文字补录的，对账时省得猜
-        sb.append("来源：").append("manual".equals(r.src) ? "文字补录"
-                : "add".equals(r.src) ? "相册图片加水印" : "相机拍摄").append('\n');
+        // 老记录或外部写入的 src 可能认不出来，这里别硬当成「相机拍摄」：
+        // CSV 那头的兜底写的是「相册加水印」，两处对不上会让人怀疑记录被改过
+        String src = r.src == null ? "" : r.src.trim();
+        sb.append("来源：").append("manual".equals(src) ? "文字补录"
+                : "add".equals(src) ? "相册图片加水印"
+                : "cam".equals(src) ? "相机拍摄" : "未标注").append('\n');
         // 补录没有照片，码本来就是空的（尺寸+文字才算出码），直接留白会让人以为码丢了
         String code = RecordStore.code(r);
         sb.append("校验码：").append(code.isEmpty() ? "无（文字补录没有照片指纹）" : code);
