@@ -1149,7 +1149,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (photoView != null) {
             photoView.releasePreview();
             // 后台还在烧印/存盘时这张位图正被别的线程用着，回收它就会崩在 recycled bitmap
-            if (savingCount.get() == 0 && photoView.bmp != null && !photoView.bmp.isRecycled()) {
+            // 除了拍照那条路（savingCount），「相册加水印」也在后台线程里复制这张位图（addSaving）。
+            // 只判 savingCount 时，边保存边退出就会触发 recycled bitmap 崩溃，两个都要看。
+            if (savingCount.get() == 0 && !addSaving.get()
+                    && photoView.bmp != null && !photoView.bmp.isRecycled()) {
                 photoView.bmp.recycle();
             }
             photoView.bmp = null;
@@ -2531,6 +2534,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
                         if (os == null) throw new Exception("写入失败");
                         os.write(text.getBytes("UTF-8"));
                         os.flush();
+                    } catch (Throwable t) {
+                        // 写失败把这条下载记录删掉，别在「下载/小羽水印相机」里留个 0 字节的 json，
+                        // 用户点开是空的还以为是导出好的设置文件
+                        try { getContentResolver().delete(u, null, null); } catch (Throwable ignored) { }
+                        throw t;
                     }
                     path = "下载/" + ImageSaver.ALBUM + "/" + name;
                 } else {
@@ -2541,6 +2549,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     try (java.io.FileOutputStream fos = new java.io.FileOutputStream(f)) {
                         fos.write(text.getBytes("UTF-8"));
                         fos.flush();
+                    } catch (Throwable t) {
+                        //noinspection ResultOfMethodCallIgnored
+                        f.delete();
+                        throw t;
                     }
                     path = f.getAbsolutePath();
                 }
