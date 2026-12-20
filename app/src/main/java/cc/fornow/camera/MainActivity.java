@@ -2017,8 +2017,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /** 三张竖排拼成一张，再统一烧水印 */
     private void composeCombo() {
-        try {
         Bitmap[] src = new Bitmap[COMBO_COUNT];
+        try {
         synchronized (comboBuf) {
             if (comboBuf.size() < COMBO_COUNT) {
                 main.post(() -> {
@@ -2028,7 +2028,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 return;
             }
             for (int i = 0; i < COMBO_COUNT; i++) src[i] = comboBuf.get(i);
-            comboBuf.clear();
+            // 只把拼掉的这三张拿走，别 clear：手上按得比拼图快时第 4 张已经进来了，
+            // 以前 clear 会把它一起丢掉——用户按了 4 次，只出一张拼图，第 4 张不声不响就没了
+            comboBuf.subList(0, COMBO_COUNT).clear();
         }
         int w = Integer.MAX_VALUE;
         for (Bitmap b : src) w = Math.min(w, b.getWidth());
@@ -2088,6 +2090,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (done) loadLatestThumb();
         });
         } finally {
+            // 素材已经从这个方法里拿走了（从 comboBuf 摘出来了），中途抛异常就没人回收它们，
+            // 这里兜一下，免得每失败一次漏三张 1440 长的位图
+            for (Bitmap b : src) if (b != null && !b.isRecycled()) b.recycle();
             // 不管这次拼成没拼成（含素材不齐提前 return、存图抛异常），都得放开，否则下三张永远拼不起来
             synchronized (comboBuf) {
                 comboComposing = false;

@@ -2,11 +2,11 @@
   "code": 435,
   "version": "1.0.435",
   "name": "小羽水印相机",
-  "notes": "修：时间地点/秒表版式的强调竖线整卡高，把下面的日期、地点文字从中间截断；报告页码预估漏算封面；“将生成N页”与实际不符；水印经纬度取过一次就不再刷新，换工地后仍印老坐标",
-  "changelog": "修：时间地点/秒表版式的强调竖线整卡高，把下面的日期、地点文字从中间截断；报告页码预估漏算封面；“将生成N页”与实际不符；水印经纬度取过一次就不再刷新，换工地后仍印老坐标",
+  "notes": "修：拼图模式连按 4 次快门时第 4 张被静默丢弃（只出 3 张拼图）；拼图失败时三张素材位图漏回收",
+  "changelog": "修：拼图模式连按 4 次快门时第 4 张被静默丢弃（只出 3 张拼图）；拼图失败时三张素材位图漏回收",
   "url": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.435.apk",
-  "versionCode": 444,
-  "versionName": "1.0.444",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.444.apk"
+  "versionCode": 445,
+  "versionName": "1.0.445",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.445.apk"
 }
