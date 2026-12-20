@@ -1371,6 +1371,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /* 录制中常驻计时提示：不走 tip() 的 1.9 秒自动淡出，自己每半秒刷一次文本 */
     private Runnable recTick;
     private boolean recTipOn = false;
+    /** 快到 5 分钟上限：这条提示不能走 tip()——录制计时每 100ms 刷一次条上的文字，
+     *  1.9 秒就淡出的 tip 会被它盖掉，用户根本看不见「30 秒后自动结束」 */
+    private boolean recWarnOn = false;
     private long recStartAt = 0L;
     private final java.util.List<Bitmap> comboBuf = new java.util.ArrayList<>();
     /** 正在拼上一组：io 池有两个线程，连拍快时会出现两个线程同时看到「凑满 3 张」而各拼一次 */
@@ -1479,7 +1482,19 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private int flashState = 0;
 
     private void toggleFlash() {
-        if (imageCapture == null) return;
+        if (imageCapture == null) {
+            // 录像模式只绑了预览+录像，没有拍照用例：以前这里直接 return，按闪光灯一下
+            // 界面毫无反应，看着像按钮坏了。录像能用的只有常亮补光，这里做成开/关两态
+            flashState = flashState == 2 ? 0 : 2;
+            applyFlash(true);
+            boolean has = false;
+            try {
+                has = camera != null && camera.getCameraInfo().hasFlashUnit();
+            } catch (Throwable ignored) {
+            }
+            if (has) toast(flashState == 2 ? "录像补光已开（常亮）" : "录像补光已关");
+            return;
+        }
         flashState = (flashState + 1) % 3;
         applyFlash(true);
     }
@@ -1834,7 +1849,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             main.postDelayed(motionAutoStop, MOTION_MAX_MS);
             // 快到上限时提醒一次，别让录像在用户不知情的时候自己停掉
             motionWarn = () -> {
-                if (motionRec != null) tip("30 秒后自动结束录制，需要更长请分段录");
+                if (motionRec != null) recWarnOn = true;   // 由录制计时那行负责显示，别被 100ms 刷新盖掉
             };
             main.postDelayed(motionWarn, MOTION_MAX_MS - 30_000L);
         } catch (Throwable t) {
@@ -1849,6 +1864,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private void startRecTip() {
         stopRecTip();
         recTipOn = true;
+        recWarnOn = false;   // 上一段录到一半停了，别把「30 秒后自动结束」带进这一段
         recStartAt = System.currentTimeMillis();
         recTick = new Runnable() {
             @Override public void run() {
@@ -1857,7 +1873,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 long sec = ms / 1000;
                 long tenth = (ms % 1000) / 100;
                 String txt = "● 录制中 " + (sec / 60) + ":" + String.format(Locale.US, "%02d", sec % 60)
-                        + "." + tenth + "  ·  再按方块结束";
+                        + "." + tenth
+                        + (recWarnOn ? "  ·  30 秒后自动结束" : "  ·  再按方块结束");
                 if (tipHide != null) main.removeCallbacks(tipHide);
                 tipGen++;
                 tipShowing = true;
@@ -1876,6 +1893,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void stopRecTip() {
         recTipOn = false;
+        recWarnOn = false;
         if (recTick != null) {
             main.removeCallbacks(recTick);
             recTick = null;

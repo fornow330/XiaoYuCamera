@@ -1,7 +1,7 @@
 {
-  "versionCode": 450,
-  "versionName": "1.0.450",
-  "notes": "修连拍张数少报一张、连拍时提示刷屏",
-  "changelog": "1.0.450：\n· 按住快门连拍，松手时最后一张还在存盘的也算进张数，不再把 4 张报成 3 张\n· 连拍期间不再每张弹「已保存·相册」，只松手统一报一次\n· 连拍时存储排队不再每 850ms 弹一次「前两张还在存」",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.450.apk"
+  "versionCode": 451,
+  "versionName": "1.0.451",
+  "notes": "修录像到点提示看不见、录像模式闪光灯没反应",
+  "changelog": "1.0.451：\n· 录像快到 5 分钟上限时，「30 秒后自动结束」直接显示在录制计时那一行，不再被计时刷新盖掉\n· 录像模式下按闪光灯不再是毫无反应：可开/关常亮补光",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.451.apk"
 }
