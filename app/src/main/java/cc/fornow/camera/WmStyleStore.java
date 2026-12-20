@@ -670,7 +670,7 @@ public class WmStyleStore {
     /** 拖动改位置/大小后，把当前样式的尺寸位置同步回去 */
     public static void updateLayout(Context ctx, WmConfig cfg) {
         List<Style> list = load(ctx);
-        Style s = find(list, cfg.styleName);
+        Style s = ensureStyle(list, cfg);
         if (s == null) return;
         s.widthRatio = cfg.widthRatio;
         s.posX = cfg.posX;
@@ -678,20 +678,39 @@ public class WmStyleStore {
         save(ctx, list);
     }
 
+    /** 改了配色/透明度后把这两项同步回当前样式：以前只存进了 cfg，切一趟样式回来，
+     *  刚调好的颜色和透明度都被样式里的旧值盖回去了 */
+    public static void updateLook(Context ctx, WmConfig cfg) {
+        List<Style> list = load(ctx);
+        Style s = ensureStyle(list, cfg);
+        if (s == null) return;
+        s.opacity = cfg.opacity;
+        s.colorPrimary = cfg.colorPrimary;
+        s.colorAccent = cfg.colorAccent;
+        save(ctx, list);
+    }
+
+    /** 找当前样式；名字对不上（导入/改过名/样式被删）就按当前设置补建一条，别让改动谁都没记住 */
+    private static Style ensureStyle(List<Style> list, WmConfig cfg) {
+        if (cfg.styleName == null || cfg.styleName.trim().isEmpty()) return null;
+        Style s = find(list, cfg.styleName);
+        if (s == null) {
+            s = fromConfig(cfg, cfg.styleName.trim());
+            cfg.styleName = s.name;
+            list.add(s);
+        }
+        return s;
+    }
+
     /** 改了栏目（增删/排序/改名/开关）后，把栏目表同步回当前样式 */
     public static void updateRows(Context ctx, WmConfig cfg) {
         // 没归属任何样式（样式被删掉、或刚恢复默认）就只存在 cfg 里，别凭空补建一条
         if (cfg.styleName == null || cfg.styleName.trim().isEmpty()) return;
         List<Style> list = load(ctx);
-        Style s = find(list, cfg.styleName);
-        if (s == null) {
-            // 以前这里直接 return：样式名对不上（比如从别处导入、或改过名）时，
-            // 栏目改了却谁都没记住，下次切样式回来改动就白做了。现在补建一条同名的。
-            s = fromConfig(cfg, cfg.styleName == null || cfg.styleName.trim().isEmpty()
-                    ? "工程记录" : cfg.styleName.trim());
-            cfg.styleName = s.name;
-            list.add(s);
-        }
+        // 以前这里直接 return：样式名对不上（比如从别处导入、或改过名）时，
+        // 栏目改了却谁都没记住，下次切样式回来改动就白做了。现在补建一条同名的。
+        Style s = ensureStyle(list, cfg);
+        if (s == null) return;
         s.rowsJson = cfg.rowsJson();
         save(ctx, list);
     }

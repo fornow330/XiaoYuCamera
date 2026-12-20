@@ -315,7 +315,11 @@ public class WatermarkEditPage extends LinearLayout {
                 host.onCfgChanged();
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) { cfg.save(ctx); }
+            @Override public void onStopTrackingTouch(SeekBar s) {
+                // 透明度也算样式的一部分，松手时一起写回，切样式回来才还是这个透明度
+                WmStyleStore.updateLook(ctx, cfg);
+                cfg.save(ctx);
+            }
         });
         styleBox.addView(sb, new LayoutParams(UiKit.MATCH, d(40)));
 
@@ -679,6 +683,8 @@ public class WatermarkEditPage extends LinearLayout {
                 cfg.colorPrimary = p.primary;
                 cfg.colorAccent = p.accent;
             }
+            // 配色同样属于样式：写回样式，切别的样式再切回来不会被旧配色盖掉
+            WmStyleStore.updateLook(ctx, cfg);
             save();
             host.onCfgChanged();
             // 勾选、顶部色标、配色名就地更新

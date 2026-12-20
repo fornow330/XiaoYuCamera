@@ -1,9 +1,9 @@
 {
-  "code": 431,
-  "version": "1.0.431",
+  "code": 432,
+  "version": "1.0.432",
   "name": "小羽水印相机",
-  "notes": "1.0.431：水印字号拉满又加了很多行长文字时，卡片会比照片还高、上下被裁掉最后几行，现在按画面高度自动收小排满即可；相册里解码失败的照片以前一直是空白格子，刷新列表会重试。",
-  "changelog": "1.0.431：水印字号拉满又加了很多行长文字时，卡片会比照片还高、上下被裁掉最后几行，现在按画面高度自动收小排满即可；相册里解码失败的照片以前一直是空白格子，刷新列表会重试。",
+  "notes": "1.0.432：配色和透明度现在会写回当前样式，切样式回来不再被旧值盖掉；样式名对不上时拖动位置、调大小也会补建样式记住改动。",
+  "changelog": "1.0.432：配色和透明度现在会写回当前样式，切样式回来不再被旧值盖掉；样式名对不上时拖动位置、调大小也会补建样式记住改动。",
   "url": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.431.apk"
+  "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.432.apk"
 }
