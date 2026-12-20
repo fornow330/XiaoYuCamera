@@ -855,7 +855,12 @@ public class VideoWatermark {
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, "原视频_" + stamp + ".mp4");
             v.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
             if (Build.VERSION.SDK_INT >= 29) {
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/小羽水印相机");
+                // 跟封面图、跟视频产物放同一个文件夹（以前这里写死「小羽水印相机」，
+                // 按项目建了子目录的用户会在根目录里翻原视频，封面却在项目子目录）
+                String sub = albumSubDir(cfg);
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_PICTURES + "/小羽水印相机"
+                                + (sub.isEmpty() ? "" : "/" + sub));
                 v.put(MediaStore.MediaColumns.IS_PENDING, 1);
             }
             ContentResolver cr = ctx.getContentResolver();

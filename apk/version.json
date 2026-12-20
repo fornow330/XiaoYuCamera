@@ -1,7 +1,7 @@
 {
-  "versionCode": 448,
-  "versionName": "1.0.448",
-  "notes": "修录像缓存文件被误删导致第二段录像报废",
-  "changelog": "1.0.448：\n· 录像加水印改为「每段任务自己记住源缓存文件」，先录一段点后台处理、再录第二段时，第一段处理完不会把正在写的新录像删掉\n· 后台处理中的任务不再读写共享字段，重复点「后台处理」也不会互相踩",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.448.apk"
+  "versionCode": 449,
+  "versionName": "1.0.449",
+  "notes": "修假开关与视频存放目录不一致",
+  "changelog": "1.0.449：\n· 执勤/双色块/自定义版式的「标题」不再给假开关（拨了界面动、照片不变），标题行直接可改\n· 兜底另存的原视频改到项目子目录，和封面图放在同一个文件夹",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.449.apk"
 }

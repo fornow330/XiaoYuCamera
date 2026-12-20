@@ -207,7 +207,7 @@ public class WatermarkEditPage extends LinearLayout {
                 cfg.unit = s; save(); }, false, "unit"));
         } else {
             if (WmConfig.templateUsesTitle(cfg.template)) {
-                addRow(editRow("标题", cfg.project, true, v -> { }, "不填用默认标题", s -> {
+                addRow(editRow("标题", cfg.project, true, null, "不填用默认标题", s -> {
                     cfg.project = s; save(); }, false, "project"));
             }
             addRowsSection();
@@ -784,9 +784,16 @@ public class WatermarkEditPage extends LinearLayout {
                          String hint, final java.util.function.Consumer<String> onChange,
                          boolean withAutoWeather, String histKey) {
         LinearLayout row = baseRow();
-        Switch sw = makeSwitch(checked);
-        sw.setOnCheckedChangeListener((b, c) -> onToggle.accept(c));
-        row.addView(sw, new LayoutParams(d(52), UiKit.WRAP));
+        // onToggle 为 null 表示这一行没有「显不显示」的开关（比如执勤/双色块/自定义版式的标题
+        // 是版式固定印的，以前给了个假开关：拨一下界面动了、照片一点不变，重建后又自己弹回来）
+        if (onToggle != null) {
+            Switch sw = makeSwitch(checked);
+            sw.setOnCheckedChangeListener((b, c) -> onToggle.accept(c));
+            row.addView(sw, new LayoutParams(d(52), UiKit.WRAP));
+        } else {
+            View pad = new View(ctx);
+            row.addView(pad, new LayoutParams(d(6), 1));
+        }
 
         TextView lb = UiKit.text(ctx, name + "：", 16, UiKit.fg(), false);
         lb.setSingleLine(true);
