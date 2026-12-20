@@ -348,8 +348,9 @@ public class VideoWatermarkGl {
             done.release();
 
             String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
-                    .format(new Date()) + ".mp4";
-            Uri outUri = VideoWatermark.publishPublic(ctx, cacheFile, name);
+                    .format(new Date(baseWall)) + ".mp4";
+            Uri outUri = VideoWatermark.publishPublic(ctx, cacheFile, name,
+                    VideoWatermark.albumSubDir(cfg));
             File f = cacheFile;
             cacheFile = null;
             f.delete();

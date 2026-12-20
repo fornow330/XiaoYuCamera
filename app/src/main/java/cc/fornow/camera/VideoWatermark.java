@@ -189,10 +189,6 @@ public class VideoWatermark {
         }
     }
 
-    static Uri publishPublic(Context ctx, File f, String name) throws Exception {
-        return publish(ctx, f, name);
-    }
-
     private static byte[] concat(byte[] a, byte[] b) {
         byte[] r = new byte[a.length + b.length];
         System.arraycopy(a, 0, r, 0, a.length);
@@ -445,7 +441,10 @@ public class VideoWatermark {
         enc.configure(outFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
         enc.start();
 
-        String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".mp4";
+        // 文件名用这段视频的拍摄时刻，不是处理完成时刻：用 now 的话，
+        // 相册排序和台账都对不上画面里第一帧印的时间
+        String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                .format(new Date(videoStartMs(ctx, src, 0))) + ".mp4";
         File cacheFile = new File(ctx.getCacheDir(), "wm_" + System.currentTimeMillis() + ".mp4");
         mux = new MediaMuxer(cacheFile.getAbsolutePath(),
                 MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
@@ -687,7 +686,7 @@ public class VideoWatermark {
         }
 
         // ---------- 落盘到相册/视频 ----------
-        Uri outUri = publish(ctx, useFile, name);
+        Uri outUri = publish(ctx, useFile, name, albumSubDir(cfg));
         if (!useFile.equals(cacheFile)) useFile.delete();
         cacheFile.delete();
         cb.onDone(true, "视频已保存：" + frames + " 帧，在 相册 · 小羽水印相机", outUri);
@@ -917,12 +916,35 @@ public class VideoWatermark {
         return null;
     }
 
-    private static Uri publish(Context ctx, File f, String name) throws Exception {
+    /** 视频也按项目分子目录存：照片在「小羽水印相机/项目名」里，视频得在同一个地方才找得到 */
+    static String albumSubDir(WmConfig cfg) {
+        String p = cfg == null || cfg.project == null ? "" : cfg.project;
+        int cut = p.indexOf('（');
+        if (cut < 0) cut = p.indexOf('(');
+        String shortName = cut > 0 ? p.substring(0, cut) : p;
+        shortName = shortName.replaceAll("[\\/:*?\"<>|\r\n\t]", "").trim();
+        if (shortName.codePointCount(0, shortName.length()) > 14) {
+            shortName = shortName.substring(0, shortName.offsetByCodePoints(0, 14));
+        }
+        return shortName;
+    }
+
+    static Uri publishPublic(Context ctx, File f, String name) throws Exception {
+        return publish(ctx, f, name, "");
+    }
+
+    static Uri publishPublic(Context ctx, File f, String name, String subDir) throws Exception {
+        return publish(ctx, f, name, subDir);
+    }
+
+    private static Uri publish(Context ctx, File f, String name, String subDir) throws Exception {
+        String folder = (subDir == null || subDir.trim().isEmpty())
+                ? "小羽水印相机" : "小羽水印相机/" + subDir.trim();
         if (Build.VERSION.SDK_INT >= 29) {
             ContentValues v = new ContentValues();
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
             v.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
-            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/小羽水印相机");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + folder);
             if (Build.VERSION.SDK_INT >= 29) {
                 v.put(MediaStore.MediaColumns.IS_PENDING, 1);
             }
@@ -949,7 +971,7 @@ public class VideoWatermark {
             return out;
         } else {
             File dir = new File(Environment.getExternalStoragePublicDirectory(
-                    Environment.DIRECTORY_PICTURES), "小羽水印相机");
+                    Environment.DIRECTORY_PICTURES), folder);
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
             // 连录两段同名（同一秒起录）时以前会直接把上一段覆盖掉，录像白录；
