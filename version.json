@@ -1,7 +1,7 @@
 {
-  "versionCode": 449,
-  "versionName": "1.0.449",
-  "notes": "修假开关与视频存放目录不一致",
-  "changelog": "1.0.449：\n· 执勤/双色块/自定义版式的「标题」不再给假开关（拨了界面动、照片不变），标题行直接可改\n· 兜底另存的原视频改到项目子目录，和封面图放在同一个文件夹",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.449.apk"
+  "versionCode": 450,
+  "versionName": "1.0.450",
+  "notes": "修连拍张数少报一张、连拍时提示刷屏",
+  "changelog": "1.0.450：\n· 按住快门连拍，松手时最后一张还在存盘的也算进张数，不再把 4 张报成 3 张\n· 连拍期间不再每张弹「已保存·相册」，只松手统一报一次\n· 连拍时存储排队不再每 850ms 弹一次「前两张还在存」",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.450.apk"
 }

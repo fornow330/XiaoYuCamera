@@ -2774,6 +2774,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (camHint != null) camHint.setText(cfg.styleLabel());
         burstCount = 0;
         blurShots = 0;
+        burstReportPending = false;
+        main.removeCallbacks(burstReportTick);
     }
 
     private void stopBurst() {
@@ -2781,6 +2783,38 @@ public class MainActivity extends Activity implements LifecycleOwner {
         burstHeld = false;
         main.removeCallbacks(burstTick);
         if (camHint != null) camHint.setText(cfg.styleLabel());
+        // 还有照片在后台烧印/存盘：张数先不报，等最后一张落盘再报，别把 4 张报成 3 张
+        if (savingCount.get() > 0) {
+            burstReportPending = true;
+            scheduleBurstReport();
+            return;
+        }
+        reportBurst();
+    }
+
+    /** 等后台存盘收尾后再报连拍张数（最多等 8 秒，卡住就按当前数报） */
+    private boolean burstReportPending;
+    private int burstReportWaited;
+    private final Runnable burstReportTick = new Runnable() {
+        @Override public void run() {
+            if (!burstReportPending) return;
+            burstReportWaited += 300;
+            if (savingCount.get() > 0 && burstReportWaited < 8000) {
+                main.postDelayed(this, 300);
+                return;
+            }
+            burstReportPending = false;
+            reportBurst();
+        }
+    };
+
+    private void scheduleBurstReport() {
+        main.removeCallbacks(burstReportTick);
+        burstReportWaited = 0;
+        main.postDelayed(burstReportTick, 300);
+    }
+
+    private void reportBurst() {
         if (burstCount > 1) {
             tip("已连拍 " + burstCount + " 张"
                     + (blurShots > 0 ? "，其中 " + blurShots + " 张可能糊了" : ""));
@@ -2788,6 +2822,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             tip("已拍 1 张" + (blurShots > 0 ? "，这张可能糊了" : ""));
         }
         blurShots = 0;
+        burstCount = 0;
     }
 
     private void shoot() {
@@ -2800,8 +2835,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
             return;
         }
         if (savingCount.get() >= 2) {
-            // 存盘要写水印 + 压缩 + 入相册，慢的时候不止半秒，别写死时间
-            tip("前两张还在存，等这一张落盘再按");
+            // 存盘要写水印 + 压缩 + 入相册，慢的时候不止半秒，别写死时间。
+            // 连拍时这一条每 850ms 就弹一次，屏幕全是提示，连拍本来就按节奏丢张，不再重复报
+            if (!burstHeld) tip("前两张还在存，等这一张落盘再按");
             return;
         }
         vibrateTap();
@@ -2834,6 +2870,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (camOverlay != null) camOverlay.invalidate();
         }
         final File f = new File(getCacheDir(), "shot_" + System.currentTimeMillis() + ".jpg");
+        // 这一张按下去时到底在不在连拍里：出片是异步的，等存盘回调回来可能已经松手了，
+        // 以前回调里现读 burstHeld，松手后最后一张会走「单拍」分支——既不计张数，
+        // 又在「已连拍 N 张」之后补一句「已保存 · 相册」。
+        final boolean shotInBurst = burstHeld;
         ImageCapture.OutputFileOptions opts =
                 new ImageCapture.OutputFileOptions.Builder(f).build();
         warmGeo();   // 拍完就预热下张要用的坐标
@@ -2853,7 +2893,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 }
                 savingCount.incrementAndGet();
                 // 名字由 burnAndSave 按这张图的 EXIF 拍摄时刻生成，这里不再提前造一个
-                burnAndSave(f, null, true);
+                burnAndSave(f, null, true, shotInBurst);
             }
 
             @Override
@@ -3345,7 +3385,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /* ======================= 拍照后合成 ======================= */
 
-    private void burnAndSave(File srcFile, String outName, boolean fromCamera) {
+    private void burnAndSave(File srcFile, String outName, boolean fromCamera, boolean burstShot) {
         io.execute(() -> {
             // 整段兜底：这里任何一步抛了（解码、画水印、写相册、写台账），
             // 以前线程池会把异常悄悄吞掉，而 savingCount 不归零 ——
@@ -3433,12 +3473,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     // 连拍时每张都弹一句就看不见画面了，等松手统一报张数。
                     // 张数就在这里数：以前只有「相册加水印」那条路在数，按住快门连拍完
                     // 松手时 burstCount 一直是 0，连「已连拍 N 张」都不弹。
-                    if (!burstHeld) {
+                    if (!burstShot) {
                         if (warnMsg != null) tip(warnMsg);
                         else tip("已保存 · 相册 · " + albumPath());
                     } else {
                         burstCount++;
                         if (warnMsg != null) blurShots++;
+                        // 松手时最后那张还没落盘：这时已经报过张数了，补一张就得再报一次，
+                        // 不然用户数着拍了 4 张，提示只说 3 张
+                        if (burstReportPending) scheduleBurstReport();
                     }
                     loadLatestThumb();
                 }
