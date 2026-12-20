@@ -269,6 +269,11 @@ public class PdfReport {
             try (FileOutputStream os = new FileOutputStream(f)) {
                 doc.writeTo(os);
                 os.flush();
+            } catch (Throwable t) {
+                // 老系统写坏了删掉半截 PDF，别让用户点开提示「文件已损坏」
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+                throw t;
             }
             r.file = f;
             // 老系统（Android 9 及以下）以前这里没给 uri，调用方判断 uri 为空就

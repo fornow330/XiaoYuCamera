@@ -1,9 +1,9 @@
 {
-  "code": 433,
-  "version": "1.0.433",
+  "code": 434,
+  "version": "1.0.434",
   "name": "小羽水印相机",
-  "notes": "1.0.433：导出台账 CSV 写失败时不再在下载目录里留一个 0 字节的空文件；老系统生成日报 PDF 写坏时也会删掉半截文件，不会再出现点开提示「文件已损坏」的空册子。",
-  "changelog": "1.0.433：导出台账 CSV 写失败时不再在下载目录里留一个 0 字节的空文件；老系统生成日报 PDF 写坏时也会删掉半截文件，不会再出现点开提示「文件已损坏」的空册子。",
+  "notes": "1.0.434：相册加水印保存失败（系统不让写、相册插不进去）时现在会明确提示「这张没存上」，不再停在「正在保存…」；老系统生成影像报告 PDF 写坏时也会删掉半截文件。",
+  "changelog": "1.0.434：相册加水印保存失败（系统不让写、相册插不进去）时现在会明确提示「这张没存上」，不再停在「正在保存…」；老系统生成影像报告 PDF 写坏时也会删掉半截文件。",
   "url": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.433.apk"
+  "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.434.apk"
 }

@@ -3248,10 +3248,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
             }
             Watermark.draw(cv, mutable.getWidth(), mutable.getHeight(), snap, LogoS, FMT.get().format(t));
             boolean ok = false;
+            // saveJpegUri 返回 null 但不抛异常时（系统不让写、相册插不进去），
+            // 以前这里既没有成功提示也没有失败提示，界面停在「正在保存…」，用户以为存上了。
+            // 记一下是否已经弹过失败原因，最后没成功又没弹过就补一句。
+            boolean errToast = false;
             try {
                 savedUri = ImageSaver.saveJpegUri(this, mutable, name, 94, albumSubDir());
                 ok = savedUri != null;
             } catch (Throwable e) {
+                errToast = true;
                 final String msg = e.getMessage();
                 main.post(() -> toast("保存失败：" + (msg == null ? "写入相册出错" : msg)));
             } finally {
@@ -3271,11 +3276,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 RecordStore.add(this, rec);
             }
             final boolean success = ok;
+            final boolean shown = errToast;
             main.post(() -> {
                 if (success) {
                     if (burstHeld) burstCount++;
                     else toast("已保存到相册 · 小羽水印相机");
                     loadLatestThumb();
+                } else if (!shown) {
+                    toast("这张没存上，再点一次保存试试");
                 }
             });
           } catch (Throwable err) {
