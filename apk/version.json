@@ -1,12 +1,7 @@
 {
-  "code": 435,
-  "version": "1.0.435",
-  "name": "小羽水印相机",
-  "notes": "修：拼图模式连按 4 次快门时第 4 张被静默丢弃（只出 3 张拼图）；拼图失败时三张素材位图漏回收",
-  "changelog": "修：拼图模式连按 4 次快门时第 4 张被静默丢弃（只出 3 张拼图）；拼图失败时三张素材位图漏回收",
-  "url": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.435.apk",
-  "versionCode": 445,
-  "versionName": "1.0.445",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.445.apk"
+  "versionCode": 446,
+  "versionName": "1.0.446",
+  "notes": "修页眉空白 logo 方块、台账键撞车",
+  "changelog": "1.0.446：\n· 照片页眉不再印一块空白 logo 方块（没设 logo 时标题占满整条页眉）\n· 文字补录同一毫秒重复登记时不再撞同一个键（改台账不会改错那一条）",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v446.apk"
 }

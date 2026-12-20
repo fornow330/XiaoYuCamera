@@ -101,6 +101,15 @@ public class RecordStore {
         return new File(c.getFilesDir(), FILE);
     }
 
+    /** 撞键时用来岔开的序号（只在本进程内保证递增，键只需要在本机台账里唯一） */
+    private static final java.util.concurrent.atomic.AtomicInteger KEY_SEQ =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    private static boolean hasKey(Context ctx, String key) {
+        for (Rec r : list(ctx)) if (key.equals(r.key)) return true;
+        return false;
+    }
+
     /** 追加一条；失败只记日志不打断拍照流程 */
     public static synchronized void add(Context ctx, Rec r) {
         if (r == null) return;
@@ -114,6 +123,12 @@ public class RecordStore {
         if (r.key.isEmpty()) {
             r.key = Long.toHexString(System.currentTimeMillis()) + "-"
                     + Integer.toHexString((r.area + "|" + r.content).hashCode());
+        }
+        // 同一毫秒里连点两次补录、区域和内容还填一样，键就会撞成一个。
+        // 改台账是按键找第一条的，改上面那条实际会改到下面那条，所以这里补个序号岔开。
+        if (hasKey(ctx, r.key)) {
+            r.key = r.key + "-" + KEY_SEQ.incrementAndGet();
+            while (hasKey(ctx, r.key)) r.key = r.key + "-" + KEY_SEQ.incrementAndGet();
         }
         try (FileOutputStream fos = new FileOutputStream(file(ctx), true)) {
             fos.write((r.toJson().toString() + "\n").getBytes(StandardCharsets.UTF_8));

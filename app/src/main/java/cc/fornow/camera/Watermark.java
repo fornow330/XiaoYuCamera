@@ -290,25 +290,27 @@ public class Watermark {
 
             float contentTop = y + headerVPad;
             float textLeft = left + padX;
-            if (cfg.showLogo && logoBox > 0) {
+            // 没选过 logo 时以前照样画一个白色圆角空方块，每张照片页眉都顶着一块白板，
+            // 项目名还被挤在右边一点点宽里折成好几行。没有图就别占位，整条页眉让给标题。
+            boolean hasLogo = cfg.showLogo && logoBox > 0 && logo != null && !logo.isRecycled();
+            if (hasLogo) {
                 PEN.tmp2.set(textLeft, contentTop, textLeft + logoBox, contentTop + logoBox);
                 p.setColor(Color.WHITE);
                 canvas.drawRoundRect(PEN.tmp2, cs * 0.022f, cs * 0.022f, p);
-                if (logo != null && !logo.isRecycled()) {
-                    float inset = logoBox * 0.10f;
-                    PEN.tmp.set(PEN.tmp2.left + inset, PEN.tmp2.top + inset,
-                            PEN.tmp2.right - inset, PEN.tmp2.bottom - inset);
-                    p.setFilterBitmap(true);
-                    canvas.drawBitmap(logo, null, PEN.tmp, p);
-                    p.setFilterBitmap(false);
-                }
+                float inset = logoBox * 0.10f;
+                PEN.tmp.set(PEN.tmp2.left + inset, PEN.tmp2.top + inset,
+                        PEN.tmp2.right - inset, PEN.tmp2.bottom - inset);
+                p.setFilterBitmap(true);
+                canvas.drawBitmap(logo, null, PEN.tmp, p);
+                p.setFilterBitmap(false);
                 textLeft = PEN.tmp2.right + cs * 0.030f;
             }
 
             if (cfg.showProject) {
                 Paint tp = PEN.title;
                 float maxW = left + cs - padX - textLeft;
-                List<String> lines = linesOfProject(cs, tp, cfg.project, cfg.showLogo);
+                // 折行宽度也要跟着 logo 的真实有无走，否则标题宽度和画出来的位置对不上
+                List<String> lines = linesOfProject(cs, tp, cfg.project, hasLogo);
                 if (lines.isEmpty()) {
                     // 缓存宽高不一致时兜底重算
                     lines = wrap(tp, nz(cfg.project).trim(), Math.max(10f, maxW), 5);
