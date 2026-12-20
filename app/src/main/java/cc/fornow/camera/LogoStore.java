@@ -93,6 +93,12 @@ public class LogoStore {
             cached = null;
             return true;
         } catch (Throwable t) {
+            // 写到一半失败不要留半截 .tmp：下次换 logo 又会重写，目录里白占一份空间
+            try {
+                File tmp = new File(c.getFilesDir(), "logo_custom.png.tmp");
+                if (tmp.exists()) tmp.delete();
+            } catch (Throwable ignored) {
+            }
             return false;
         } finally {
             if (scaled != null && !scaled.isRecycled()) scaled.recycle();

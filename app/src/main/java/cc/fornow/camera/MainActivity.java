@@ -3586,7 +3586,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
             } catch (Throwable ignored) {
             }
         }
-        if (byName != null) return byName;
+        // 文件名里的时间只对「自家出的图」可信：那串本来就是水印挂的时间。
+        // 相册里别的 App 存的图（相机、截图、微信中转）也可能叫 xxx_yyyyMMdd_HHmmss，
+        // 名字和真实拍摄时间并不一致，先按文件名认会把水印日期写错
+        boolean ownName = name != null && name.startsWith("小羽水印_");
+        if (ownName && byName != null) return byName;
         // try-with-resources：ExifInterface 解析中途抛异常时旧写法不会关流，
         // 反复选图能攒出几十个没关的 fd，最后 openInputStream 直接返回 null
         try (InputStream is = getContentResolver().openInputStream(uri)) {
@@ -3598,7 +3602,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
             }
         } catch (Throwable ignored) {
         }
+        // EXIF 和 MediaStore 的拍摄时间都没有，才退回去看文件名（外部文件也可能是数字时间命名）
         if (taken != null) return taken;
+        if (byName != null) return byName;
         if (added != null) return added;
         return null;
     }
