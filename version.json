@@ -1,9 +1,9 @@
 {
-  "code": 432,
-  "version": "1.0.432",
+  "code": 433,
+  "version": "1.0.433",
   "name": "小羽水印相机",
-  "notes": "1.0.432：配色和透明度现在会写回当前样式，切样式回来不再被旧值盖掉；样式名对不上时拖动位置、调大小也会补建样式记住改动。",
-  "changelog": "1.0.432：配色和透明度现在会写回当前样式，切样式回来不再被旧值盖掉；样式名对不上时拖动位置、调大小也会补建样式记住改动。",
+  "notes": "1.0.433：导出台账 CSV 写失败时不再在下载目录里留一个 0 字节的空文件；老系统生成日报 PDF 写坏时也会删掉半截文件，不会再出现点开提示「文件已损坏」的空册子。",
+  "changelog": "1.0.433：导出台账 CSV 写失败时不再在下载目录里留一个 0 字节的空文件；老系统生成日报 PDF 写坏时也会删掉半截文件，不会再出现点开提示「文件已损坏」的空册子。",
   "url": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
-  "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.432.apk"
+  "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.433.apk"
 }

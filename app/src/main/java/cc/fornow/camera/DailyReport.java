@@ -283,6 +283,12 @@ public class DailyReport {
                 try (FileOutputStream os = new FileOutputStream(f)) {
                     doc.writeTo(os);
                     os.flush();
+                } catch (Throwable t) {
+                    // 老系统写坏了别把半截 PDF 留在下载目录里：点开是「文件已损坏」，
+                    // 用户还会以为日报生成成功了
+                    //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+                    throw t;
                 }
                 file = f;
                 // 以前这里返回 null：老系统（Android 9 及以下）册子明明写出来了，

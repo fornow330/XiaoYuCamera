@@ -420,9 +420,14 @@ public class RecordStore {
                 Uri out = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (out == null) return -1;
                 try (OutputStream os = cr.openOutputStream(out)) {
-                    if (os == null) return -1;
+                    if (os == null) throw new java.io.IOException("openOutputStream failed");
                     os.write(sb.toString().getBytes(StandardCharsets.UTF_8));
                     os.flush();
+                } catch (Throwable t) {
+                    // 写了一半失败（存储满、权限被收走）时把这条下载记录删掉，
+                    // 以前只返回 -1，下载目录里留个 0 字节的 CSV，用户点开是空的还以为导出了
+                    try { cr.delete(out, null, null); } catch (Throwable ignored) { }
+                    throw t;
                 }
             } else {
                 File dir = new File(Environment.getExternalStoragePublicDirectory(
