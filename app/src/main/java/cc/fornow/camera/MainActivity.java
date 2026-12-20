@@ -161,7 +161,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         new android.app.AlertDialog.Builder(this)
                 .setTitle("切换项目")
                 .setItems(names, (d, which) -> {
-                    ProjectStore.apply(cfg, list.get(which));
+                    ProjectStore.apply(this, cfg, list.get(which));
                     cfg.save(this);
                     if (camOverlay != null) camOverlay.invalidate();
                     if (photoView != null && photoView.bmp != null) photoView.invalidate();
@@ -1292,6 +1292,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (photoView != null) {
             photoView.logo = logo;
             photoView.cfg = cfg;
+            // 编辑页改了项目/区域/内容这些栏目文字后，预览上印的校验码必须跟着重算：
+            // 码是按「尺寸+时间+这几栏文字」算的，只用旧码烧进照片，
+            // 台账按新文字重算一比对就报「与照片上印的不一致」，其实台账一个字没动
+            refreshPreviewVerify();
             photoView.invalidate();
         }
         refreshCamHint();

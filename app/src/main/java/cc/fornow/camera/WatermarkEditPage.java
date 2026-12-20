@@ -902,7 +902,7 @@ public class WatermarkEditPage extends LinearLayout {
                     if (which == list.size()) {
                         askNewProject();
                     } else {
-                        ProjectStore.apply(cfg, list.get(which));
+                        ProjectStore.apply(ctx, cfg, list.get(which));
                         cfg.save(ctx);
                         rebuildList();
                         host.onCfgChanged();

@@ -66,10 +66,28 @@ public class ProjectStore {
 
     /** 把配置套到当前水印上 */
     public static void apply(WmConfig cfg, P p) {
+        apply(null, cfg, p);
+    }
+
+    /**
+     * 同上，带 Context 时顺手把「天气 30 分钟不重复请求」的时间戳清掉。
+     * 换项目等于换工地：上一个工地取回来的经纬度和天气留着，
+     * 新工地拍出来的第一张就会印着旧工地的坐标；不清时间戳天气栏还会空着等半小时。
+     */
+    public static void apply(Context ctx, WmConfig cfg, P p) {
+        String oldProject = cfg.project == null ? "" : cfg.project;
         cfg.project = p.project;
         cfg.area = p.area;
         cfg.unit = p.unit;
         cfg.content = p.content;
+        if (!oldProject.equals(p.project == null ? "" : p.project)) {
+            cfg.loc = "";
+            cfg.weather = "";
+            if (ctx != null) {
+                ctx.getSharedPreferences("wm", Context.MODE_PRIVATE).edit()
+                        .putLong("weatherAt", 0).apply();
+            }
+        }
     }
 
     /** 用当前水印配置生成一个新项目条 */

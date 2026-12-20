@@ -2,11 +2,11 @@
   "code": 435,
   "version": "1.0.435",
   "name": "小羽水印相机",
-  "notes": "修三处台账口径：①切项目菜单里区域没填时不再显示「项目名（）」；②记录详情未知来源不再写「相机拍摄」，改标「未标注」；③导出 CSV 同步这套来源口径，与详情一致。",
-  "changelog": "修三处台账口径：①切项目菜单里区域没填时不再显示「项目名（）」；②记录详情未知来源不再写「相机拍摄」，改标「未标注」；③导出 CSV 同步这套来源口径，与详情一致。",
+  "notes": "修两个：①水印编辑页改了项目/区域/内容等文字后，预览上的校验码跟着重算，不再让台账误判「与照片上印的不一致」；②切换项目时清掉上一个工地的经纬度和天气，并重置天气缓存时间，第一张不会印错坐标。",
+  "changelog": "修两个：①水印编辑页改了项目/区域/内容等文字后，预览上的校验码跟着重算，不再让台账误判「与照片上印的不一致」；②切换项目时清掉上一个工地的经纬度和天气，并重置天气缓存时间，第一张不会印错坐标。",
   "url": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.435.apk",
-  "versionCode": 439,
-  "versionName": "1.0.439",
+  "versionCode": 440,
+  "versionName": "1.0.440",
   "downloadUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
