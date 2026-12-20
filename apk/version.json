@@ -1,7 +1,7 @@
 {
-  "versionCode": 447,
-  "versionName": "1.0.447",
-  "notes": "修连拍张数不计数、拼图提示文案",
-  "changelog": "1.0.447：\n· 按住快门连拍，松手后正常提示「已连拍 N 张」\n· 「拼3」开关的提示改成「拼图模式」，不再和连拍混称",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v447.apk"
+  "versionCode": 448,
+  "versionName": "1.0.448",
+  "notes": "修录像缓存文件被误删导致第二段录像报废",
+  "changelog": "1.0.448：\n· 录像加水印改为「每段任务自己记住源缓存文件」，先录一段点后台处理、再录第二段时，第一段处理完不会把正在写的新录像删掉\n· 后台处理中的任务不再读写共享字段，重复点「后台处理」也不会互相踩",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.448.apk"
 }

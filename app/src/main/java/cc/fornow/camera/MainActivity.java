@@ -2929,6 +2929,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (!isFinishing() && !isDestroyed() && !dlg.isShowing()) dlg.show();
         });
         final WmConfig snap = cfg.copy();
+        // 这次任务处理的是哪一段录像，开头就定下来。以前 onDone 里才去读 motionSrcFile，
+        // 用户点了「后台处理」又接着录第二段时，这个字段已经被新录像顶掉了，
+        // 第一段处理完就把第二段的缓存文件删了——正在写的那段直接废掉。
+        final File srcOfTask = motionSrcFile;
+        motionSrcFile = null;
         final VideoWatermark.Callback cb = new VideoWatermark.Callback() {
             @Override public void onProgress(int percent, String msg) {
                 main.post(() -> {
@@ -2942,9 +2947,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
             @Override public void onDone(boolean ok, String msg, Uri out) {
                 // 自己录的临时文件用完了就删，成功失败都删
-                if (motionSrcFile != null) {
-                    try { motionSrcFile.delete(); } catch (Throwable ignored) { }
-                    motionSrcFile = null;
+                if (srcOfTask != null) {
+                    try { srcOfTask.delete(); } catch (Throwable ignored) { }
                 }
                 main.post(() -> {
                     releaseTaskWake();
