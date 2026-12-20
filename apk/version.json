@@ -1,7 +1,7 @@
 {
-  "versionCode": 446,
-  "versionName": "1.0.446",
-  "notes": "修页眉空白 logo 方块、台账键撞车",
-  "changelog": "1.0.446：\n· 照片页眉不再印一块空白 logo 方块（没设 logo 时标题占满整条页眉）\n· 文字补录同一毫秒重复登记时不再撞同一个键（改台账不会改错那一条）",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v446.apk"
+  "versionCode": 447,
+  "versionName": "1.0.447",
+  "notes": "修连拍张数不计数、拼图提示文案",
+  "changelog": "1.0.447：\n· 按住快门连拍，松手后正常提示「已连拍 N 张」\n· 「拼3」开关的提示改成「拼图模式」，不再和连拍混称",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v447.apk"
 }

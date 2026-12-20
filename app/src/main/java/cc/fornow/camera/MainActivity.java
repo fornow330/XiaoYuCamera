@@ -1936,7 +1936,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         comboMode = !comboMode;
         clearComboBuf();
         comboBtn.setTextColor(comboMode ? 0xFF7FB4FF : 0xDDFFFFFF);
-        toast(comboMode ? "连拍模式：按 3 次快门自动拼成一张" : "连拍模式关");
+        toast(comboMode ? "拼图模式：按 3 次快门自动拼成一张" : "拼图模式关");
     }
 
     private void clearComboBuf() {
@@ -3322,8 +3322,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             final boolean shown = errToast;
             main.post(() -> {
                 if (success) {
-                    if (burstHeld) burstCount++;
-                    else toast("已保存到相册 · " + albumPath());
+                    // 这里是「相册照片加水印」，不是连拍的一张，别记进连拍张数
+                    toast("已保存到相册 · " + albumPath());
                     loadLatestThumb();
                 } else if (!shown) {
                     toast("这张没存上，再点一次保存试试");
@@ -3426,12 +3426,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 // saveJpegUri 返回空但没抛异常时，以前界面一声不响，用户以为拍上了
                 if (!success && !showedErr) tip("这张没存上，再拍一次试试");
                 if (success) {
-                    // 连拍时每张都弹一句就看不见画面了，等松手统一报张数
+                    // 连拍时每张都弹一句就看不见画面了，等松手统一报张数。
+                    // 张数就在这里数：以前只有「相册加水印」那条路在数，按住快门连拍完
+                    // 松手时 burstCount 一直是 0，连「已连拍 N 张」都不弹。
                     if (!burstHeld) {
                         if (warnMsg != null) tip(warnMsg);
                         else tip("已保存 · 相册 · " + albumPath());
-                    } else if (warnMsg != null) {
-                        blurShots++;
+                    } else {
+                        burstCount++;
+                        if (warnMsg != null) blurShots++;
                     }
                     loadLatestThumb();
                 }
