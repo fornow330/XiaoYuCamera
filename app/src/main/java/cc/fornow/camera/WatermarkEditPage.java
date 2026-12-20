@@ -1444,15 +1444,23 @@ public class WatermarkEditPage extends LinearLayout {
         rowsChanged();
         // 落位给个明确回执，不用自己数现在排第几
         String nm = (mv.label == null || mv.label.trim().isEmpty()) ? "栏目" : mv.label.trim();
-        // 只数「照片上真的会显示」的行：隐藏栏目也算进去的话，用户照着提示数对不上
+        // 只数「照片上真的会显示」的行：隐藏栏目也算进去的话，用户照着提示数对不上。
+        // 口径是「第几个显示出来的栏目」：被拖的这行自己得先算上，隐藏行根本不上照片，就不报位次
+        java.util.Set<String> usedNow = WmConfig.usedRows(cfg.template);
+        boolean engTpl = WmConfig.TPL_ENGINEERING.equals(cfg.template);
+        boolean mvShown = mv.show && (engTpl || usedNow.contains(mv.id));
         int shown = 0;
         for (int i = 0; i <= to && i < cfg.rows.size(); i++) {
             WmConfig.Row rr = cfg.rows.get(i);
             if (!rr.show) continue;
-            if (WmConfig.TPL_ENGINEERING.equals(cfg.template)
-                    || WmConfig.usedRows(cfg.template).contains(rr.id)) shown++;
+            if (!engTpl && !usedNow.contains(rr.id)) continue;
+            shown++;
         }
-        UiKit.hint(ctx, "「" + nm + "」已排到第 " + Math.max(1, shown) + " 位" );
+        if (mvShown) {
+            UiKit.hint(ctx, "「" + nm + "」已排到第 " + Math.max(1, shown) + " 位");
+        } else {
+            UiKit.hint(ctx, "「" + nm + "」位置已调整，这栏现在是关着的，打开开关才印到照片上");
+        }
     }
 
     private float nameSize(int len) {

@@ -281,15 +281,21 @@ public class RecordStore {
         }
         if (ok) {
             if (!tmp.renameTo(f)) {
-                // rename 失败（少见的文件系统）时退回直接覆盖，至少别把数据留在 tmp 里
+                // rename 失败（少见的文件系统）时退回直接覆盖
+                boolean copied = false;
                 try (FileOutputStream fos = new FileOutputStream(f, false)) {
                     for (Rec r : list) {
                         fos.write((r.toJson().toString() + "\n").getBytes(StandardCharsets.UTF_8));
                     }
                     fos.flush();
+                    copied = true;
                 } catch (Throwable ignored) { }
-                //noinspection ResultOfMethodCallIgnored
-                tmp.delete();
+                if (copied) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmp.delete();
+                }
+                // 覆盖也失败时 tmp 里是刚写好的完整台账，别跟着删：
+                // 以前这里无条件删，等于把唯一一份新数据也扔掉，旧台账还停在原文件里
             }
         } else {
             //noinspection ResultOfMethodCallIgnored

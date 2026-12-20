@@ -2,11 +2,11 @@
   "code": 435,
   "version": "1.0.435",
   "name": "小羽水印相机",
-  "notes": "修两个：①从相册选外部照片时不再拿文件名里的数字当拍摄时间，改以 EXIF / 相册拍摄时间为准，水印日期不会写错；②换 Logo 写盘失败时清掉半截临时文件。",
-  "changelog": "修两个：①从相册选外部照片时不再拿文件名里的数字当拍摄时间，改以 EXIF / 相册拍摄时间为准，水印日期不会写错；②换 Logo 写盘失败时清掉半截临时文件。",
+  "notes": "修两个：①台账改名失败又退回覆盖也失败时，保留刚写好的临时台账，不再把唯一一份新数据删掉；②拖动栏目后的「已排到第 N 位」提示改为按实际位置计数，隐藏栏不再报错位次。",
+  "changelog": "修两个：①台账改名失败又退回覆盖也失败时，保留刚写好的临时台账，不再把唯一一份新数据删掉；②拖动栏目后的「已排到第 N 位」提示改为按实际位置计数，隐藏栏不再报错位次。",
   "url": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.435.apk",
-  "versionCode": 437,
-  "versionName": "1.0.437",
+  "versionCode": 438,
+  "versionName": "1.0.438",
   "downloadUrl": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb"
 }
