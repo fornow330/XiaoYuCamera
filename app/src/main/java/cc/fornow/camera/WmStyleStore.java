@@ -379,6 +379,7 @@ public class WmStyleStore {
             return copyOf(cacheList);
         }
         List<Style> out = new ArrayList<>();
+        boolean parsed = raw == null;      // raw 为空也算「没有旧数据」
         if (raw != null) {
             try {
                 JSONArray arr = new JSONArray(raw);
@@ -386,15 +387,19 @@ public class WmStyleStore {
                     JSONObject o = arr.optJSONObject(i);
                     if (o != null) out.add(Style.fromJson(o));
                 }
+                parsed = true;
             } catch (Throwable ignored) {
             }
         }
         boolean wrote = false;
-        if (out.isEmpty()) {
+        // 只有「从来没存过」或「存的串坏了读不出来」才补默认样式。
+        // 以前只要解析出来是空表就补：用户把样式一个个删光之后，一进编辑页
+        // 那几套默认样式又自己长回来，删也删不掉
+        if (out.isEmpty() && !parsed) {
             out = defaults();
             save(ctx, out);
             wrote = true;
-        } else {
+        } else if (!out.isEmpty()) {
             migrateBuiltin(ctx, out);
         }
         if (!wrote) {

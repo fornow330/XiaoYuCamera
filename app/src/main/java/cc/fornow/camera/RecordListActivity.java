@@ -317,6 +317,11 @@ public class RecordListActivity extends Activity {
                 (all.isEmpty() ? View.VISIBLE : View.GONE));
         if (rows.isEmpty() && !all.isEmpty()) {
             empty.setText("没有匹配的记录，换个关键词或筛选条件");
+        } else if (all.isEmpty() && !dead.isEmpty()) {
+            // 记录都在，只是照片被删光了：以前这里照样写「还没有拍照记录」，
+            // 看着像台账被清空了，其实标题上还挂着「已删 N」，点标题能清掉
+            empty.setText("照片已从相册删掉了，" + dead.size()
+                    + " 条记录还留在台账里（点标题可以清掉）");
         } else {
             empty.setText("还没有拍照记录，拍一张就有了");
         }
