@@ -2,11 +2,11 @@
   "code": 435,
   "version": "1.0.435",
   "name": "小羽水印相机",
-  "notes": "修：从后台回前台相机不重绑、取景框黑屏；录像用例解绑后不再复用（避免被判「不支持录像」）；视频封面/原视频按视频拍摄时刻命名并落到项目子目录；保存提示按实际相册目录显示",
-  "changelog": "修：从后台回前台相机不重绑、取景框黑屏；录像用例解绑后不再复用（避免被判「不支持录像」）；视频封面/原视频按视频拍摄时刻命名并落到项目子目录；保存提示按实际相册目录显示",
+  "notes": "修：全新安装/清数据后样式列表为空（默认样式不再补建）；快门按下后滑出去抬手仍会补拍一张",
+  "changelog": "修：全新安装/清数据后样式列表为空（默认样式不再补建）；快门按下后滑出去抬手仍会补拍一张",
   "url": "https://my.feishu.cn/file/ZmuAbRY8EoRad4xKQCyccezAnRb",
   "apk": "https://raw.githubusercontent.com/fornow330/XiaoYuCamera/main/apk/XiaoYuWatermarkCam_v1.0.435.apk",
-  "versionCode": 442,
-  "versionName": "1.0.442",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.442.apk"
+  "versionCode": 443,
+  "versionName": "1.0.443",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.443.apk"
 }

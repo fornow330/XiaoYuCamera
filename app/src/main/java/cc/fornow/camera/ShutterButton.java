@@ -33,6 +33,8 @@ public class ShutterButton extends View {
 
     private OnHold hold;
     private boolean holdFired = false;
+    /** 手指从按钮上滑出去：这一下算取消，抬手不能再补拍一张 */
+    private boolean canceled = false;
     private final Runnable holdTrigger = () -> {
         if (!enabledState || recMode) return;
         holdFired = true;
@@ -77,6 +79,7 @@ public class ShutterButton extends View {
             case MotionEvent.ACTION_DOWN:
                 pressed = true;
                 holdFired = false;
+                canceled = false;
                 invalidate();
                 removeCallbacks(holdTrigger);
                 postDelayed(holdTrigger, 420);
@@ -85,8 +88,11 @@ public class ShutterButton extends View {
                 // 手指滑出按钮就不再算长按
                 if (!holdFired && (e.getX() < 0 || e.getY() < 0
                         || e.getX() > getWidth() || e.getY() > getHeight())) {
+                    // 滑出去等于放弃这一下：以前只是不连拍，抬手照样按「点一下」拍了一张，
+                    // 本来想取消的手势反而多出一张照片
                     removeCallbacks(holdTrigger);
                     pressed = false;
+                    canceled = true;
                     invalidate();
                 }
                 return true;
@@ -99,10 +105,15 @@ public class ShutterButton extends View {
                     if (hold != null) hold.onHoldEnd();
                     return true;      // 长按已经拍过，抬手别再补一张
                 }
+                if (canceled) {
+                    canceled = false;
+                    return true;      // 已经滑出去了，这一下作废
+                }
                 performClick();
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 pressed = false;
+                canceled = false;
                 invalidate();
                 removeCallbacks(holdTrigger);
                 if (holdFired) {

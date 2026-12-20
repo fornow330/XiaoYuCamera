@@ -379,7 +379,11 @@ public class WmStyleStore {
             return copyOf(cacheList);
         }
         List<Style> out = new ArrayList<>();
-        boolean parsed = raw == null;      // raw 为空也算「没有旧数据」
+        // parsed = 「这次确实从 raw 里读到过一份完好的样式表」。
+        // 以前这里写成 raw == null，判断正好反了：全新安装（raw 为 null）被当成「已解析」，
+        // 空的样式列表因此不补默认样式，第一次打开 App 样式列表就是空的，
+        // 「选择水印样式」只会提示「还没有样式，去水印编辑页建一个」。
+        boolean parsed = false;
         if (raw != null) {
             try {
                 JSONArray arr = new JSONArray(raw);
