@@ -926,12 +926,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private volatile boolean geoWarmInFlight;
+    /** 坐标文本多久重新取一次：换工地后水印上的经纬度要跟得上 */
+    private static final long GEO_REFRESH_MS = 3L * 60 * 1000;
 
     private void warmGeo() {
         // 每拍一张都开一条线程去查坐标，连拍二十张就是二十条；坐标本身有 3 秒缓存
         if (geoWarmInFlight) return;
         String cached = WeatherFetcher.geoTextCached();
-        if (cached != null && !cached.isEmpty()) return;
+        // 坐标文本以前只要取到过一次就不再刷新，换个工地拍半天，水印上还印着老工地的经纬度。
+        // 超过 GEO_REFRESH_MS 就重新取一次（内部还有 3 秒缓存，连拍不会每张都去查 provider）
+        if (cached != null && !cached.isEmpty()
+                && System.currentTimeMillis() - WeatherFetcher.geoStamp() < GEO_REFRESH_MS) return;
         geoWarmInFlight = true;
         new Thread(() -> {
             try {

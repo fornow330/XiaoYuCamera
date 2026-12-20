@@ -345,8 +345,9 @@ public class GalleryActivity extends Activity {
                         return;
                     }
                     new AlertDialog.Builder(this)
-                            .setTitle("将生成 " + picked.size() + " 页")
-                            .setMessage("每页一张照片，A4 竖版，一次最多 40 页"
+                            .setTitle("将生成 " + (picked.size() + 1) + " 页（含封面）")
+                            .setMessage("每页一张照片，A4 竖版，另加 1 页封面（共 "
+                                    + (picked.size() + 1) + " 页）；一次最多 40 张照片"
                                     + (items.size() > picked.size() && which != 3
                                     ? "；这次取的是最近 " + picked.size() + " 张，更多请分批生成" : "")
                                     + "。范围外想加的照片可以用「手动挑选」。")

@@ -75,6 +75,11 @@ public class WeatherFetcher {
         return s == null ? "" : s;
     }
 
+    /** 这份坐标文本是什么时候取的（毫秒）；0 表示还没取过 */
+    public static long geoStamp() {
+        return geoCacheAt;
+    }
+
     public static synchronized String geoText(Context ctx) {
         // 快门手感优先：3 秒内的定位文本直接复用，不再每次挨个查三个 provider
         long now = System.currentTimeMillis();

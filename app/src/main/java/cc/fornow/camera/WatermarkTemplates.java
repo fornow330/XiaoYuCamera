@@ -416,10 +416,11 @@ public class WatermarkTemplates {
         y += h;
         c.drawText(tTime, x, y, P);
 
-        // 竖线
+        // 竖线：只跟大时间这一行等高。以前从卡顶一直画到卡底，正好把下面
+        // 「日期 星期」「天气 地点」两行从中截断（「北纬30|69400」那种），像根划痕
         P.setColor(curAcc);
-        R.set(x + P.measureText(tTime) + cs * 0.015f, r.top + cs * 0.035f,
-                x + P.measureText(tTime) + cs * 0.015f + cs * 0.006f, r.bottom - cs * 0.025f);
+        float dx = x + P.measureText(tTime) + cs * 0.015f;
+        R.set(dx, r.top + cs * 0.045f, dx + cs * 0.006f, y - cs * 0.006f);
         c.drawRect(R, P);
 
         y += cs * 0.055f * 0.6f;
@@ -575,9 +576,10 @@ public class WatermarkTemplates {
         y += (P.descent() - P.ascent());
         c.drawText(tTimeSec, x, y, P);
 
+        // 同样只陪大时间这一行：整卡高的竖线会把下面的内容和时间地点劈成两半
         P.setColor(curAcc);
-        R.set(x + P.measureText(tTimeSec) + cs * 0.014f, r.top + cs * 0.03f,
-                x + P.measureText(tTimeSec) + cs * 0.014f + cs * 0.006f, r.bottom - cs * 0.03f);
+        float dx2 = x + P.measureText(tTimeSec) + cs * 0.014f;
+        R.set(dx2, r.top + cs * 0.035f, dx2 + cs * 0.006f, y - cs * 0.006f);
         c.drawRect(R, P);
 
         P.setTypeface(NORMAL);
