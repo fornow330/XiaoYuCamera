@@ -274,7 +274,15 @@ public class PdfReport {
                     Environment.DIRECTORY_DOWNLOADS), "小羽水印相机");
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
+            // 同一分钟连点两次「生成报告」：老系统上同名会被直接覆盖，
+            // 第一份（可能已经发给甲方了）就这样没了。同名就顺延 _2、_3
             File f = new File(dir, name);
+            int dup = 2;
+            while (f.exists()) {
+                String base = name.endsWith(".pdf") ? name.substring(0, name.length() - 4) : name;
+                f = new File(dir, base + "_" + dup + ".pdf");
+                dup++;
+            }
             try (FileOutputStream os = new FileOutputStream(f)) {
                 doc.writeTo(os);
                 os.flush();

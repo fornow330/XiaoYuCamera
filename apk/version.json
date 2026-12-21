@@ -1,7 +1,7 @@
 {
-  "versionCode": 466,
-  "versionName": "1.0.466",
-  "notes": "修三处：①拼图提交线程池被拒（退出页面/线程池已关）时没放开「正在拼图」标记，之后每拍 3 张都只提示「正在拼上一组…」，拼图再也出不了图；②整册指纹只串了区域/内容/问题/校验码，改项目名、单位、地点、天气指纹不变，和软件里「改一条就对不上」的说法不符，现把台账所有可改字段都串进指纹；③日报/报告封面只拍一天时写成「某日 至 某日」，改成一天只写一天",
-  "changelog": "466",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.466.apk"
+  "versionCode": 467,
+  "versionName": "1.0.467",
+  "notes": "修三处：①「水印透明度」滑杆只写进配置没写回当前样式，切一趟样式回来透明度被旧值盖掉；②日报在老系统（Android 9 及以下）同一天生成第二次会直接覆盖上一份，甲方手里的和本地的可能不是同一份，改为同名顺延 _2、_3；③「影像记录」报告同理，同一分钟内重出不再覆盖",
+  "changelog": "467",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.467.apk"
 }

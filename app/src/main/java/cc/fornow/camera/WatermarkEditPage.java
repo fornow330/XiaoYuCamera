@@ -371,7 +371,12 @@ public class WatermarkEditPage extends LinearLayout {
                 host.onCfgChanged();
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) { cfg.save(ctx); }
+            @Override public void onStopTrackingTouch(SeekBar s) {
+                // 透明度是样式的一部分：只 cfg.save 的话，切到别的样式再切回来，
+                // 样式里存的旧透明度会把刚调的盖回去（上一根「水印大小」滑杆就是这么写回的）
+                WmStyleStore.updateLook(ctx, cfg);
+                cfg.save(ctx);
+            }
         });
         styleBox.addView(opSb, new LayoutParams(UiKit.MATCH, d(40)));
 

@@ -288,7 +288,16 @@ public class DailyReport {
                         Environment.DIRECTORY_DOWNLOADS), "小羽水印相机");
                 //noinspection ResultOfMethodCallIgnored
                 dir.mkdirs();
+                // 同一天生成第二次日报（补拍后重出、改过错字重出）时，原来直接 new FileOutputStream
+                // 覆盖：老系统上上一份就这样被悄悄吃掉，甲方手里的和本地的还不一定是同一份。
+                // 这里同名就顺延 _2、_3，跟新系统 MediaStore 的行为一致
                 File f = new File(dir, name);
+                int dup = 2;
+                while (f.exists()) {
+                    String base = name.endsWith(".pdf") ? name.substring(0, name.length() - 4) : name;
+                    f = new File(dir, base + "_" + dup + ".pdf");
+                    dup++;
+                }
                 try (FileOutputStream os = new FileOutputStream(f)) {
                     doc.writeTo(os);
                     os.flush();
