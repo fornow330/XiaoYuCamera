@@ -2039,6 +2039,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     } catch (Throwable t) {
                         // 页面已经退出、线程池关了，再提交会抛 RejectedExecutionException
                         clearComboBuf();
+                        // 这次拼图永远排不上了：comboComposing 只在 composeCombo 的 finally 里
+                        // 复位，这里不手工放开的话，标记一直是 true —— 之后每拍 3 张都被当成
+                        // 「正在拼上一组」，提示永远是「正在拼上一组…」，拼图功能再也出不了图
+                        comboComposing = false;
                         if (shutter != null) shutter.setBtnEnabled(true);
                         tip("拼图线程已经停了，重开应用再拍");
                     }

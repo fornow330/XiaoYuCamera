@@ -1,7 +1,7 @@
 {
-  "versionCode": 465,
-  "versionName": "1.0.465",
-  "notes": "修三处：①视频加水印收尾阶段编码器不回 EOS 时，收尾循环会无限重试，外层 60 秒超时永远轮不到判断，界面卡在 99% 不动、手机发烫；②CPU 路径视频加水印主循环缺进展检测，编解码器互相等时会永远转下去，补 20 秒无进展即失败退出；③相册「选择照片」只列最近 40 张，标题原文只写「最多 40 张」，容易误以为更早的照片也能勾，标题补明",
-  "changelog": "465",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.465.apk"
+  "versionCode": 466,
+  "versionName": "1.0.466",
+  "notes": "修三处：①拼图提交线程池被拒（退出页面/线程池已关）时没放开「正在拼图」标记，之后每拍 3 张都只提示「正在拼上一组…」，拼图再也出不了图；②整册指纹只串了区域/内容/问题/校验码，改项目名、单位、地点、天气指纹不变，和软件里「改一条就对不上」的说法不符，现把台账所有可改字段都串进指纹；③日报/报告封面只拍一天时写成「某日 至 某日」，改成一天只写一天",
+  "changelog": "466",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.466.apk"
 }

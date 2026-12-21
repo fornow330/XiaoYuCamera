@@ -356,7 +356,7 @@ public class RecordStore {
     }
 
     /**
-     * 整册指纹：把这批记录按固定规则（时间升序 + 六个字段）串起来算 SHA-256，取前 8 字节。
+     * 整册指纹：把这批记录按固定规则（时间升序 + 台账里每个可改字段）串起来算 SHA-256，取前 8 字节。
      * 印在册子页脚和 CSV 末尾，甲方留底后，事后往册子里塞一条/改一条，指纹就对不上。
      */
     public static String bookPrint(java.util.List<Rec> rows) {
@@ -370,9 +370,16 @@ public class RecordStore {
             for (Rec r : copy) {
                 sb.append(r.ts).append('|')
                         .append(r.file == null ? "" : r.file).append('|')
+                        // 以前只串了 区域/内容/问题/校验码 四栏，改了「项目名称」「单位名称」
+                        // 「地点」「天气」这几栏，整册指纹一点不变 —— 软件里却写着「改一条就对不上」，
+                        // 等于给了个假的防改承诺。这里把台账里能改的字段都串进去
+                        .append(r.project == null ? "" : r.project).append('|')
+                        .append(r.unit == null ? "" : r.unit).append('|')
                         .append(r.area == null ? "" : r.area).append('|')
                         .append(r.content == null ? "" : r.content).append('|')
                         .append(r.problem == null ? "" : r.problem).append('|')
+                        .append(r.loc == null ? "" : r.loc).append('|')
+                        .append(r.weather == null ? "" : r.weather).append('|')
                         .append(r.verify == null ? "" : r.verify).append('\n');
             }
             byte[] h = java.security.MessageDigest.getInstance("SHA-256")

@@ -111,9 +111,16 @@ public class PdfReport {
             }
         }
         SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
-        String range = (minTs == Long.MAX_VALUE)
-                ? day.format(new Date())
-                : day.format(new Date(minTs)) + " 至 " + day.format(new Date(maxTs));
+        String range;
+        if (minTs == Long.MAX_VALUE) {
+            range = day.format(new Date());
+        } else if (minTs == maxTs) {
+            // 只拍了一天（现场最常见就是当天这一册）：以前两头都写，成「2026-12-21 至 2026-12-21」，
+            // 甲方看封面还得自己想是不是跨天，这里一天就只写一天
+            range = day.format(new Date(minTs));
+        } else {
+            range = day.format(new Date(minTs)) + " 至 " + day.format(new Date(maxTs));
+        }
 
         int y = 196;
         p.setColor(0xFF17181A);
