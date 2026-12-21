@@ -1551,13 +1551,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
         stopMotionQuiet();
         camFront = !camFront;
         torchOffQuiet();
-        if (cameraProvider != null) {
-            cameraProvider.unbindAll();
-            camera = null;
-            imageCapture = null;
-            previewUseCase = null;
-            startCamera();
+        // 这里以前是自己 unbindAll + 手动清字段，唯独忘了 videoCapture：
+        // 录像模式下切前后摄，抓着的还是「已经解绑过」的那个录像用例，重绑时直接抛异常，
+        // 抛两次就被判成「这台设备不支持录像」。和 toggleVideoMode 一样走 unbindCameraQuiet，
+        // 它会把 videoCapture 一并清掉，下次 startCamera 重新建用例
+        if (pendingUnbind != null) {
+            main.removeCallbacks(pendingUnbind);
+            pendingUnbind = null;
         }
+        unbindCameraQuiet();
+        startCamera();
         toast(camFront ? "前置摄像头" : "后置摄像头");
     }
 

@@ -1,7 +1,7 @@
 {
-  "versionCode": 454,
-  "versionName": "1.0.454",
-  "notes": "修保存期间转照片方向会把正在压的位图回收掉",
-  "changelog": "1.0.454：\n· 相册「加水印」刚点保存就点「转方向」，旧保护只看了连拍计数，转 90° 会重建并回收那张位图，后台压 JPEG 直接抛 recycled bitmap；现在保存期间不允许转方向\n· 时间胶囊那处两个分支写得一模一样的死三元清掉",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.454.apk"
+  "versionCode": 455,
+  "versionName": "1.0.455",
+  "notes": "1.0.455 修两处：录像模式下切前后摄会误判「这台设备不支持录像」；PDF 报告封面校验码说明照旧版式断言，可能说错。",
+  "changelog": "1.0.455 修两处：录像模式下切前后摄会误判「这台设备不支持录像」；PDF 报告封面校验码说明照旧版式断言，可能说错。",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.455.apk"
 }
