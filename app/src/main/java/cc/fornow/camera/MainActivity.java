@@ -2520,6 +2520,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
             refreshWeatherIfNeeded();
         } else if (requestCode == REQ_LOC) {
             refreshWeatherIfNeeded();
+        } else if (requestCode == 2004) {
+            // Android 7~9 存照片要写外部存储。以前这个申请压根没有回调分支：
+            // 用户点了「拒绝」之后照样能拍，存盘时一路失败，界面只丢一句「保存失败」，
+            // 谁也不知道是权限没给。这里如实说清原因和怎么开
+            boolean ok = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (!ok) toast("没给存储权限，拍的照片存不进相册；到系统设置里打开本应用的「存储」权限再拍");
         } else if (requestCode == REQ_REC_AUDIO) {
             boolean ok = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (!ok) tip("没给麦克风权限，这段录像不带声音");
@@ -2916,6 +2923,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         ImageCapture.OutputFileOptions opts =
                 new ImageCapture.OutputFileOptions.Builder(f).build();
         warmGeo();   // 拍完就预热下张要用的坐标
+        // 快门放开后相机可能正好被解绑/被别的页面抢走，takePicture 会直接抛出来
+        //（Camera is not bound / RejectedExecutionException），主线程上抛就是闪退；
+        // 这里兜住，把快门恢复、临时文件删掉，只提示这一下没拍成
+        try {
         imageCapture.takePicture(opts, io, new ImageCapture.OnImageSavedCallback() {
             @Override
             public void onImageSaved(@NonNull ImageCapture.OutputFileResults outputFileResults) {
@@ -2945,6 +2956,18 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 });
             }
         });
+        } catch (Throwable t) {
+            if (shotGuard != null) {
+                main.removeCallbacks(shotGuard);
+                shotGuard = null;
+            }
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+            main.post(() -> {
+                if (shutter != null) shutter.setBtnEnabled(true);
+                tip("这次没拍成：" + UiKit.err(t));
+            });
+        }
     }
 
     /* ======================= 给照片加水印 ======================= */

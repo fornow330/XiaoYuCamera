@@ -1,7 +1,7 @@
 {
-  "versionCode": 456,
-  "versionName": "1.0.456",
-  "notes": "1.0.456 修天气两处：手填的天气会被自动刷新冲掉；恢复默认清空天气后一返回相机页又自动填回来。",
-  "changelog": "1.0.456 修天气两处：手填的天气会被自动刷新冲掉；恢复默认清空天气后一返回相机页又自动填回来。",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.456.apk"
+  "versionCode": 457,
+  "versionName": "1.0.457",
+  "notes": "1.0.457 修两处：快门被相机解绑/占用时 takePicture 抛异常会闪退；Android 7~9 拒绝存储权限后拍照只报「保存失败」。",
+  "changelog": "1.0.457 修两处：快门被相机解绑/占用时 takePicture 抛异常会闪退；Android 7~9 拒绝存储权限后拍照只报「保存失败」。",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.457.apk"
 }
