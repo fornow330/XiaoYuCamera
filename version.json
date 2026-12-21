@@ -1,7 +1,7 @@
 {
-  "versionCode": 460,
-  "versionName": "1.0.460",
-  "notes": "1.0.460 改：编辑页底部「检查更新」右边加了「开源地址」按钮，点开直接进 GitHub 仓库（没浏览器会把地址念出来）；版本号从按钮上移到交流群上面单独一行。",
-  "changelog": "1.0.460 改：检查更新旁边新增「开源地址」按钮；版本号移到交流群上一行。",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.460.apk"
+  "versionCode": 461,
+  "versionName": "1.0.461",
+  "notes": "1.0.461 修：①视频加水印偶尔卡在 99% 不动（解码器把最后一帧和结束标记放在同一个 buffer 时，结束信号没传给编码器，主循环空转），现在补上了结束信号并在解码器不再回数据时兜底收尾；②相册缩略图缓存容量单位算错（实际只有 24~64KB，只装得下两三张图），滑回来看过的照片都要重新解码。",
+  "changelog": "1.0.461 修：视频加水印卡在99%；相册缩略图缓存容量单位错误。",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.461.apk"
 }

@@ -42,7 +42,11 @@ public class GalleryActivity extends Activity {
     // 缩略图缓存按可用堆的 1/8 自适配（24~64MB）：照片上千张时固定 32MB 会频繁淘汰，
     // 往回滚一遍就要全部重新解码
     private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(
-            Math.max(24, Math.min(64, (int) (Runtime.getRuntime().maxMemory() / (8L * 1024L * 1024L))))) {
+            // sizeOf 按 KB 计数，这里也得按 KB 给容量：以前只写了 24~64，单位对不上，
+            // 实际容量就成了 24~64KB（一张缩略图十几 KB，缓存只装得下两三张），
+            // 滑出屏幕再滑回来全部要重新解码，看着就是一直白格闪
+            Math.max(24, Math.min(64,
+                    (int) (Runtime.getRuntime().maxMemory() / (8L * 1024L * 1024L)))) * 1024) {
         @Override
         protected int sizeOf(String key, Bitmap b) {
             return Math.max(1, b.getByteCount() / 1024);

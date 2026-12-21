@@ -470,6 +470,7 @@ public class VideoWatermark {
                 ? vFmt.getLong(MediaFormat.KEY_DURATION) : 0;
 
         boolean decEos = false, encEos = false, encEosSent = false;
+        int decEosMiss = 0;   // 解码器已 EOS 却一直没回结束 buffer 的次数（防死循环）
         long baseWall = videoStartMs(ctx, src, durationUs);
         int frames = 0;
         int outSamples = 0;
@@ -573,8 +574,12 @@ public class VideoWatermark {
                             cb.onProgress(pct, "已处理 " + pct + "%");
                         }
                     }
-                } else if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 && !encEosSent) {
-                    // 结束信号要保证送达：编码器一时没空就再等，不然会一直空转、出不来结尾
+                }
+                // 结束信号要保证送达：编码器一时没空就再等，不然会一直空转、出不来结尾。
+                // 这一判必须放在画面处理之后、且不再挂在 else 上：有些解码器把「最后一帧」和
+                // 结束标记塞在同一个 buffer 里（size>0 且带 EOS），以前走 if(frame!=null) 那条路
+                // 只画了画面、EOS 永远送不出去，主循环 while(!encEos) 就无限空转（视频卡在 99% 不动）
+                if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 && !encEosSent) {
                     for (int k = 0; k < 40 && !encEosSent; k++) {
                         int inIdx = enc.dequeueInputBuffer(TIMEOUT);
                         if (inIdx >= 0) {
@@ -585,6 +590,19 @@ public class VideoWatermark {
                 }
             } else if (dIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 // 忽略
+            } else if (decEos && !encEosSent) {
+                // 少数解码器出了 EOS 之后只回「没数据」，再也不回带结束标记的 buffer。
+                // 等到一定次数还没拿到就自己补一个 EOS，别让主循环无限空转
+                if (++decEosMiss >= 300) {
+                    for (int k = 0; k < 40 && !encEosSent; k++) {
+                        int inIdx = enc.dequeueInputBuffer(TIMEOUT);
+                        if (inIdx >= 0) {
+                            enc.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                            encEosSent = true;
+                        }
+                    }
+                    if (!encEosSent) throw new Exception("编码器长时间不收尾，这段视频没处理完");
+                }
             }
 
             // ---------- 取编码输出 ----------
