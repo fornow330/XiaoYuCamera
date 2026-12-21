@@ -3185,6 +3185,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 Bitmap raw = decodeUri(u, photoMaxSide());
                 Bitmap b = raw == null ? null : orient(raw, exifOrientation(u));
                 if (b == null) {
+                    // 解不出来 / 转正方向失败时，raw 可能还在：以前这里直接 continue，
+                    // 前面成功解出来的那张大图就一直挂着，批量几十张下来内存顶不住
+                    if (raw != null && !raw.isRecycled()) raw.recycle();
                     fail++;
                     continue;
                 }
@@ -3921,15 +3924,29 @@ public class MainActivity extends Activity implements LifecycleOwner {
         String msg = "最新版本：" + info.versionName + "\n"
                 + "当前版本：" + BuildConfig.VERSION_NAME + "\n"
                 + (info.notes.trim().isEmpty() ? "" : "\n更新内容：\n" + info.notes);
+        // 清单里的 downloadUrl 一直解析出来没人用：弹窗只会把人往云盘推，
+        // 而「检查更新」明明已经拿到了 APK 直链。这里给全四个出口：
+        // 直链下载 / 云盘兜底 / 忽略此版本 / 稍后
+        final String apkUrl = info.downloadUrl == null ? "" : info.downloadUrl.trim();
+        final String[] acts = apkUrl.isEmpty()
+                ? new String[]{"去云盘文件夹", "忽略此版本", "稍后再说"}
+                : new String[]{"直接下载 APK", "去云盘文件夹", "忽略此版本", "稍后再说"};
         new android.app.AlertDialog.Builder(this)
                 .setTitle("发现新版本 " + info.versionName)
-                .setMessage(msg)
-                .setPositiveButton("去云盘下载", (d, w) -> openFolder())
-                .setNeutralButton("忽略此版本", (d, w) -> {
-                    up.edit().putInt("skipCode", info.versionCode).apply();
-                    toast("以后不再提示 " + info.versionName);
+                .setMessage(msg + (apkUrl.isEmpty() ? "" : "\n\n可以直接下载安装，也可以去云盘文件夹拿。"))
+                .setItems(acts, (d, which) -> {
+                    int dl = apkUrl.isEmpty() ? -1 : 0;
+                    int folder = apkUrl.isEmpty() ? 0 : 1;
+                    int skip2 = apkUrl.isEmpty() ? 1 : 2;
+                    if (which == dl) {
+                        openUrl(apkUrl);
+                    } else if (which == folder) {
+                        openFolder();
+                    } else if (which == skip2) {
+                        up.edit().putInt("skipCode", info.versionCode).apply();
+                        toast("以后不再提示 " + info.versionName);
+                    }
                 })
-                .setNegativeButton("稍后", null)
                 .show();
     }
 

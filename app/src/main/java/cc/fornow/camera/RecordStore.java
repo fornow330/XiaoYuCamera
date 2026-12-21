@@ -229,7 +229,14 @@ public class RecordStore {
 
     public static synchronized void removeByNames(Context ctx, java.util.Collection<String> fileNames) {
         if (fileNames == null || fileNames.isEmpty()) return;
-        java.util.HashSet<String> set = new java.util.HashSet<>(fileNames);
+        java.util.HashSet<String> set = new java.util.HashSet<>();
+        for (String n : fileNames) {
+            // 空文件名绝对不能进集合：文字补录的记录 file 就是空串，
+            // 以前传入集合里混进一个 ""（系统那页没查到 DISPLAY_NAME 时），
+            // 这些「没有照片、纯文字补录」的记录会被一起清掉
+            if (n != null && !n.isEmpty()) set.add(n);
+        }
+        if (set.isEmpty()) return;
         List<Rec> all = list(ctx);
         List<Rec> keep = new ArrayList<>();
         for (Rec r : all) {

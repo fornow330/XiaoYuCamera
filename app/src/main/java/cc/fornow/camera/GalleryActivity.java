@@ -844,10 +844,16 @@ public class GalleryActivity extends Activity {
             // 现在逐张回查相簿：确实不在的才清台账。
             if (resultCode == RESULT_OK && !pendingDelNames.isEmpty()) {
                 int gone = 0;
+                int unknown = 0;
                 java.util.List<String> really = new java.util.ArrayList<>();
                 for (String n : pendingDelNames) {
-                    if (n == null || n.isEmpty() || !stillInAlbum(n)) {
-                        really.add(n == null ? "" : n);
+                    if (n == null || n.isEmpty()) {
+                        // 名字取不到就没法回查相簿：既不能清台账（照片可能还在），也不算「没删」
+                        unknown++;
+                        continue;
+                    }
+                    if (!stillInAlbum(n)) {
+                        really.add(n);      // 只放真正不在相簿里的名字，绝不能放 ""
                         gone++;
                     }
                 }
@@ -857,8 +863,8 @@ public class GalleryActivity extends Activity {
                     } catch (Throwable ignored) {
                     }
                 }
-                int left = pendingDelNames.size() - gone;
-                if (gone == 0) toast("照片还在，没有删除");
+                int left = pendingDelNames.size() - gone - unknown;
+                if (gone == 0) toast(unknown > 0 ? "取不到照片名，台账先留着" : "照片还在，没有删除");
                 else if (left == 0) toast("已删除 " + gone + " 张");
                 else toast("删掉 " + gone + " 张，有 " + left + " 张没删（台账保留）");
             } else {
