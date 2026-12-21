@@ -1,7 +1,7 @@
 {
-  "versionCode": 452,
-  "versionName": "1.0.452",
-  "notes": "修视频加水印备用路径成品没声音、坏文件也报成功",
-  "changelog": "1.0.452：\n· 视频加水印走备用（Surface）路径时，音轨也会一起搬进去——以前降级过来的成品是没声音的\n· 备用路径出的视频先自检再入库：封出来打不开就不再当「成功」，直接如实报错并另存原视频保底",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.452.apk"
+  "versionCode": 453,
+  "versionName": "1.0.453",
+  "notes": "修换图时正在保存的那张报保存失败、缓存中间片漏清",
+  "changelog": "1.0.453：\n· 相册「加水印」刚点保存就换下一张时，上一张的位图会被回收，后台 copy 抛 recycled bitmap，界面只报一句莫名的保存失败；现在保存期间不再回收那块位图\n· 视频加水印 Surface 备用路径的 wgc_ 中间片，进程被系统杀掉后会留在缓存里；启动清理与视频处理前清理都补上了这个前缀",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.453.apk"
 }

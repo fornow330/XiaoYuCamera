@@ -884,7 +884,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 // 后台还在保存上一张时不能立刻回收：那个线程手里握着的可能是同一块
                 // 位图内存，回收早了会抛「Canvas: trying to use a recycled bitmap」。
                 // 交给 GC 慢慢收，最多多占一张的内存。
-                if (old != null && old != fixed && savingCount.get() == 0) old.recycle();
+                // 两个「正在存」都要看：相机连拍用的是 savingCount，「相册加水印」用的是 addSaving。
+                // 以前只判断了 savingCount，相册那张还在后台 copy() 时被换图回收，
+                // 就抛「Can't copy a recycled bitmap」，用户只看到一句莫名其妙的保存失败
+                if (old != null && old != fixed
+                        && savingCount.get() == 0 && !addSaving.get()) old.recycle();
                 photoView.setVisibility(View.VISIBLE);
                 viewHint.setVisibility(uiLandscape ? View.GONE : View.VISIBLE);
                 addEmpty.setVisibility(View.GONE);
@@ -904,7 +908,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 long now = System.currentTimeMillis();
                 for (File f : files) {
                     String n = f.getName();
-                    if (!n.startsWith("shot_") && !n.startsWith("motion_") && !n.startsWith("wm_")) continue;
+                    if (!n.startsWith("shot_") && !n.startsWith("motion_")
+                            && !n.startsWith("wm_") && !n.startsWith("wgc_")) continue;
                     if (now - f.lastModified() > 6L * 60 * 60 * 1000) f.delete();
                 }
             } catch (Throwable ignored) { }

@@ -332,7 +332,10 @@ public class VideoWatermark {
             if (fs == null) return;
             long now = System.currentTimeMillis();
             for (File f : fs) {
-                if (f.getName().startsWith("wm_") && now - f.lastModified() > 6L * 3600 * 1000) {
+                String fn = f.getName();
+                // wgc_ 是 Surface 备用路径的中间片：进程被系统杀掉时它留在缓存里没人删
+                if ((fn.startsWith("wm_") || fn.startsWith("wgc_"))
+                        && now - f.lastModified() > 6L * 3600 * 1000) {
                     //noinspection ResultOfMethodCallIgnored
                     f.delete();
                 }
