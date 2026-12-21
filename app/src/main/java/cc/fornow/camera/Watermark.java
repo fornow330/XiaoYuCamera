@@ -421,15 +421,18 @@ public class Watermark {
             float oldSize = vp3.getTextSize();
             vp3.setTextSize(Math.max(cs * 0.030f, 11f));
             vp3.setTextAlign(Paint.Align.RIGHT);
-            vp3.setAlpha(0xCC);
+            // 注意顺序：setColor 会把 alpha 一起改成颜色自带的值，
+            // 以前先 setAlpha(0xCC) 再 setColor，半透明被冲成实心，校验码压在照片上很抢眼
             // 有页眉时印进页眉右下角：放主体右下会压住最后一行栏目文字，拍出来看着像串行
             if (m.headerH > 0) {
                 vp3.setColor(0xFFFFFFFF);
+                vp3.setAlpha(0xCC);
                 // measure 已把页眉加高一条：贴这条空白画在右下角，标题居中后正好在它上面
                 float vy = top + m.headerH - cs * 0.010f - vp3.descent();
                 canvas.drawText(cfg.verifyCode, left + cs - cs * 0.030f, vy, vp3);
             } else {
                 vp3.setColor(0xFF5A6270);
+                vp3.setAlpha(0xCC);
                 float vy = top + m.bodyH - cs * 0.008f - vp3.descent();
                 canvas.drawText(cfg.verifyCode, left + cs - cs * 0.014f, vy, vp3);
             }

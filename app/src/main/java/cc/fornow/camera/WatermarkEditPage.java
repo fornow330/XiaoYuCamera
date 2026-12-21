@@ -447,6 +447,9 @@ public class WatermarkEditPage extends LinearLayout {
             // 样式的尺寸/位置也要一起改：拖动水印时会写回样式，复位以前只写 cfg，
             // 切到别的样式再切回来，刚复位的位置又被样式里的旧值顶回去
             WmStyleStore.updateLayout(ctx, cfg);
+            // resetLayout 连透明度也一起回了默认，样式里却还存着旧透明度 ——
+            // 不一起写回，切一趟样式回来透明度又跳回去
+            WmStyleStore.updateLook(ctx, cfg);
             cfg.save(ctx);
             host.onCfgChanged();
             rebuildList();

@@ -1358,6 +1358,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /* ---- 过程记录：录一小段现场视频，录完自动走视频加水印 ---- */
     private VideoCapture<Recorder> videoCapture;
     private Recording motionRec;
+    /**
+     * 第几次录像。停止一段后马上再开一段是常见操作，而上一段的 Finalize 事件
+     * 往往几百毫秒后才到：以前它的回调不看是不是自己这一段，直接把 motionRec 清空、
+     * 把计时条撤掉、把快门按钮复位——新开的那段就此失去引用，按方块停不下来，
+     * 只能等 MAX_MS 自动结束。这里每开一段就 +1，回调只认自己那一代。
+     */
+    private int motionGen = 0;
     /** 这台机器的相机组合不了「预览+拍照+录像」，过程记录就整体关掉 */
     private boolean motionUnsupported = false;
     /** 录像用例绑定失败的次数：偶发一次（相机被别的 App 占着）不该永久判成「不支持录像」，给两次机会 */
@@ -1805,6 +1812,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 真正开始录：有麦克风权限就带声音，没有就静音录 */
     private void startRecording() {
         recFinalized = false;
+        final int gen = ++motionGen;
         final File out = new File(getCacheDir(), "motion_" + System.currentTimeMillis() + ".mp4");
         motionSrcFile = out;
         try {
@@ -1822,21 +1830,25 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 if (event instanceof VideoRecordEvent.Finalize) {
                     final VideoRecordEvent.Finalize fin = (VideoRecordEvent.Finalize) event;
                     main.post(() -> {
-                        recFinalized = true;
-                        if (recLostGuard != null) {
-                            main.removeCallbacks(recLostGuard);
-                            recLostGuard = null;
-                        }
-                        stopRecTip();
-                        if (shutter != null) shutter.setRecMode(videoMode, false);
-                        motionRec = null;
-                        if (motionAutoStop != null) {
-                            main.removeCallbacks(motionAutoStop);
-                            motionAutoStop = null;
-                        }
-                        if (motionWarn != null) {
-                            main.removeCallbacks(motionWarn);
-                            motionWarn = null;
+                        // 只处理「自己这一段」收尾：已经又开了新的一段时，别去动它的状态
+                        boolean current = (gen == motionGen);
+                        if (current) {
+                            recFinalized = true;
+                            if (recLostGuard != null) {
+                                main.removeCallbacks(recLostGuard);
+                                recLostGuard = null;
+                            }
+                            stopRecTip();
+                            if (shutter != null) shutter.setRecMode(videoMode, false);
+                            motionRec = null;
+                            if (motionAutoStop != null) {
+                                main.removeCallbacks(motionAutoStop);
+                                motionAutoStop = null;
+                            }
+                            if (motionWarn != null) {
+                                main.removeCallbacks(motionWarn);
+                                motionWarn = null;
+                            }
                         }
                         if (fin.hasError()) {
                             tip("录制失败（错误码 " + fin.getError() + "），这次没出片");

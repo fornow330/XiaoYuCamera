@@ -1,7 +1,7 @@
 {
-  "versionCode": 467,
-  "versionName": "1.0.467",
-  "notes": "修三处：①「水印透明度」滑杆只写进配置没写回当前样式，切一趟样式回来透明度被旧值盖掉；②日报在老系统（Android 9 及以下）同一天生成第二次会直接覆盖上一份，甲方手里的和本地的可能不是同一份，改为同名顺延 _2、_3；③「影像记录」报告同理，同一分钟内重出不再覆盖",
-  "changelog": "467",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.467.apk"
+  "versionCode": 468,
+  "versionName": "1.0.468",
+  "notes": "修三处：①停止录像后立刻再开一段，上一段的结束回调会把新一段的记录清掉，导致新录像按方块停不下来、只能等自动结束，现在回调只认自己那一段；②照片上的小校验码本该半透明，因 setColor 覆盖 alpha 实际画成实心（工程卡与非工程版式两处都修）；③「水印位置复位」连透明度一起回默认但没写回样式，切样式后透明度又跳回去",
+  "changelog": "468",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.468.apk"
 }
