@@ -220,7 +220,10 @@ public class WatermarkEditPage extends LinearLayout {
             }
             addRowsSection();
             addRow(editRow("单位名称", cfg.unit, cfg.showUnit, v -> {
-                cfg.showUnit = v; save(); }, "填了会印在水印页脚", s -> {
+                cfg.showUnit = v; save(); },
+                    WmConfig.templateUsesUnit(cfg.template)
+                            ? "填了会印在水印页脚"
+                            : "这个版式不印单位，只记进台账", s -> {
                 cfg.unit = s; save(); }, false, "unit"));
         }
         // 自定义版式：校验码印不印由用户自己定（执勤、考勤是固定印，不用问）。
@@ -354,8 +357,10 @@ public class WatermarkEditPage extends LinearLayout {
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {
-                // 透明度也算样式的一部分，松手时一起写回，切样式回来才还是这个透明度
-                WmStyleStore.updateLook(ctx, cfg);
+                // 水印大小是「尺寸/位置」这一组，要写回 updateLayout；以前这里调的是
+                // updateLook（只存透明度/配色/校验码开关），拖完大小再切一趟样式回来，
+                // 尺寸又被样式里的旧宽度顶回去，看着像滑杆白拖了
+                WmStyleStore.updateLayout(ctx, cfg);
                 cfg.save(ctx);
             }
         });
