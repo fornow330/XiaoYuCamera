@@ -1,7 +1,7 @@
 {
-  "versionCode": 463,
-  "versionName": "1.0.463",
-  "notes": "修复两处：①相簿系统删除确认框回来时，只按勾选结果清台账，不再把没删掉的照片也一起清掉（否则照片还在、台账缺条）②工作记录日报页眉里项目名/单位名过长时会压住右侧的「共 N 条」和整册指纹，现在按右侧实际宽度截断",
-  "changelog": "463",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.463.apk"
+  "versionCode": 464,
+  "versionName": "1.0.464",
+  "notes": "修复三处：①加水印页切换样式后，预览上的校验码没有按新文字重算，会把对不上的码烧进照片；②相机绑定失败后没清掉录像用例，之后按快门录像是空壳，一直提示「录像启动失败」；③台账详情里的来源写法与导出的 CSV 口径统一为「相册加水印」",
+  "changelog": "464",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.464.apk"
 }

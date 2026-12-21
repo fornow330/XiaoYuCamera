@@ -236,9 +236,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 .setSingleChoiceItems(names, checked, (d, which) -> {
                     WmStyleStore.applyTo(styles.get(which), cfg);
                     cfg.save(this);
-                    camOverlay.invalidate();
-                    photoView.invalidate();
-                    refreshCamHint();
+                    // 换样式等于换掉整组文字（项目/区域/内容…）：加水印页预览上那串校验码
+                    // 是按旧文字算的，只 invalidate 不重算，就会把对不上的码烧进照片。
+                    // schedulePreviewRefresh 里会走 refreshPreviewVerify，顺便把提示和取景层一起刷
+                    schedulePreviewRefresh();
                     toast("已切换到「" + cfg.styleName + "」");
                     d.dismiss();
                 })
@@ -2494,6 +2495,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     camera = null;
                     imageCapture = null;
                     previewUseCase = null;
+                    // 录像用例也得清：它这次没绑上相机，留着下次 toggleRecord 会直接拿这个
+                    // 空壳去 prepareRecording，回一句「录像启动失败」，看着就是录像功能坏了
+                    videoCapture = null;
                     // 华为/小米上偶发「相机被别的程序占着」，等几百毫秒通常就好了，
                     // 自动重试两次，别让用户自己去切前后摄硬触发
                     if (camRetry++ < 2 && currentPage == PAGE_CAM) {

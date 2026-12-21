@@ -634,7 +634,7 @@ public class RecordListActivity extends Activity {
         // CSV 那头的兜底写的是「相册加水印」，两处对不上会让人怀疑记录被改过
         String src = r.src == null ? "" : r.src.trim();
         sb.append("来源：").append("manual".equals(src) ? "文字补录"
-                : "add".equals(src) ? "相册图片加水印"
+                : "add".equals(src) ? "相册加水印"
                 : "cam".equals(src) ? "相机拍摄" : "未标注").append('\n');
         // 补录没有照片，码本来就是空的（尺寸+文字才算出码），直接留白会让人以为码丢了
         String code = RecordStore.code(r);
