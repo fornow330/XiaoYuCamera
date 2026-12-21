@@ -280,6 +280,12 @@ public class GalleryActivity extends Activity {
             // 内容没变也得把状态文案刷一遍：相册本来就是空的时候，
             // 两张空表也「相等」，以前直接 return，占位文字「正在读取照片…」会一直挂着，
             // 看着像卡死；带计数标题也一并更新
+            if (!failed.isEmpty()) {
+                // 上一趟解码失败（云同步中、刚拍还没落盘）的照片不能一直占着空格子：
+                // 相簿内容没变也清一次失败记录，让它们重新解码一次
+                failed.clear();
+                adapter.notifyDataSetChanged();
+            }
             empty.setText(items.isEmpty() ? "还没有拍过照片，在相机页拍一张就行" : "");
             empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
             updateSelTitle();

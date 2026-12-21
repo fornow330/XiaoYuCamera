@@ -1006,11 +1006,20 @@ public class WatermarkEditPage extends LinearLayout {
         new android.app.AlertDialog.Builder(ctx)
                 .setTitle("删除哪个项目")
                 .setSingleChoiceItems(names, checked, (dg, which) -> {
-                    java.util.List<ProjectStore.P> l = ProjectStore.load(ctx);
-                    if (which >= 0 && which < l.size()) l.remove(which);
-                    ProjectStore.save(ctx, l);
+                    String del = which >= 0 && which < names.length ? names[which] : "";
                     dg.dismiss();
-                    rebuildList();
+                    // 点一下就删、还没有确认：手指搭错行，整套区域/单位/内容就没了，找不回来
+                    new AlertDialog.Builder(ctx)
+                            .setTitle("删除项目")
+                            .setMessage("确定删除「" + del + "」？存着的区域/单位/内容会一起删掉，不能撤销。")
+                            .setNegativeButton("取消", null)
+                            .setPositiveButton("删除", (d2, w2) -> {
+                                java.util.List<ProjectStore.P> l = ProjectStore.load(ctx);
+                                if (which >= 0 && which < l.size()) l.remove(which);
+                                ProjectStore.save(ctx, l);
+                                rebuildList();
+                            })
+                            .show();
                 })
                 .show();
     }
@@ -1176,6 +1185,10 @@ public class WatermarkEditPage extends LinearLayout {
                 histPop.setElevation(d(8));
             } catch (Throwable ignored) {
             }
+            // 透明背景必须给：PopupWindow 没有 background drawable 时，
+            // 点弹层外面那一块收不起来，弹层会一直浮在输入框上挡视线
+            histPop.setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(0x00000000));
         }
         histPop.setContentView(panel);
         histPop.setWidth(w);

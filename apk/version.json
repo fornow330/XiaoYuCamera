@@ -1,10 +1,11 @@
 {
-  "versionCode": 470,
-  "versionName": "1.0.470",
-  "notes": "本轮修两处：\n- 录像模式下长按快门不再触发连拍：以前会顶着「连拍中…」每 850ms 调一次快门，而录像模式下快门是开录/停录，结果录出一串 0.8 秒的碎视频\n- CSV 导出里相机拍摄的来源名统一成「相机拍摄」，跟台账详情页一致（以前 CSV 写「现场拍摄」，同一条记录两处叫法不一样）",
+  "versionCode": 471,
+  "versionName": "1.0.471",
+  "notes": "本轮修三处：\n- 删除项目现在会先弹确认：以前在「删除哪个项目」里点一下就删，手指搭错行整套区域/单位/内容直接没了\n- 相册里解码失败过的照片会重新尝试解码：云同步中、刚拍还没落盘的照片以前在列表内容没变时永远是个空格子\n- 输入历史候选弹层补了透明背景：没有背景时点弹层外面收不起来，会一直浮在输入框上挡视线",
   "changelog": [
-    "录像模式下长按快门不再连拍",
-    "CSV 来源名与详情页统一"
+    "删除项目前加确认",
+    "相册失败照片重新解码",
+    "历史弹层可点外收起"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.470.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.471.apk"
 }
