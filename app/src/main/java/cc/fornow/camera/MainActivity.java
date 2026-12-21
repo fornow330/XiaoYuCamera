@@ -166,6 +166,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     if (camOverlay != null) camOverlay.invalidate();
                     if (photoView != null && photoView.bmp != null) photoView.invalidate();
                     if (editPageView != null) editPageView.rebuildList();
+                    // 换项目等于换工地：天气已清空，但自动天气只在进出页面时才补，
+                    // 停在这一页接着拍就会印着空天气栏。这里立刻按新工地取一次
+                    refreshWeatherIfNeeded();
                     toast("已切到「" + list.get(which).name + "」，之后拍的照片存到它的文件夹");
                 })
                 .setNegativeButton("取消", null)

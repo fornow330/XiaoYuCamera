@@ -83,6 +83,9 @@ public class ProjectStore {
         if (!oldProject.equals(p.project == null ? "" : p.project)) {
             cfg.loc = "";
             cfg.weather = "";
+            // 坐标文本是进程内缓存的（3 分钟节流）：只清 cfg.loc 不够，
+            // 新工地的第一张照片会立刻被旧工地的缓存坐标填回去
+            WeatherFetcher.invalidateGeo();
             if (ctx != null) {
                 ctx.getSharedPreferences("wm", Context.MODE_PRIVATE).edit()
                         .putLong("weatherAt", 0).apply();

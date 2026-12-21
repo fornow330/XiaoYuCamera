@@ -80,6 +80,15 @@ public class WeatherFetcher {
         return geoCacheAt;
     }
 
+    /**
+     * 换项目/换工地后调用：作废坐标缓存，别把上一个工地的经纬度印到新工地的第一张照片上
+     * （warmGeo 的 3 分钟节流只认 geoStamp，不清它就会一直沿用旧坐标）
+     */
+    public static synchronized void invalidateGeo() {
+        geoCache = null;
+        geoCacheAt = 0;
+    }
+
     public static synchronized String geoText(Context ctx) {
         // 快门手感优先：3 秒内的定位文本直接复用，不再每次挨个查三个 provider
         long now = System.currentTimeMillis();

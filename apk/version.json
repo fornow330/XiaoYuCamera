@@ -1,7 +1,7 @@
 {
-  "versionCode": 458,
-  "versionName": "1.0.458",
-  "notes": "1.0.458 修：影像记录报告封面说明文字太长、一行画出页面右边被裁掉，改成按页宽折行；封面不再按「当前版式」断言照片上含校验码；水印样式现在会记住「照片上印校验码」开关，切样式不再被旧值盖掉；拍完照/批量加水印若台账没记上会明确提示，不再悄悄丢记。",
-  "changelog": "1.0.458 修：报告封面长说明文字折行，不再画到页面外；封面校验码说法不再断言；样式记住印码开关；台账写入失败会提示。",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.458.apk"
+  "versionCode": 459,
+  "versionName": "1.0.459",
+  "notes": "1.0.459 修：换项目（等于换工地）后坐标缓存没作废，新工地第一张照片可能还印着上一个工地的经纬度；在相机页切项目后自动天气不重新取，接着拍的照片天气栏是空的。",
+  "changelog": "1.0.459 修：换项目后坐标缓存立即作废，不再印旧工地经纬度；相机页切项目后立刻按新工地取天气。",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.459.apk"
 }
