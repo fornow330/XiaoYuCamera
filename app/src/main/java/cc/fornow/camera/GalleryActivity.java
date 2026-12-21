@@ -372,7 +372,8 @@ public class GalleryActivity extends Activity {
             sel[i] = i < 20;
         }
         new AlertDialog.Builder(this)
-                .setTitle("选择照片（最多 40 张，默认勾前 20 张）")
+                // 下面只列最新的 40 张：纸条上得说清楚，不然用户会以为更早的照片也能在这里勾到
+                .setTitle("选择照片（最多 40 张，只列最近的 40 张，默认勾前 20 张）")
                 .setMultiChoiceItems(names, sel, (d, which, checked) -> sel[which] = checked)
                 .setPositiveButton("生成 PDF", (d, w) -> {
                     List<Uri> picked = new ArrayList<>();

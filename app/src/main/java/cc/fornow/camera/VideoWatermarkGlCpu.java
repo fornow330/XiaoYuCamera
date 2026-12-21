@@ -314,6 +314,7 @@ public class VideoWatermarkGlCpu {
                 layer = null;
             }
             m.encDone = true;
+            m.doneAt = System.currentTimeMillis();
             long deadline = System.currentTimeMillis() + 60000;
             while (!drain(enc, m)) {
                 if (System.currentTimeMillis() > deadline) throw new Exception("编码器收尾超时");
@@ -425,6 +426,8 @@ public class VideoWatermarkGlCpu {
         int vt = -1;
         boolean started;
         boolean encDone;
+        /** 开始收尾的时刻：编码器卡住不回 EOS 时，drain 自己也要有耐心上限 */
+        long doneAt;
         int samples;
     }
 
@@ -434,6 +437,10 @@ public class VideoWatermarkGlCpu {
             int oi = enc.dequeueOutputBuffer(bi, m.encDone ? TIMEOUT : 0);
             if (oi == MediaCodec.INFO_TRY_AGAIN_LATER) {
                 if (!m.encDone) return false;
+                // 已经送了结束信号却一直拿不到 EOS 的编码器（少数机型在 Surface 输入下会这样）：
+                // 以前这里 continue 无限重试，外层那个 60 秒 deadline 永远轮不到判断，
+                // 整个视频加水印就卡在 99% 不动、机器一直发热。耐心到点就返回，让外报「收尾超时」
+                if (System.currentTimeMillis() - m.doneAt > 45_000) return false;
                 continue;
             }
             if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {

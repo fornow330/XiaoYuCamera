@@ -493,8 +493,15 @@ public class VideoWatermark {
         String tText = "";
         int lastPct = -1;
 
+        long lastAct = System.currentTimeMillis();
         while (!encEos) {
             if (cancel != null && cancel.get()) throw new Exception("已取消");
+            // 长时间既没解出画面也没推到编码器输出，说明已经卡死（编码器收了 EOS 却一直不回结束、
+            // 或某台机器上编解码器互相等），以前这个循环会永远转下去，界面停在 99% 机身发烫。
+            // 20 秒没有任何进展就当成失败退出，让上层去走 Surface 备用路径或如实报错
+            if (System.currentTimeMillis() - lastAct > 20000) {
+                throw new Exception("处理停住了（已出 " + frames + " 帧）");
+            }
             // ---------- 喂解码器 ----------
             if (!decEos) {
                 int inIdx = dec.dequeueInputBuffer(4_000);   // 4ms：队列满就先干别的，别整轮卡住
@@ -566,6 +573,7 @@ public class VideoWatermark {
 
                     feedEncoder(enc, out, info.presentationTimeUs, sizeMode);
                     frames++;
+                    lastAct = System.currentTimeMillis();
 
                     if (durationUs > 0) {
                         int pct = (int) Math.min(99, info.presentationTimeUs * 100 / durationUs);
