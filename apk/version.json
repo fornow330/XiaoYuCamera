@@ -1,7 +1,7 @@
 {
-  "versionCode": 451,
-  "versionName": "1.0.451",
-  "notes": "修录像到点提示看不见、录像模式闪光灯没反应",
-  "changelog": "1.0.451：\n· 录像快到 5 分钟上限时，「30 秒后自动结束」直接显示在录制计时那一行，不再被计时刷新盖掉\n· 录像模式下按闪光灯不再是毫无反应：可开/关常亮补光",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.451.apk"
+  "versionCode": 452,
+  "versionName": "1.0.452",
+  "notes": "修视频加水印备用路径成品没声音、坏文件也报成功",
+  "changelog": "1.0.452：\n· 视频加水印走备用（Surface）路径时，音轨也会一起搬进去——以前降级过来的成品是没声音的\n· 备用路径出的视频先自检再入库：封出来打不开就不再当「成功」，直接如实报错并另存原视频保底",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.452.apk"
 }

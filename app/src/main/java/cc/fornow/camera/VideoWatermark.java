@@ -283,7 +283,7 @@ public class VideoWatermark {
     }
 
     /** 能读出时长和宽高才算成品正常，坏的视频就别塞进相册 */
-    private static boolean playable(File f) {
+    static boolean playable(File f) {
         android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
         try {
             r.setDataSource(f.getAbsolutePath());
@@ -302,7 +302,7 @@ public class VideoWatermark {
     }
 
     /** 只保留封装真正需要的字段，源格式里多余的键会让 muxer 生成的 esds 不合法 */
-    private static MediaFormat cleanAudioFormat(MediaFormat src) {
+    static MediaFormat cleanAudioFormat(MediaFormat src) {
         try {
             String mime = src.getString(MediaFormat.KEY_MIME);
             int sr = src.getInteger(MediaFormat.KEY_SAMPLE_RATE);

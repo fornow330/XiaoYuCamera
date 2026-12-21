@@ -57,6 +57,7 @@ public class VideoWatermarkGlCpu {
         MediaCodec dec = null;
         MediaCodec enc = null;
         MediaMuxer mux = null;
+        MediaExtractor aEx = null;
         Egl egl = null;
         Bitmap video = null, layer = null, rawBmp = null;
         File cacheFile = null;
@@ -99,6 +100,38 @@ public class VideoWatermarkGlCpu {
 
             cacheFile = new File(ctx.getCacheDir(), "wgc_" + System.currentTimeMillis() + ".mp4");
             mux = new MediaMuxer(cacheFile.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+
+            // 音轨必须在这里就加上：MediaMuxer 要求所有轨道都在 start() 之前 addTrack。
+            // 以前这条备用路径只管视频轨，CPU 路径失败降级过来出的成品是没声音的
+            int aOut = -1;
+            MediaFormat aFmt = null;
+            try {
+                aEx = new MediaExtractor();
+                aEx.setDataSource(ctx, src, null);
+                for (int i = 0; i < aEx.getTrackCount(); i++) {
+                    MediaFormat f = aEx.getTrackFormat(i);
+                    String am = f.getString(MediaFormat.KEY_MIME);
+                    if (am != null && am.startsWith("audio/")) {
+                        aEx.selectTrack(i);
+                        aFmt = VideoWatermark.cleanAudioFormat(f);
+                        break;
+                    }
+                }
+                if (aFmt != null) aOut = mux.addTrack(aFmt);
+            } catch (Throwable ae) {
+                aFmt = null;
+                aOut = -1;
+            }
+            if (aFmt == null) {
+                // 没音轨（或格式不能用）就只出视频轨，成品和以前一样，不影响画面
+                if (aEx != null) {
+                    try {
+                        aEx.release();
+                    } catch (Throwable ignored) {
+                    }
+                    aEx = null;
+                }
+            }
             if (rot == 90 || rot == 180 || rot == 270) {
                 try {
                     mux.setOrientationHint(rot);
@@ -287,10 +320,44 @@ public class VideoWatermarkGlCpu {
             }
             if (frames == 0) throw new Exception("这段视频没解出画面，换一段试试");
             if (!m.started) throw new Exception("编码器没有输出画面");
+
+            // ---------- 搬运音频 ----------
+            // 视频轨按 pts 写完后，再把音轨整段搬进来；音频自己的起点也要归零，否则音画不同步
+            if (aEx != null && aOut >= 0) {
+                ByteBuffer aBuf = ByteBuffer.allocate(256 * 1024);
+                long aFirst = -1;
+                boolean any = false;
+                while (true) {
+                    int size = aEx.readSampleData(aBuf, 0);
+                    if (size < 0) break;
+                    MediaCodec.BufferInfo ai = new MediaCodec.BufferInfo();
+                    ai.offset = 0;
+                    ai.size = size;
+                    long ap = aEx.getSampleTime();
+                    if (aFirst < 0) aFirst = ap;
+                    ap -= aFirst;
+                    if (ap < 0) ap = 0;
+                    ai.presentationTimeUs = ap;
+                    // extractor 的 SAMPLE_FLAG_* 不能直接当编码器 flags 用，只保留「关键帧」这一位
+                    ai.flags = (aEx.getSampleFlags() & 1) != 0
+                            ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0;
+                    mux.writeSampleData(aOut, aBuf, ai);
+                    any = true;
+                    aEx.advance();
+                }
+                // 一条样本都没有的音轨会让 mp4 结构不完整，宁可只留视频轨
+                if (!any) throw new Exception("音轨里没有样本");
+            }
+
             mux.stop();
             MediaMuxer done = mux;
             mux = null;
             done.release();
+            // 备用路径以前不做自检：封装器出问题收出来的坏文件照样报「成功」塞进相册。
+            // 打不开就在这儿抛出去，让 run() 继续走到「另存原视频」那条保底路上，如实告诉用户
+            if (!VideoWatermark.playable(cacheFile)) {
+                throw new Exception("这段视频封出来打不开");
+            }
 
             // 用这段视频的拍摄时刻命名，并按项目分子目录，跟照片存在同一个文件夹
             String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
@@ -339,6 +406,12 @@ public class VideoWatermarkGlCpu {
             try {
                 ex.release();
             } catch (Throwable ignored) {
+            }
+            if (aEx != null) {
+                try {
+                    aEx.release();
+                } catch (Throwable ignored) {
+                }
             }
             if (cacheFile != null) {
                 //noinspection ResultOfMethodCallIgnored
