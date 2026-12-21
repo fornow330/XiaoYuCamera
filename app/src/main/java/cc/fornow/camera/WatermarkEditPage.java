@@ -750,6 +750,7 @@ public class WatermarkEditPage extends LinearLayout {
         Switch sw = makeSwitch(cfg.verifyOnPhoto);
         sw.setOnCheckedChangeListener((b, c) -> {
             cfg.verifyOnPhoto = c;
+            WmStyleStore.updateLook(ctx, cfg);   // 记进当前样式，别被切样式时的旧值盖回去
             save();
             UiKit.hint(ctx, c ? "照片右下角会印一枚小校验码" : "照片上不印校验码（台账里照样有）");
         });

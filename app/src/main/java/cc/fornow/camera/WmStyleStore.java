@@ -27,6 +27,8 @@ public class WmStyleStore {
         public boolean showLogo = true;
         public boolean showProject = true;
         public boolean showUnit = true;
+        /** 自定义版式：照片右下角要不要印校验码（其它版式是固定行为，不看这个开关） */
+        public boolean verifyOnPhoto = false;
         /** 栏目表（含顺序、显示开关、名称） */
         public String rowsJson = "";
         /** 版式：engineering 工程卡 / clock 时间地点 / attendance 考勤 / custom 自定义 / duty 执勤 / stopwatch 秒表 */
@@ -49,6 +51,7 @@ public class WmStyleStore {
                         .put("showLogo", showLogo)
                         .put("showProject", showProject)
                         .put("showUnit", showUnit)
+                        .put("verifyOnPhoto", verifyOnPhoto)
                         .put("rows", rowsJson)
                         .put("template", template)
                         .put("widthRatio", widthRatio)
@@ -74,6 +77,7 @@ public class WmStyleStore {
             s.showLogo = o.optBoolean("showLogo", true);
             s.showProject = o.optBoolean("showProject", true);
             s.showUnit = o.optBoolean("showUnit", true);
+            s.verifyOnPhoto = o.optBoolean("verifyOnPhoto", false);
             s.rowsJson = o.optString("rows", "");
             s.template = o.optString("template", WmConfig.TPL_ENGINEERING);
             if (s.rowsJson.isEmpty()) {
@@ -110,6 +114,7 @@ public class WmStyleStore {
             s.showLogo = showLogo;
             s.showProject = showProject;
             s.showUnit = showUnit;
+            s.verifyOnPhoto = verifyOnPhoto;
             s.rowsJson = rowsJson;
             s.template = template;
             s.widthRatio = widthRatio;
@@ -444,6 +449,7 @@ public class WmStyleStore {
         s.showLogo = cfg.showLogo;
         s.showProject = cfg.showProject;
         s.showUnit = cfg.showUnit;
+        s.verifyOnPhoto = cfg.verifyOnPhoto;
         s.rowsJson = cfg.rowsJson();
         s.widthRatio = cfg.widthRatio;
         s.opacity = cfg.opacity;
@@ -464,6 +470,9 @@ public class WmStyleStore {
         cfg.showLogo = s.showLogo;
         cfg.showProject = s.showProject;
         cfg.showUnit = s.showUnit;
+        // 「自定义版式印不印校验码」以前不跟着样式走：切到另一套自定义样式时状态是上一套留下的，
+        // 用户看不出为什么这次印/不印，导出的样式也丢了这个开关
+        cfg.verifyOnPhoto = s.verifyOnPhoto;
         // 导入/老样式里的宽度可能缺键或被手改成 0、超大：0 会让水印缩到只剩 30px 看不清，
         // 太大又会整块出画面，这里按和设置页一样的范围夹一次
         cfg.widthRatio = Math.max(WmConfig.MIN_RATIO, Math.min(WmConfig.MAX_RATIO, s.widthRatio));
@@ -612,6 +621,7 @@ public class WmStyleStore {
         return eq(a.project, b.project) && eq(a.area, b.area) && eq(a.content, b.content)
                 && eq(a.unit, b.unit)
                 && a.showLogo == b.showLogo && a.showProject == b.showProject && a.showUnit == b.showUnit
+                && a.verifyOnPhoto == b.verifyOnPhoto
                 && eq(a.template, b.template)
                 && Math.abs(a.widthRatio - b.widthRatio) < 0.0005f
                 && Math.abs(a.opacity - b.opacity) < 0.0005f
@@ -696,6 +706,8 @@ public class WmStyleStore {
         s.opacity = cfg.opacity;
         s.colorPrimary = cfg.colorPrimary;
         s.colorAccent = cfg.colorAccent;
+        // 「照片上印校验码」也是外观开关：不写回样式的话，切一趟样式回来又被旧值盖掉
+        s.verifyOnPhoto = cfg.verifyOnPhoto;
         save(ctx, list);
     }
 

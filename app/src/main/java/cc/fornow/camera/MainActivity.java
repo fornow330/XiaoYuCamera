@@ -3155,7 +3155,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
           // 批量这一步以前没有兜底：中间抛一次异常，WakeLock 就再也不释放，
           // 屏幕常亮、耗电一路走到底，提示也永远停在「正在批量加水印」。
           try {
-            int ok = 0, fail = 0;
+            int ok = 0, fail = 0, ledgerFail = 0;
             for (int i = 0; i < uris.size(); i++) {
                 if (stop.get()) break;
                 Uri u = uris.get(i);
@@ -3195,7 +3195,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
                         rec.src = "add";
                         rec.w = m.getWidth();
                         rec.h = m.getHeight();
-                        RecordStore.add(this, rec);
+                        // 图片存进相册但台账没记上：数量要报出来，不然导出 CSV/日报时凭空少几张
+                        if (!RecordStore.add(this, rec)) ledgerFail++;
                     } else fail++;
                 } catch (Throwable t) {
                     fail++;
@@ -3214,12 +3215,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     if (dlg.isShowing()) dlg.setMessage(done + "/" + total + "  成功 " + okNow + " 张");
                 });
             }
-            final int o = ok, f = fail;
+            final int o = ok, f = fail, lf = ledgerFail;
             final boolean stopped = stop.get();
             main.post(() -> {
                 releaseTaskWake();
-                String msg = stopped ? ("已取消，已完成 " + o + " 张")
-                        : ("批量完成：成功 " + o + " 张，失败 " + f + " 张");
+                String msg = (stopped ? ("已取消，已完成 " + o + " 张")
+                        : ("批量完成：成功 " + o + " 张，失败 " + f + " 张"))
+                        + (lf > 0 ? "（其中 " + lf + " 张没记进台账）" : "");
                 if (isFinishing() || isDestroyed()) {
                     pendingDoneGlobal = new String[]{"批量加水印", msg};
                     return;
@@ -3511,6 +3513,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             //noinspection ResultOfMethodCallIgnored
             srcFile.delete();
 
+            boolean ledgerOk = true;
             if (ok) {
                 String real = ImageSaver.actualName(this, camSavedUri);
                 if (real != null && !real.isEmpty()) saveName = real;
@@ -3521,11 +3524,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 rec.src = "cam";
                 rec.w = pw;
                 rec.h = ph;
-                RecordStore.add(this, rec);
+                // 台账写失败时照片已经在相册里了：以前一声不响，用户以为台账也记上了，
+                // 到导出 CSV / 生成日报时才发现这张照片没人认领
+                ledgerOk = RecordStore.add(this, rec);
             }
 
             final boolean success = ok;
             final boolean showedErr = errTip;
+            final boolean led = ledgerOk;
             final String warnMsg = warn;
             main.post(() -> {
                 if (shutter != null) shutter.setBtnEnabled(true);
@@ -3537,6 +3543,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     // 松手时 burstCount 一直是 0，连「已连拍 N 张」都不弹。
                     if (!burstShot) {
                         if (warnMsg != null) tip(warnMsg);
+                        else if (!led) tip("照片已存相册，但这张没记进台账（存储空间或权限异常）");
                         else tip("已保存 · 相册 · " + albumPath());
                     } else {
                         burstCount++;

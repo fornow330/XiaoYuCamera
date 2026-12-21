@@ -136,24 +136,22 @@ public class PdfReport {
         p.setTextSize(10);
         cv.drawText("照片数量：" + uris.size() + " 张", 56, y, p);
         cv.drawText("生成时间：" + now.format(new Date()), 56, y + 18, p);
-        // 只有真会印码的版式才这么写：极简/拼图等版式照片上本来没有码，
-        // 封面还写「页脚含校验码」，甲方拿着册子去照片上找，找不到就说我们造假
-        boolean hasCode = WmConfig.printsVerify(cfg);
-        cv.drawText(hasCode
-                ? "生成工具：小羽水印相机 · 照片上含 SHA-256 校验码，可回溯真伪"
-                : "生成工具：小羽水印相机 · 照片含拍摄时间与项目信息，可与本册逐条对应", 56, y + 36, p);
+        // 封面只说「本册一定有」的东西：每张照片页上的校验码来自台账记录，补录记录本来没有码。
+        // 以前这里按「当前版式」断言照片上含校验码，册子里若是换版式之前拍的就没有，
+        // 甲方照着封面去照片上找找不到，反而怀疑册子造假
+        wrapDraw(cv, p, "生成工具：小羽水印相机 · 照片页附台账校验码，可与照片逐条对应",
+                56, y + 36, W - 112, 13);
 
         p.setColor(0xFFE9EBEE);
         cv.drawRect(56, H - 90, W - 56, H - 89, p);
         p.setColor(0xFF8A919E);
-        // 这里以前写死「本册照片所用版式不在照片上印校验码」：cfg 是「现在」的版式，
-        // 册子里的照片可能是换版式之前拍的（工程卡插了校验码），这句话就成了假话，
-        // 甲方照册子去照片上找不到码，反而怀疑册子有问题。改成不带断言的说法
-        cv.drawText(hasCode
-                ? "照片上的校验码格式：#XXXXXXXX（画面尺寸 + 水印文字内容的 SHA-256 前 4 字节）"
-                : "说明：本册照片所用的版式不一定在照片上印校验码；逐条核对以台账/日报的校验码为准"
-                        + "（如照片上印有 #XXXXXXXX，其格式为画面尺寸 + 水印文字内容的 SHA-256 前 4 字节）",
-                56, H - 68, p);
+        // drawText 不会自己换行：455 把这句话改长之后一行直接画出页面右边，
+        // 甲方看到的是被裁掉后半截的说明。这里改成按页面宽度折行
+        wrapDraw(cv, p,
+                "说明：本册照片所用的版式不一定在照片上印校验码（极简、拼图等版式照片上本来就没有）；"
+                        + "逐条核对以台账/日报的校验码为准。如照片上印有 #XXXXXXXX，其格式为"
+                        + "「画面尺寸 + 水印文字内容」的 SHA-256 前 4 字节",
+                56, H - 76, W - 112, 12);
         doc.finishPage(cover);
 
         // ---- 每张一页 ----
@@ -308,6 +306,38 @@ public class PdfReport {
         p.setColor(0xFF17181A);
         p.setTextSize(10.5f);
         c.drawText(ellipsis(v, 40, p, maxW - 56), 112, y, p);
+    }
+
+    /**
+     * 按页面宽度折行画文字：Canvas.drawText 不会自动换行，长句会整段画到页面外面被裁掉。
+     * 优先在标点/空格后断开，读起来不别扭。
+     */
+    private static void wrapDraw(Canvas c, Paint p, String text, float x, float top,
+                                 float maxW, float lineH) {
+        if (text == null || text.isEmpty()) return;
+        int start = 0;
+        float y = top;
+        int len = text.length();
+        while (start < len) {
+            int end = start;
+            while (end < len && p.measureText(text, start, end + 1) <= maxW) end++;
+            if (end <= start) end = start + 1;      // 单个字符都放不下也要往前挪，别死循环
+            if (end < len) {
+                int cut = end;
+                for (int i = end; i > start + 1; i--) {
+                    char ch = text.charAt(i - 1);
+                    if (ch == '，' || ch == '。' || ch == '；' || ch == '、'
+                            || ch == '）' || ch == ' ' || ch == '·') {
+                        cut = i;
+                        break;
+                    }
+                }
+                end = cut;
+            }
+            c.drawText(text.substring(start, end), x, y, p);
+            y += lineH;
+            start = end;
+        }
     }
 
     private static String ellipsis(String s, int maxChars, Paint p, float maxW) {
