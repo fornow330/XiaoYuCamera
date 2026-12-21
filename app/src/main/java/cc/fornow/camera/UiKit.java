@@ -126,7 +126,9 @@ public class UiKit {
     }
 
     public static TextView chevron(Context c) {
-        TextView t = text(c, "›", 18, 0xFFC7CDD5, false);
+        // 以前写死 0xFFC7CDD5：浅色模式下这个灰贴在白底上几乎看不见，
+        // 深色模式下又比正文淡太多。跟随主/次文字色，深浅两套都清楚
+        TextView t = text(c, "›", 18, fgSub(), false);
         t.setGravity(Gravity.CENTER);
         return t;
     }

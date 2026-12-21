@@ -59,7 +59,18 @@ public class WeatherFetcher {
         }, "weather").start();
     }
 
+    /** 上一次取失败的原因（没有定位权限 / 取不到当前位置 / 天气服务连不上…）
+     *  以前这个 err 参数被直接丢掉，界面只能笼统说「这次没取到天气」，
+     *  用户不知道是权限没开还是网络不通，只能干猜 */
+    private static volatile String lastErr = "";
+
+    public static String lastError() {
+        String s = lastErr;
+        return s == null ? "" : s;
+    }
+
     private static void post(final Cb cb, final String text, final String err) {
+        lastErr = (text != null || err == null) ? "" : err;
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
             if (cb != null) cb.onResult(text, text != null);
         });

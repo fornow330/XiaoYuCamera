@@ -2579,6 +2579,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private boolean weatherBusy = false;
+    /** 同一次打开 App 里「没取到天气」的原因只说一次，别每次回到相机页都念一遍 */
+    private boolean weatherErrTipped = false;
 
     private void refreshWeatherIfNeeded() {
         if (weatherBusy) return;
@@ -2602,8 +2604,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 cfg.save(this);
                 WeatherFetcher.markFetched(this);
                 WeatherFetcher.markAuto(this, text);
+                weatherErrTipped = false;
                 camOverlay.invalidate();
                 photoView.invalidate();
+            } else if (cur.isEmpty() && !weatherErrTipped) {
+                // 天气栏空着、这次又没取到：把原因说出来（权限没开 / 网络不通 / 取不到位置），
+                // 不然水印上一直没天气，用户还以为是软件坏了
+                weatherErrTipped = true;
+                String why = WeatherFetcher.lastError();
+                tip(why.isEmpty() ? "这次没取到天气，可以在编辑页手动填" : "没取到天气：" + why);
             }
         });
     }

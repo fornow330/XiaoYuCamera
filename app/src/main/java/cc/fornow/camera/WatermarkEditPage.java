@@ -900,7 +900,9 @@ public class WatermarkEditPage extends LinearLayout {
                     } else {
                         // 不再顺手清空：用户可能已经手填了天气，一次取失败就把内容抹掉，
                         // 还得重新敲一遍。保留原来的文字，只提示这次没取到
-                        UiKit.hint(ctx, "这次没取到天气，原来填的保留着，可以手动改" );
+                        String why = WeatherFetcher.lastError();
+                        UiKit.hint(ctx, (why.isEmpty() ? "这次没取到天气" : "没取到天气：" + why)
+                                + "。原来填的保留着，可以手动改");
                     }
                 });
             });
@@ -1428,9 +1430,13 @@ public class WatermarkEditPage extends LinearLayout {
                             WeatherFetcher.markAuto(ctx, text);
                         } else if (et.getText().length() > 0) {
                             // 手填过的天气不能因为一次取失败就被清掉
-                            UiKit.hint(ctx, "这次没取到天气，原来填的保留着" );
+                            String why = WeatherFetcher.lastError();
+                            UiKit.hint(ctx, (why.isEmpty() ? "这次没取到天气" : "没取到天气：" + why)
+                                    + "，原来填的保留着");
                         } else {
-                            UiKit.hint(ctx, "这次没取到天气，先手动填吧" );
+                            String why = WeatherFetcher.lastError();
+                            UiKit.hint(ctx, (why.isEmpty() ? "这次没取到天气" : "没取到天气：" + why)
+                                    + "，先手动填吧");
                         }
                     });
                 });

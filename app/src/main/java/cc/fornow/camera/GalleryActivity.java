@@ -1017,7 +1017,10 @@ public class GalleryActivity extends Activity {
             int sample = 1;
             int big = Math.max(b.outWidth, b.outHeight);
             int want = thumbSize.getWidth();
-            while (big > 0 && big / sample > want * 2) sample *= 2;
+            // 尺寸没读出来（outWidth/outHeight 是 -1，或读到 0）：别再按 sample=1 整张解码，
+            // 一张一亿像素的截图直接就把内存顶爆。取不到尺寸就当这张缩略图读不出来，走占位
+            if (big <= 0) return null;
+            while (big / sample > want * 2) sample *= 2;
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inSampleSize = sample;
             try (java.io.InputStream is = getContentResolver().openInputStream(uri)) {
