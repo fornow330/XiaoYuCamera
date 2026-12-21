@@ -223,16 +223,46 @@ public class WatermarkEditPage extends LinearLayout {
         if (WmConfig.TPL_CUSTOM.equals(cfg.template)) addRow(rowVerifyToggle());
 
 
-        // 检查更新
-        TextView upd = UiKit.text(ctx, "检查更新 · 当前 v" + BuildConfig.VERSION_NAME, 14, UiKit.link(), false);
+        // 底部一排：检查更新 / 开源地址，各占一半宽
+        LinearLayout bottomRow = new LinearLayout(ctx);
+        bottomRow.setOrientation(HORIZONTAL);
+        bottomRow.setGravity(Gravity.CENTER_VERTICAL);
+        bottomRow.setPadding(d(12), d(10), d(12), d(4));
+
+        TextView upd = UiKit.text(ctx, "检查更新", 14, UiKit.link(), false);
         upd.setGravity(Gravity.CENTER);
-        upd.setPadding(d(4), d(18), d(4), d(18));
+        upd.setPadding(d(4), d(12), d(4), d(12));
         upd.setOnClickListener(v -> host.onCheckUpdate());
-        list.addView(upd);
+        bottomRow.addView(upd, new LayoutParams(0, UiKit.WRAP, 1f));
+
+        TextView repo = UiKit.text(ctx, "开源地址", 14, UiKit.link(), false);
+        repo.setGravity(Gravity.CENTER);
+        repo.setPadding(d(4), d(12), d(4), d(12));
+        repo.setOnClickListener(v -> {
+            try {
+                android.content.Intent i = new android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://github.com/fornow330/XiaoYuCamera"));
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+            } catch (Throwable e) {
+                // 没有浏览器就退回到「把地址念出来」，别点了没反应
+                UiKit.hint(ctx, "打不开浏览器，仓库地址：github.com/fornow330/XiaoYuCamera");
+            }
+        });
+        bottomRow.addView(repo, new LayoutParams(0, UiKit.WRAP, 1f));
+        list.addView(bottomRow);
+
         TextView tip = UiKit.text(ctx, "小羽水印相机 · fornow", 12, UiKit.fgSub(), false);
         tip.setGravity(Gravity.CENTER);
-        tip.setPadding(d(4), 0, d(4), d(2));
+        tip.setPadding(d(4), d(6), d(4), d(2));
         list.addView(tip);
+
+        // 版本号单独一行，紧挨在交流群上面
+        TextView ver = UiKit.text(ctx, "版本 v" + BuildConfig.VERSION_NAME, 12, UiKit.fgSub(), false);
+        ver.setGravity(Gravity.CENTER);
+        ver.setPadding(d(4), 0, d(4), d(4));
+        list.addView(ver);
 
         TextView group = UiKit.text(ctx, "交流群：728403008", 12, UiKit.fgSub(), false);
         group.setGravity(Gravity.CENTER);

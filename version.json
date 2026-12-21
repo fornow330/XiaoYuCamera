@@ -1,7 +1,7 @@
 {
-  "versionCode": 459,
-  "versionName": "1.0.459",
-  "notes": "1.0.459 修：换项目（等于换工地）后坐标缓存没作废，新工地第一张照片可能还印着上一个工地的经纬度；在相机页切项目后自动天气不重新取，接着拍的照片天气栏是空的。",
-  "changelog": "1.0.459 修：换项目后坐标缓存立即作废，不再印旧工地经纬度；相机页切项目后立刻按新工地取天气。",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.459.apk"
+  "versionCode": 460,
+  "versionName": "1.0.460",
+  "notes": "1.0.460 改：编辑页底部「检查更新」右边加了「开源地址」按钮，点开直接进 GitHub 仓库（没浏览器会把地址念出来）；版本号从按钮上移到交流群上面单独一行。",
+  "changelog": "1.0.460 改：检查更新旁边新增「开源地址」按钮；版本号移到交流群上一行。",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.460.apk"
 }
