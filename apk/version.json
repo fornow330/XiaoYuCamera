@@ -1,7 +1,7 @@
 {
-  "versionCode": 461,
-  "versionName": "1.0.461",
-  "notes": "1.0.461 修：①视频加水印偶尔卡在 99% 不动（解码器把最后一帧和结束标记放在同一个 buffer 时，结束信号没传给编码器，主循环空转），现在补上了结束信号并在解码器不再回数据时兜底收尾；②相册缩略图缓存容量单位算错（实际只有 24~64KB，只装得下两三张图），滑回来看过的照片都要重新解码。",
-  "changelog": "1.0.461 修：视频加水印卡在99%；相册缩略图缓存容量单位错误。",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.461.apk"
+  "versionCode": 462,
+  "versionName": "1.0.462",
+  "notes": "修复两处：①照片转方向后水印会越转越小（横竖切换时基准宽度换算错了）②某张照片把校验码印在主体上之后，下一张页脚的单位名会继承灰色字，蓝条上看不清；顺带核对全工程未发现新问题",
+  "changelog": "462",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.462.apk"
 }

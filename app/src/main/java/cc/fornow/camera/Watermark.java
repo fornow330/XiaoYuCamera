@@ -385,6 +385,9 @@ public class Watermark {
             canvas.drawPath(PEN.path, p);
 
             Paint up = PEN.unit;
+            // 这支笔在校验码那段被改过颜色：没有页脚、码印进主体右下角时设成灰蓝，
+            // 不改回来就会带到下一张的页脚——蓝条上压一层灰字，看着像褪色
+            up.setColor(Color.WHITE);
             // 手工构造（或别处复制）的配置里 unit 可能是 null，直接 trim 会崩在绘制这一帧
             String u = nz(cfg.unit).trim();
             // 右下角还要印校验码：以前单位名按整条可用宽度算，长单位名（「XX建工集团第X工程有限公司」）
@@ -430,6 +433,7 @@ public class Watermark {
                 float vy = top + m.bodyH - cs * 0.008f - vp3.descent();
                 canvas.drawText(cfg.verifyCode, left + cs - cs * 0.014f, vy, vp3);
             }
+            vp3.setColor(Color.WHITE);   // 恢复默认：这支笔本是页脚单位名的白色笔
             vp3.setTextSize(oldSize);
             vp3.setTextAlign(Paint.Align.LEFT);
             vp3.setAlpha(255);

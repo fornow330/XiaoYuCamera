@@ -78,7 +78,12 @@ public class PhotoPreviewView extends WmLayerView {
             float cw = nW - l - r;
             float ch = nH - t - b;
             if (cw > 4 && ch > 4) {
-                float ratio = Math.max(WmConfig.MIN_RATIO, Math.min(WmConfig.MAX_RATIO, cw / nW));
+                // 卡片宽度是「基准宽度 × 比例」，而基准宽度在横图里是短边的 1.15 倍
+                //（见 Watermark.measure：画面比 1.25:1 还宽时 base=H*1.15）。以前一律拿 cw/nW 当比例，
+                // 竖图转成横图后基准从 nW 换成了 nH*1.15，水印会一下缩掉一成多，转两次越转越小
+                float baseW = (nW > nH * 1.25f) ? nH * 1.15f : nW;
+                float ratio = Math.max(WmConfig.MIN_RATIO,
+                        Math.min(WmConfig.MAX_RATIO, cw / Math.max(1f, baseW)));
                 cfg.widthRatio = ratio;
                 cfg.posX = (l + cw / 2f) / nW;
                 cfg.posY = (t + ch / 2f) / nH;
