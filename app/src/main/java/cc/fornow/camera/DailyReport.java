@@ -88,8 +88,17 @@ public class DailyReport {
 
             p.setTextSize(9.5f);
             p.setColor(0xFF8A919E);
-            c.drawText("项目：" + headProj, LEFT, 94, p);
-            c.drawText("单位：" + headUnit, LEFT, 108, p);
+            // 页眉左边是项目/单位，右边同一行挂着「共 N 条」和整册指纹。
+            // 项目名一长（「宜昌市XX区XX安置房项目（二期）配套工程」这种）就会一路画过去，
+            // 压在右边那两串上，两边都看不清。先按右边实际占的宽度给左边留出位置再截断
+            String rightA = "共 " + rows.size() + " 条";
+            String rightB = "整册指纹 " + print;
+            float rightEdge = RIGHT - Math.max(p.measureText(rightA), p.measureText(rightB)) - 12f;
+            String pre1 = "项目：", pre2 = "单位：";
+            float w1 = Math.max(40f, rightEdge - LEFT - p.measureText(pre1));
+            float w2 = Math.max(40f, rightEdge - LEFT - p.measureText(pre2));
+            c.drawText(pre1 + ellipsis(headProj, w1, p), LEFT, 94, p);
+            c.drawText(pre2 + ellipsis(headUnit, w2, p), LEFT, 108, p);
             p.setTextAlign(Paint.Align.RIGHT);
             c.drawText("共 " + rows.size() + " 条", RIGHT, 94, p);
             // 整册指纹：交给甲方存底的那一份，事后改了册子就会对不上

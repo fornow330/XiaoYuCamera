@@ -1,7 +1,7 @@
 {
-  "versionCode": 462,
-  "versionName": "1.0.462",
-  "notes": "修复两处：①照片转方向后水印会越转越小（横竖切换时基准宽度换算错了）②某张照片把校验码印在主体上之后，下一张页脚的单位名会继承灰色字，蓝条上看不清；顺带核对全工程未发现新问题",
-  "changelog": "462",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.462.apk"
+  "versionCode": 463,
+  "versionName": "1.0.463",
+  "notes": "修复两处：①相簿系统删除确认框回来时，只按勾选结果清台账，不再把没删掉的照片也一起清掉（否则照片还在、台账缺条）②工作记录日报页眉里项目名/单位名过长时会压住右侧的「共 N 条」和整册指纹，现在按右侧实际宽度截断",
+  "changelog": "463",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.463.apk"
 }

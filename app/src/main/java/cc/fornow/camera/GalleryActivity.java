@@ -836,13 +836,30 @@ public class GalleryActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_DEL_PICKED) {
-            // 系统删照片的确认框回来了：删成功的由 isPending 判断，这里直接用文件名清台账
+            // 系统删照片的确认框回来了。RESULT_OK 只代表「确认了」，不代表这几张都删掉了：
+            // 系统那页可以逐张取消勾选，用户只留一张没删、其它删掉，回来照样是 RESULT_OK。
+            // 以前这里不看实际结果，把 pendingDelNames 全清出账台——照片还在相簿里，
+            // 台账却没这条了，日报/CSV 再也对不上，正是别处一直在防的「有照片、没台账」。
+            // 现在逐张回查相簿：确实不在的才清台账。
             if (resultCode == RESULT_OK && !pendingDelNames.isEmpty()) {
-                try {
-                    RecordStore.removeByNames(this, new java.util.ArrayList<>(pendingDelNames));
-                } catch (Throwable ignored) {
+                int gone = 0;
+                java.util.List<String> really = new java.util.ArrayList<>();
+                for (String n : pendingDelNames) {
+                    if (n == null || n.isEmpty() || !stillInAlbum(n)) {
+                        really.add(n == null ? "" : n);
+                        gone++;
+                    }
                 }
-                toast("已删除 " + pendingDelNames.size() + " 张");
+                if (!really.isEmpty()) {
+                    try {
+                        RecordStore.removeByNames(this, really);
+                    } catch (Throwable ignored) {
+                    }
+                }
+                int left = pendingDelNames.size() - gone;
+                if (gone == 0) toast("照片还在，没有删除");
+                else if (left == 0) toast("已删除 " + gone + " 张");
+                else toast("删掉 " + gone + " 张，有 " + left + " 张没删（台账保留）");
             } else {
                 toast("没有删除");
             }
@@ -850,6 +867,25 @@ public class GalleryActivity extends Activity {
             lastReloadMs = 0;
             setSelectMode(false);
             reload();
+        }
+    }
+
+    /** 这张照片现在还在这台手机的相簿里吗（按文件名回查，删除确认框回来时用） */
+    private boolean stillInAlbum(String name) {
+        if (name == null || name.isEmpty()) return false;
+        android.database.Cursor c = null;
+        try {
+            c = getContentResolver().query(
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    new String[]{android.provider.MediaStore.Images.Media._ID},
+                    android.provider.MediaStore.Images.Media.DISPLAY_NAME + "=?",
+                    new String[]{name}, null);
+            return c != null && c.getCount() > 0;
+        } catch (Throwable t) {
+            // 查不到就别替用户做主：宁可台账留着（列表里会显示「已删」），也不要错删
+            return true;
+        } finally {
+            if (c != null) c.close();
         }
     }
 
