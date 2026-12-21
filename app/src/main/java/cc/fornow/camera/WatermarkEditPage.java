@@ -205,8 +205,13 @@ public class WatermarkEditPage extends LinearLayout {
                 cfg.showProject = v; save(); }, "不填则水印不显示项目名", s -> {
                 cfg.project = s; save(); }, false, "project"));
             addRowsSection();
+            // 单位页脚只有工程卡会画；其它版式写「填了会印在水印页脚」是错的，
+            // 用户填完照片上找不到单位，会以为没保存。这里按版式换提示，填的内容仍然记进台账
             addRow(editRow("单位名称", cfg.unit, cfg.showUnit, v -> {
-                cfg.showUnit = v; save(); }, "填了会印在水印页脚", s -> {
+                cfg.showUnit = v; save(); },
+                    WmConfig.templateUsesUnit(cfg.template)
+                            ? "填了会印在水印页脚"
+                            : "这个版式不印单位，只记进台账", s -> {
                 cfg.unit = s; save(); }, false, "unit"));
         } else {
             if (WmConfig.templateUsesTitle(cfg.template)) {
@@ -1565,6 +1570,14 @@ public class WatermarkEditPage extends LinearLayout {
 
     /** 添加栏目：直接多一行，行内自己写名字和内容（不弹框） */
     private void askAddRow() {
+        // 栏目无限加下去，卡片高度会一路涨，测量那里最多收三轮、字号下限 12，
+        // 加到十几条时照片上的字已经小到看不清、还容易超出画面。自定义栏目封顶 6 条
+        int custom = 0;
+        for (WmConfig.Row row : cfg.rows) if (row != null && row.isCustom()) custom++;
+        if (custom >= 6) {
+            UiKit.hint(ctx, "自定义栏目最多 6 条，再多照片上就挤成一片了");
+            return;
+        }
         WmConfig.Row r = cfg.addCustomRow("新栏目");
         focusRowId = r.id;
         cfg.save(ctx);

@@ -1,11 +1,10 @@
 {
-  "versionCode": 471,
-  "versionName": "1.0.471",
-  "notes": "本轮修三处：\n- 删除项目现在会先弹确认：以前在「删除哪个项目」里点一下就删，手指搭错行整套区域/单位/内容直接没了\n- 相册里解码失败过的照片会重新尝试解码：云同步中、刚拍还没落盘的照片以前在列表内容没变时永远是个空格子\n- 输入历史候选弹层补了透明背景：没有背景时点弹层外面收不起来，会一直浮在输入框上挡视线",
+  "versionCode": 472,
+  "versionName": "1.0.472",
+  "notes": "本轮修两处：\n- 「单位名称」的提示按版式给：只有工程卡会把单位印到页脚，其它版式以前也写着「填了会印在水印页脚」，填完照片上找不到，以为没保存；现在如实写「这个版式不印单位，只记进台账」\n- 自定义栏目封顶 6 条：以前可以无限加，加到十几条时卡片比照片还高，字号被压到看不清、还容易被裁掉",
   "changelog": [
-    "删除项目前加确认",
-    "相册失败照片重新解码",
-    "历史弹层可点外收起"
+    "单位名称提示按版式区分",
+    "自定义栏目封顶 6 条"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.471.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.472.apk"
 }
