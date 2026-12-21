@@ -833,7 +833,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 .setItems(items, (d, which) -> {
                     // 后台正在拿这张位图烧印/压 JPEG 时不能原地重建+回收它，
                     // 那个线程会撞上 recycled bitmap 直接崩在保存上
-                    if (savingCount.get() > 0) {
+                    // 两种「正在存」都要看：连拍走 savingCount，「相册加水印」走 addSaving。
+                    // 只看 savingCount 的话，相册那张正在后台压 JPEG 时转方向会把位图回收掉
+                    if (savingCount.get() > 0 || addSaving.get()) {
                         toast("上一张还在保存，稍等一下再转方向");
                         return;
                     }
@@ -966,7 +968,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         Date t = photoView.time != null ? photoView.time : new Date();
         String s = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(t);
         boolean changed = originalShotTime != null && Math.abs(t.getTime() - originalShotTime.getTime()) > 1000;
-        timeChip.setText((changed ? "⏱ " : "⏱ ") + s + (changed ? " · 已改" : " · 点一下改时间"));
+        timeChip.setText("⏱ " + s + (changed ? " · 已改" : " · 点一下改时间"));
     }
 
     /** 点时间胶囊：先选日期，再选时分，改完立刻刷新预览 */

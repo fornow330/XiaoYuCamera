@@ -1,7 +1,7 @@
 {
-  "versionCode": 453,
-  "versionName": "1.0.453",
-  "notes": "修换图时正在保存的那张报保存失败、缓存中间片漏清",
-  "changelog": "1.0.453：\n· 相册「加水印」刚点保存就换下一张时，上一张的位图会被回收，后台 copy 抛 recycled bitmap，界面只报一句莫名的保存失败；现在保存期间不再回收那块位图\n· 视频加水印 Surface 备用路径的 wgc_ 中间片，进程被系统杀掉后会留在缓存里；启动清理与视频处理前清理都补上了这个前缀",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.453.apk"
+  "versionCode": 454,
+  "versionName": "1.0.454",
+  "notes": "修保存期间转照片方向会把正在压的位图回收掉",
+  "changelog": "1.0.454：\n· 相册「加水印」刚点保存就点「转方向」，旧保护只看了连拍计数，转 90° 会重建并回收那张位图，后台压 JPEG 直接抛 recycled bitmap；现在保存期间不允许转方向\n· 时间胶囊那处两个分支写得一模一样的死三元清掉",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.454.apk"
 }
