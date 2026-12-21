@@ -250,4 +250,17 @@ public class WeatherFetcher {
         c.getSharedPreferences("wm", Context.MODE_PRIVATE).edit()
                 .putLong("weatherAt", System.currentTimeMillis()).apply();
     }
+
+    /**
+     * 上一次「自动取回来」的天气文字。用来分辨水印栏里的天气是自动填的还是用户手写的：
+     * 手写的内容不能被 30 分钟后的自动刷新覆盖掉（工地天气按现场改过，冲掉就得重敲）。
+     */
+    public static String lastAuto(Context c) {
+        return c.getSharedPreferences("wm", Context.MODE_PRIVATE).getString("weatherAuto", "");
+    }
+
+    public static void markAuto(Context c, String text) {
+        c.getSharedPreferences("wm", Context.MODE_PRIVATE).edit()
+                .putString("weatherAuto", text == null ? "" : text).apply();
+    }
 }

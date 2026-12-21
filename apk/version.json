@@ -1,7 +1,7 @@
 {
-  "versionCode": 455,
-  "versionName": "1.0.455",
-  "notes": "1.0.455 修两处：录像模式下切前后摄会误判「这台设备不支持录像」；PDF 报告封面校验码说明照旧版式断言，可能说错。",
-  "changelog": "1.0.455 修两处：录像模式下切前后摄会误判「这台设备不支持录像」；PDF 报告封面校验码说明照旧版式断言，可能说错。",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.455.apk"
+  "versionCode": 456,
+  "versionName": "1.0.456",
+  "notes": "1.0.456 修天气两处：手填的天气会被自动刷新冲掉；恢复默认清空天气后一返回相机页又自动填回来。",
+  "changelog": "1.0.456 修天气两处：手填的天气会被自动刷新冲掉；恢复默认清空天气后一返回相机页又自动填回来。",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.456.apk"
 }

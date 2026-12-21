@@ -2553,14 +2553,25 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private void refreshWeatherIfNeeded() {
         if (weatherBusy) return;
         if (!WeatherFetcher.hasPermission(this)) return;
-        if (WeatherFetcher.fresh(this) && cfg.weather != null && !cfg.weather.isEmpty()) return;
+        // 只按「30 分钟内查过了」判断：以前还要求天气栏非空，于是用户手动把天气删空后，
+        // 一回到相机页就被自动天气重新填上，看着像删不掉。改版式/手填天气时都会 markFetched，
+        // 这个时间戳本来就已经表达了「刚确定过天气」，不需要再看内容是否为空
+        if (WeatherFetcher.fresh(this)) return;
+        // 天气栏里是用户自己敲的字（和上次自动取回的不一样），就别用自动值把它冲掉；
+        // 空栏或内容就是上次自动值时才继续自动填
+        String cur = cfg.weather == null ? "" : cfg.weather;
+        if (!cur.isEmpty() && !cur.equals(WeatherFetcher.lastAuto(this))) return;
         weatherBusy = true;
         WeatherFetcher.fetch(this, (text, ok) -> {
             weatherBusy = false;
             if (ok && text != null && !text.isEmpty()) {
+                // 用户在这几秒里手填过，就别覆盖他刚改的内容
+                String now = cfg.weather == null ? "" : cfg.weather;
+                if (!now.isEmpty() && !now.equals(cur)) { weatherBusy = false; return; }
                 cfg.weather = text;
                 cfg.save(this);
                 WeatherFetcher.markFetched(this);
+                WeatherFetcher.markAuto(this, text);
                 camOverlay.invalidate();
                 photoView.invalidate();
             }
