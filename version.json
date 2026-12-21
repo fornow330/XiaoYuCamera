@@ -1,12 +1,10 @@
 {
-  "versionCode": 469,
-  "versionName": "1.0.469",
-  "notes": "本轮顺手修的四处：\n- 检查更新弹窗现在给四个出口：直接下载 APK / 去云盘文件夹 / 忽略此版本 / 稍后（清单里的直链以前解析出来没人用，只会把人往云盘推）\n- 批量加水印时转正方向失败的大图以前不回收，连拍几十张会吃内存，已补回收\n- 删完照片回查相簿：取不到文件名的照片不再被当成「已删除」而去清台账，提示也分开说\n- 台账清名字时空文件名一律过滤，避免把「纯文字补录」的记录一起误清",
+  "versionCode": 470,
+  "versionName": "1.0.470",
+  "notes": "本轮修两处：\n- 录像模式下长按快门不再触发连拍：以前会顶着「连拍中…」每 850ms 调一次快门，而录像模式下快门是开录/停录，结果录出一串 0.8 秒的碎视频\n- CSV 导出里相机拍摄的来源名统一成「相机拍摄」，跟台账详情页一致（以前 CSV 写「现场拍摄」，同一条记录两处叫法不一样）",
   "changelog": [
-    "检查更新弹窗支持直接下载 APK 直链",
-    "批量加水印回收失败原图",
-    "删照片回查保护无文件名记录",
-    "台账清理过滤空文件名"
+    "录像模式下长按快门不再连拍",
+    "CSV 来源名与详情页统一"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.469.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.470.apk"
 }

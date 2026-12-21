@@ -2821,6 +2821,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         // 按住快门的同时点了「相册/加水印」页签：页面只是隐藏不销毁，长按计时器照样到点，
         // 以前会在别的页面上开始连拍，后台一张张往相册里存
         if (currentPage != PAGE_CAM || isFinishing()) return;
+        // 录像模式下长按快门根本没有「连拍」这回事：以前这里不拦，顶着「连拍中…」
+        // 每 850ms 调一次 shoot()，而 shoot() 在录像模式下会转去 toggleRecord()，
+        // 结果是一段段开录、停录来回切，用户想连拍却录了一堆 0.8 秒的碎视频
+        if (videoMode) return;
         if (comboMode) {
             toast("拼图模式下不能连拍，先关掉「拼3」");
             return;
