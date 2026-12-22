@@ -469,10 +469,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
         // 这里按存下来的状态给一次高亮，和取景器里实际显示的一致
         if (cfg.gridOn) gridBtn.setTextColor(0xFF7FB4FF);
         comboBtn = camToolButton("拼3", v -> toggleCombo());
+        panoBtn = camToolButton("环拍", v -> togglePanoMode());
         topBar.addView(gridBtn);
         topBar.addView(comboBtn);
+        topBar.addView(panoBtn);
         rotTargets.add(gridBtn);
         rotTargets.add(comboBtn);
+        rotTargets.add(panoBtn);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP);
         tp.gravity = Gravity.TOP;
         wrap.addView(topBar, tp);
@@ -522,11 +525,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
         shutter = new ShutterButton(this);
         shutter.setLayoutParams(new LinearLayout.LayoutParams(d(74), d(74)));
         shutter.setOnClickListener(v -> {
-            if (videoMode) toggleRecord();
+            if (panoMode) shootPano();
+            else if (videoMode) toggleRecord();
             else shoot();
         });
         shutter.setOnHold(new ShutterButton.OnHold() {
-            @Override public void onHoldStart() { startBurst(); }
+            @Override public void onHoldStart() {
+                // 环拍时按住是连点，一张一张按顺序拼，不能进连拍
+                if (panoMode) { shootPano(); return; }
+                startBurst();
+            }
             @Override public void onHoldEnd() { stopBurst(); }
         });
         ctl.addView(shutter);
@@ -1368,7 +1376,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private FrameLayout previewGravityHolder;
     private android.view.OrientationEventListener orientListener;
     private FlashIcon flashBtn;
-    private TextView gridBtn, comboBtn, modeBtn;
+    private TextView gridBtn, comboBtn, modeBtn, panoBtn;
+    /* ---- 环拍全景：连拍 N 张横向拼成一张 "现场全貌" 留痕照 ---- */
+    private static final int PANO_SHOTS = 8;
+    private boolean panoMode;
+    private boolean panoBusy;
+    private final java.util.List<File> panoFiles = new java.util.ArrayList<>();
     /** false=拍照模式，true=录像模式（模式切换要重新绑相机，两种组合不能共存） */
     private boolean videoMode = false;
     private boolean comboMode = false;
@@ -1766,6 +1779,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             tip("先停掉正在录的这段");
             return;
         }
+        // 切录像就把环拍收掉（已经拍的那几张直接清），免得两种模式的状态叠在一起
+        if (panoMode) exitPanoQuiet();
         videoMode = !videoMode;
         if (modeBtn != null) modeBtn.setText(videoMode ? "切换拍照" : "切换录像");
         if (shutter != null) shutter.setRecMode(videoMode, false);
@@ -2942,6 +2957,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void shoot() {
+        if (panoMode) {            // 音量键 / 快门点击统一走环拍的下一张
+            shootPano();
+            return;
+        }
         if (videoMode) {           // 音量键、连拍等旁路调用也统一走录像的开关
             toggleRecord();
             return;
@@ -3038,6 +3057,243 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 tip("这次没拍成：" + UiKit.err(t));
             });
         }
+    }
+
+    /* ======================= 环拍全景 ======================= */
+
+    /**
+     * 环拍全景留痕：不进 3D 建模那条重量级路线，只做最便宜的「现场全貌」——
+     * 连续按快门拍 8 张、每张之间转约 45°，按重叠 30% 横向拼接成一张长图，
+     * 水印照旧烧在整张图右下角，台账里记一张（尺寸写拼接后的真实像素，校验码照旧）。
+     */
+    private void togglePanoMode() {
+        if (panoBusy) {
+            tip("上一组还在拼接，稍等一下");
+            return;
+        }
+        if (!panoMode) {
+            if (videoMode) resetVideoModeQuiet();   // 录像模式没有拍照用例，先退回拍照
+            panoMode = true;
+            clearPanoFiles();
+            if (panoBtn != null) {
+                panoBtn.setText("环拍 0/" + PANO_SHOTS);
+                panoBtn.setTextColor(0xFF7FB4FF);
+            }
+            if (shutter != null) shutter.setRecMode(false, false);
+            tip("环拍：连续拍 " + PANO_SHOTS + " 张，每张之间向右平移约 45°，最后自动拼成一张全景");
+            return;
+        }
+        if (panoFiles.isEmpty()) {
+            exitPanoQuiet();
+            tip("已退出环拍");
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("放弃这组环拍？")
+                .setMessage("已经拍了 " + panoFiles.size() + " 张，退出会全部丢掉。")
+                .setPositiveButton("放弃", (d, w) -> {
+                    exitPanoQuiet();
+                    tip("已退出环拍");
+                })
+                .setNegativeButton("继续拍", null)
+                .show();
+    }
+
+    private void exitPanoQuiet() {
+        panoMode = false;
+        clearPanoFiles();
+        if (panoBtn != null) {
+            panoBtn.setText("环拍");
+            panoBtn.setTextColor(0xDDFFFFFF);
+        }
+    }
+
+    private void clearPanoFiles() {
+        for (File f : panoFiles) {
+            try { f.delete(); } catch (Throwable ignored) { }
+        }
+        panoFiles.clear();
+    }
+
+    /** 环拍模式下按一次快门 = 拍这一格；到张数就自动拼接 */
+    private void shootPano() {
+        if (imageCapture == null) {
+            tip("相机还没准备好，稍等一下");
+            return;
+        }
+        if (panoBusy) {
+            tip("上一组还在拼接，稍等一下");
+            return;
+        }
+        if (panoFiles.size() >= PANO_SHOTS) return;
+        vibrateTap();
+        shutter.setBtnEnabled(false);
+        if (shotGuard != null) main.removeCallbacks(shotGuard);
+        shotGuard = () -> {
+            if (shutter != null && !shutter.btnEnabled()) {
+                shutter.setBtnEnabled(true);
+                tip("这一张没应答，快门已恢复，可以再按");
+            }
+        };
+        main.postDelayed(shotGuard, 6000);
+        final File f = new File(getCacheDir(),
+                "pano_" + System.currentTimeMillis() + "_" + panoFiles.size() + ".jpg");
+        ImageCapture.OutputFileOptions opts =
+                new ImageCapture.OutputFileOptions.Builder(f).build();
+        try {
+            imageCapture.takePicture(opts, io, new ImageCapture.OnImageSavedCallback() {
+                @Override
+                public void onImageSaved(@NonNull ImageCapture.OutputFileResults r) {
+                    if (shotGuard != null) main.removeCallbacks(shotGuard);
+                    main.post(() -> {
+                        if (shutter != null) shutter.setBtnEnabled(true);
+                        if (!panoMode) {           // 拍的过程中退出了环拍：这张当废片删掉
+                            try { f.delete(); } catch (Throwable ignored) { }
+                            return;
+                        }
+                        panoFiles.add(f);
+                        int n = panoFiles.size();
+                        if (panoBtn != null) panoBtn.setText("环拍 " + n + "/" + PANO_SHOTS);
+                        if (n < PANO_SHOTS) {
+                            tip("第 " + n + " 张已拍，" + PANO_SHOTS + " 张拍完自动拼全景；向右平移约 45° 再按");
+                        } else {
+                            composePanorama();
+                        }
+                    });
+                }
+
+                @Override
+                public void onError(@NonNull ImageCaptureException e) {
+                    if (shotGuard != null) main.removeCallbacks(shotGuard);
+                    main.post(() -> {
+                        if (shutter != null) shutter.setBtnEnabled(true);
+                        try { f.delete(); } catch (Throwable ignored) { }
+                        tip("这一张没拍成：" + UiKit.err(e));
+                    });
+                }
+            });
+        } catch (Throwable t) {
+            if (shotGuard != null) {
+                main.removeCallbacks(shotGuard);
+                shotGuard = null;
+            }
+            try { f.delete(); } catch (Throwable ignored) { }
+            main.post(() -> {
+                if (shutter != null) shutter.setBtnEnabled(true);
+                tip("这次没拍成：" + UiKit.err(t));
+            });
+        }
+    }
+
+    /**
+     * 拼接：每张按同一高度摆放、水平步进 70% 幅宽（即重叠 30%），接缝处直接覆盖。
+     * 单帧解码上限 1100px：8 张拼出来约 6500×800，ARGB 约 16MB，低端机也扛得住；
+     * 再大就会在烧水印的 copy 那一步 OOM。
+     */
+    private void composePanorama() {
+        final java.util.List<File> fs = new java.util.ArrayList<>(panoFiles);
+        panoFiles.clear();
+        panoBusy = true;
+        final WmConfig snap = cfg.copy();
+        final Date now = new Date();
+        if (panoBtn != null) panoBtn.setText("拼接中…");
+        io.execute(() -> {
+            boolean ok = false;
+            boolean ledgerOk = true;
+            String name = null;
+            String fail = null;
+            String warn = null;
+            Bitmap pano = null;
+            Bitmap burn = null;
+            try {
+                java.util.List<Bitmap> frames = new java.util.ArrayList<>();
+                for (File f : fs) {
+                    Bitmap b = decodeFile(f.getAbsolutePath(), 1100);
+                    if (b != null) frames.add(b);
+                }
+                if (frames.size() < 2) {
+                    fail = "环拍至少要 2 张才拼得起来，这次没拼";
+                } else {
+                    int h = Integer.MAX_VALUE;
+                    for (Bitmap b : frames) h = Math.min(h, b.getHeight());
+                    float step = frames.get(0).getWidth() * 0.7f;
+                    int total = (int) (step * (frames.size() - 1))
+                            + frames.get(frames.size() - 1).getWidth();
+                    pano = Bitmap.createBitmap(Math.max(1, total), Math.max(1, h), Bitmap.Config.ARGB_8888);
+                    Canvas cv = new Canvas(pano);
+                    cv.drawColor(Color.BLACK);
+                    float x = 0;
+                    for (Bitmap b : frames) {
+                        android.graphics.Rect src = new android.graphics.Rect(0, 0, b.getWidth(),
+                                Math.min(b.getHeight(), h));
+                        android.graphics.RectF dst = new android.graphics.RectF(x, 0, x + b.getWidth(), h);
+                        cv.drawBitmap(b, src, dst, null);
+                        x += step;
+                    }
+                    for (Bitmap b : frames) b.recycle();
+                    frames.clear();
+
+                    final String tText = FMT.get().format(now);
+                    snap.verifyCode = verifyOf(pano.getWidth(), pano.getHeight(), tText, snap);
+                    burn = pano.isMutable() ? pano : pano.copy(Bitmap.Config.ARGB_8888, true);
+                    if (burn == null) {
+                        fail = "内存不够，这组环拍没拼上";
+                    } else {
+                        Canvas bc = new Canvas(burn);
+                        Watermark.draw(bc, burn.getWidth(), burn.getHeight(), snap,
+                                LogoStore.load(this), tText);
+                        name = "小羽水印_"
+                                + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(now) + "_全景.jpg";
+                        Uri u;
+                        try {
+                            u = ImageSaver.saveJpegUri(this, burn, name, 94, albumSubDir());
+                        } catch (Throwable th) {
+                            u = null;
+                            fail = "保存失败：" + (th.getMessage() == null ? "写入相册出错" : th.getMessage());
+                        }
+                        if (u != null) {
+                            String real = ImageSaver.actualName(this, u);
+                            if (real != null && !real.isEmpty()) name = real;
+                            RecordStore.Rec rec = new RecordStore.Rec();
+                            rec.ts = now.getTime();
+                            fillRec(rec, snap, name);
+                            rec.verify = snap.verifyCode;
+                            rec.src = "cam";
+                            rec.w = burn.getWidth();
+                            rec.h = burn.getHeight();
+                            ledgerOk = RecordStore.add(this, rec);
+                            ok = true;
+                            warn = ShotCheck.check(burn);
+                        }
+                    }
+                }
+            } catch (Throwable th) {
+                fail = "拼接出错：" + (th.getMessage() == null ? th.getClass().getSimpleName() : th.getMessage());
+            } finally {
+                for (File f : fs) {
+                    try { f.delete(); } catch (Throwable ignored) { }
+                }
+                if (burn != null && burn != pano && !burn.isRecycled()) burn.recycle();
+                if (pano != null && !pano.isRecycled()) pano.recycle();
+            }
+            final boolean good = ok;
+            final boolean led = ledgerOk;
+            final String msg = fail;
+            final String warnMsg = warn;
+            main.post(() -> {
+                panoBusy = false;
+                exitPanoQuiet();
+                if (shutter != null) shutter.setBtnEnabled(true);
+                if (!good) {
+                    tip(msg == null ? "这组环拍没拼上，再拍一次试试" : msg);
+                    return;
+                }
+                if (!led) tip("全景已存相册，但这张没记进台账（存储空间或权限异常）");
+                else if (warnMsg != null) tip(warnMsg);
+                else tip("已拼成全景 · 相册 · " + albumPath());
+                loadLatestThumb();
+            });
+        });
     }
 
     /* ======================= 给照片加水印 ======================= */

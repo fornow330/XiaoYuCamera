@@ -1,10 +1,10 @@
 {
-  "versionCode": 487,
-  "versionName": "1.0.487",
-  "notes": "修复检查更新节流与版本号缺失时的提示",
+  "versionCode": 488,
+  "versionName": "1.0.488",
+  "notes": "新增环拍全景留痕",
   "changelog": [
-    "检查更新：手动查询失败不再写节流时间，不再顶掉开机自动检查",
-    "发现新版本：清单缺版本名时用 v<版本号> 兜底，标题不留空"
+    "相机页新增「环拍」：连拍 8 张、每张转约 45°，自动拼成一张全景长图",
+    "全景照旧烧水印、进项目子目录、记台账（尺寸与校验码按拼接后像素）"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.487.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.488.apk"
 }
