@@ -50,6 +50,17 @@ public class FocusRing extends View {
     }
 
     @Override
+    protected void onDetachedFromWindow() {
+        // 页面被移除（切页、重建界面）时动画还挂着：它会继续每帧 invalidate 这个已经不在屏幕上的
+        // View，直到 900ms 跑完，期间一直握着 Activity 的引用
+        if (anim != null) {
+            anim.cancel();
+            anim = null;
+        }
+        super.onDetachedFromWindow();
+    }
+
+    @Override
     protected void onDraw(Canvas c) {
         if (alpha <= 0.01f) return;
         float half = side / 2f;

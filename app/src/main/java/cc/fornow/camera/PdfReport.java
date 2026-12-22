@@ -114,7 +114,7 @@ public class PdfReport {
         String range;
         if (minTs == Long.MAX_VALUE) {
             range = day.format(new Date());
-        } else if (minTs == maxTs) {
+        } else if (day.format(new Date(minTs)).equals(day.format(new Date(maxTs)))) {
             // 只拍了一天（现场最常见就是当天这一册）：以前两头都写，成「2026-12-21 至 2026-12-21」，
             // 甲方看封面还得自己想是不是跨天，这里一天就只写一天
             range = day.format(new Date(minTs));
