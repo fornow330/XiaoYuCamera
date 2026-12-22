@@ -1,10 +1,10 @@
 {
-  "versionCode": 476,
-  "versionName": "1.0.476",
-  "notes": "日报排版出错时也会关掉 PDF 文档；报告封面说明改成与实际版式一致",
+  "versionCode": 477,
+  "versionName": "1.0.477",
+  "notes": "非工程版式的栏目开关现在真的生效；日报出错路径关闭文档",
   "changelog": [
-    "修复：生成日报时中途出错（内存不足等）不会关闭 PDF 文档，native 位图一直占着，连试几次可能拖死内存",
-    "修正：PDF 报告封面说明把「拼图」当成不印校验码的版式，实际拼图照片按当时所用版式照常带码；改为按真实不印码的版式列举"
+    "修复：时间地点/考勤/自定义/执勤/秒表/横版条/极简/徽章/双色块这些版式，编辑页「显示」开关以前只是界面动，照片照印（模板根本不看这个开关）——现在关掉哪一栏就不再印哪一栏",
+    "上一版：日报排版中途出错时关闭 PDF 文档；PDF 报告封面说明按真实不印码版式列举"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.476.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.477.apk"
 }

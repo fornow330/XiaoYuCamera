@@ -100,9 +100,12 @@ public class WatermarkTemplates {
         P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.045f);
         P.setColor(0xFF5C636D);
-        String l2 = nz(cfg.loc);
-        if (nz(cfg.area).trim().length() > 0) l2 = cfg.area + "  " + l2;
-        c.drawText(ell(P, l2, r.right - x - cs * 0.02f), x, r.top + cs * 0.135f, P);
+        // 「区域」「地点」各受编辑页那一栏的开关控制：关掉的栏不印
+        String la = cfg.rowShown(WmConfig.ID_AREA) ? nz(cfg.area).trim() : "";
+        String ll = cfg.rowShown(WmConfig.ID_LOC) ? nz(cfg.loc) : "";
+        String l2 = la.isEmpty() ? ll : (ll.isEmpty() ? la : la + "  " + ll);
+        if (!l2.isEmpty()) c.drawText(ell(P, l2, r.right - x - cs * 0.02f), x,
+                r.top + cs * 0.135f, P);
     }
 
     /** 极简：无底框，白字加淡描边，只有时间和地点 */
@@ -130,7 +133,7 @@ public class WatermarkTemplates {
         P.setTextSize(cs * 0.045f);
         y += cs * 0.048f * 1.0f;
         // 地点行同理：先描边再填字，雪地/白墙这类浅背景上也认得出来
-        String l = (tDate + "  " + nz(cfg.loc)).trim();
+        String l = (tDate + "  " + (cfg.rowShown(WmConfig.ID_LOC) ? nz(cfg.loc) : "")).trim();
         String ls = ell(P, l, r.width() - cs * 0.04f);
         float ly = y + P.descent() * 1.2f;
         P.setStyle(Paint.Style.STROKE);
@@ -168,7 +171,7 @@ public class WatermarkTemplates {
         P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.038f);
         P.setColor(0xFFB7BDC7);
-        String l = (tDate + "  " + nz(cfg.loc)).trim();
+        String l = (tDate + "  " + (cfg.rowShown(WmConfig.ID_LOC) ? nz(cfg.loc) : "")).trim();
         c.drawText(ell(P, l, r.right - x - cs * 0.02f), x, r.centerY() + cs * 0.045f, P);
     }
 
@@ -209,7 +212,7 @@ public class WatermarkTemplates {
         P.setTextSize(cs * 0.032f);
         P.setColor(0xFF4A4636);
         P.setTypeface(NORMAL);
-        String l = nz(cfg.loc);
+        String l = cfg.rowShown(WmConfig.ID_LOC) ? nz(cfg.loc) : "";
         if (!l.isEmpty()) {
             c.drawText(ell(P, l, r.width() - cs * 0.05f), r.left + cs * 0.026f,
                     r.bottom - cs * 0.068f, P);
@@ -432,9 +435,13 @@ public class WatermarkTemplates {
         c.drawText(ell(P, line2, r.width() - pad * 2), x, y + P.descent() * 1.1f, P);
 
         y += cs * 0.055f * 1.6f;
-        String w = nz(cfg.weather);
-        String line3 = w.isEmpty() ? nz(cfg.loc) : (w + "  " + nz(cfg.loc)).trim();
-        c.drawText(ell(P, line3, r.width() - pad * 2), x, y + P.descent() * 1.1f, P);
+        // 天气、地点两栏各受编辑页开关控制；两栏都关掉时这一行整行不印
+        String w = cfg.rowShown(WmConfig.ID_WEATHER) ? nz(cfg.weather) : "";
+        String ll = cfg.rowShown(WmConfig.ID_LOC) ? nz(cfg.loc) : "";
+        String line3 = w.isEmpty() ? ll : (ll.isEmpty() ? w : w + "  " + ll);
+        if (!line3.isEmpty()) {
+            c.drawText(ell(P, line3, r.width() - pad * 2), x, y + P.descent() * 1.1f, P);
+        }
     }
 
     /** 考勤打卡：黑底卡，时间 + 日期 + 地点 + 不可修改提示 */
@@ -472,16 +479,21 @@ public class WatermarkTemplates {
 
         // 没拿到地点（没开定位/位置读取失败）时别让这一行空着：
         // 中间空一行看着像文字被裁了，底下还写「时间地点不可修改」，可地点根本没印出来
-        String loc = nz(cfg.loc).trim();
+        boolean showLoc = cfg.rowShown(WmConfig.ID_LOC);
+        String loc = showLoc ? nz(cfg.loc).trim() : "";
         y += cs * 0.055f * 1.7f;
         P.setColor(Color.WHITE);
-        c.drawText(ell(P, loc.isEmpty() ? "现场拍摄" : loc, r.width() - cs * 0.07f), x,
-                y + P.descent() * 1.1f, P);
+        // 用户把「地点」那一栏关掉就是不想印地点，这时不能拿「现场拍摄」占位——
+        // 那等于替人写了个不是地点的地点
+        if (showLoc) {
+            c.drawText(ell(P, loc.isEmpty() ? "现场拍摄" : loc, r.width() - cs * 0.07f), x,
+                    y + P.descent() * 1.1f, P);
+        }
 
         y += cs * 0.055f * 1.7f;
         P.setColor(0xFF9AA1AC);
         P.setTextSize(cs * 0.042f);
-        c.drawText(loc.isEmpty() ? "时间不可修改" : "时间地点不可修改",
+        c.drawText(showLoc && !loc.isEmpty() ? "时间地点不可修改" : "时间不可修改",
                 x, y + P.descent() * 1.1f, P);
     }
 
@@ -515,8 +527,10 @@ public class WatermarkTemplates {
                 y + P.descent() * 1.1f, P);
 
         y += cs * 0.052f * 1.7f;
-        c.drawText(ell(P, nz(cfg.loc), r.width() - cs * 0.07f), x,
-                y + P.descent() * 1.1f, P);
+        if (cfg.rowShown(WmConfig.ID_LOC)) {
+            c.drawText(ell(P, nz(cfg.loc), r.width() - cs * 0.07f), x,
+                    y + P.descent() * 1.1f, P);
+        }
     }
 
     /** 执勤：黄头 + 蓝底，内容/时间/地点 */
@@ -551,7 +565,7 @@ public class WatermarkTemplates {
         P.setTextSize(cs * 0.052f);
         P.setColor(Color.WHITE);
         // 施工内容为空就空着，别拿「施工区域」冒充，否则照片上印的和台账里填的不是一回事
-        String l1 = nz(cfg.content).trim();
+        String l1 = cfg.rowShown(WmConfig.ID_CONTENT) ? nz(cfg.content).trim() : "";
         y += (P.descent() - P.ascent());
         c.drawText(ell(P, l1, r.width() - cs * 0.06f), x, y, P);
         y += cs * 0.052f * 0.75f;
@@ -559,8 +573,10 @@ public class WatermarkTemplates {
         c.drawText(ell(P, (tDate + " " + tTime).trim(), r.width() - cs * 0.06f), x,
                 y + P.descent() * 1.1f, P);
         y += cs * 0.052f * 1.75f;
-        c.drawText(ell(P, nz(cfg.loc), r.width() - cs * 0.06f), x,
-                y + P.descent() * 1.1f, P);
+        if (cfg.rowShown(WmConfig.ID_LOC)) {
+            c.drawText(ell(P, nz(cfg.loc), r.width() - cs * 0.06f), x,
+                    y + P.descent() * 1.1f, P);
+        }
     }
 
     /** 秒表：等宽数字 + 竖线 + 内容/地点 */
@@ -587,11 +603,12 @@ public class WatermarkTemplates {
         P.setTextSize(cs * 0.048f);
         P.setColor(curAcc);
         y += cs * 0.05f * 0.7f;
-        String l1 = nz(cfg.content).trim();   // 空就空，不拿区域冒充
+        String l1 = cfg.rowShown(WmConfig.ID_CONTENT) ? nz(cfg.content).trim() : "";
         c.drawText(ell(P, l1, r.width() - cs * 0.08f), x, y + P.descent() * 1.1f, P);
         y += cs * 0.05f * 1.8f;
         P.setColor(Color.WHITE);
-        c.drawText(ell(P, (tDate + " " + nz(cfg.loc)).trim(), r.width() - cs * 0.06f), x,
+        String l3 = (tDate + " " + (cfg.rowShown(WmConfig.ID_LOC) ? nz(cfg.loc) : "")).trim();
+        c.drawText(ell(P, l3, r.width() - cs * 0.06f), x,
                 y + P.descent() * 1.1f, P);
     }
 }

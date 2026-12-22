@@ -1225,7 +1225,8 @@ public class WatermarkEditPage extends LinearLayout {
         boolean isEng = WmConfig.TPL_ENGINEERING.equals(cfg.template);
         String subText = isEng
                 ? "名称和内容都在行内直接改 · 长按一行拖动可调顺序 · 开关控制是否显示"
-                : "当前版式（" + MiniPreview.label(cfg.template) + "）只用到下面这几栏，改了立刻生效";
+                : "当前版式（" + MiniPreview.label(cfg.template)
+                + "）只用到下面这几栏，改了立刻生效；把某栏的开关关掉，照片上就不再印这一栏";
         TextView sub = UiKit.text(ctx, subText, 12, UiKit.fgSub(), false);
         sub.setPadding(0, d(4), 0, 0);
         head.addView(sub);

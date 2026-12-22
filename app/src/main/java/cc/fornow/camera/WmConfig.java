@@ -101,6 +101,18 @@ public class WmConfig {
     }
 
     /** 该版式是否画单位页脚 */
+    /**
+     * 编辑页里这一栏的「显示」开关是不是打开着。
+     * 工程卡片本来就在 visibleRows() 里过滤；非工程版式是固定排版，以前完全不看这个开关，
+     * 拨掉「地点」照片上照样印着地点，看着像开关坏了。现在各版式都按它决定印不印。
+     */
+    public boolean rowShown(String id) {
+        if (id == null) return true;
+        if (rows == null) return true;
+        for (Row r : rows) if (id.equals(r.id)) return r.show;
+        return true;
+    }
+
     public static boolean templateUsesUnit(String template) {
         return template == null || TPL_ENGINEERING.equals(template);
     }
