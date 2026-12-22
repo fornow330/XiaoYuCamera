@@ -503,7 +503,12 @@ public class RecordListActivity extends Activity {
                     r.weather = cfg.weather == null ? "" : cfg.weather;
                     r.file = "";
                     r.src = "manual";
-                    RecordStore.add(this, r);
+                    // add 返回 false（存储满、目录不可写）时以前照样提示「已登记」、
+                    // 还往内存列表里插了一条，看着像记录成功了，退出页面重进就没了
+                    if (!RecordStore.add(this, r)) {
+                        toast("登记失败：台账文件写不进去，检查一下可用存储空间");
+                        return;
+                    }
                     toast("已登记到台账");
                     // 以前 load() 会把整本台账重读一遍（几千条时卡一下、闪「正在读取」）
                     // 新记录本来就排最前，直接插进去重算筛选即可
@@ -692,10 +697,16 @@ public class RecordListActivity extends Activity {
             try {
                 // exportCsv 自己会在名字后面拼「_日期_时分.csv」，这里再拼一遍时间戳，
                 // 导出的文件就变成「照片台账_今天_20261218_1243_20261218_1243.csv」
-                int n = RecordStore.exportCsv(this, from, to, null, "照片台账" + tag);
-                // 0 条时 exportCsv 直接返回、根本没写文件，再说「已导出 0 条」会让人去下载目录里翻空文件
-                msg = n <= 0 ? "这个时间段没有记录，没有生成文件"
-                        : "已导出 " + n + " 条 · 下载/小羽水印相机";
+                // 当前正在按项目筛选时，导出的也该是这一个项目：
+                // 以前传 null，界面上只看 A 项目，导出来的 CSV 里混着别的项目
+                String pj = projectFilter == null ? null : projectFilter.trim();
+                int n = RecordStore.exportCsv(this, from, to, pj, "照片台账" + tag);
+                // 0 条时 exportCsv 直接返回、根本没写文件，再说「已导出 0 条」会让人去下载目录里翻空文件；
+                // 写盘失败它返回 -1，以前和 0 一起被说成「没有记录」，用户会以为真没数据
+                msg = n == 0 ? "这个时间段没有记录，没有生成文件"
+                        : n < 0 ? "导出失败：下载目录写不进去，检查一下存储权限和空间"
+                        : "已导出 " + n + " 条 · 下载/小羽水印相机"
+                          + (pj == null ? "" : "（项目：" + pj + "）");
             } catch (Throwable t) {
                 msg = "导出失败：" + UiKit.err(t);
             }
