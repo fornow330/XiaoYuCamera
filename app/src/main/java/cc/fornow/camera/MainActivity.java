@@ -3935,7 +3935,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (manual) toast("正在检查更新…");
         updExec.execute(() -> {
             final UpdateChecker.Info info = UpdateChecker.fetchLatest();
-            up.edit().putLong("lastCheck", System.currentTimeMillis()).apply();
+            // 和开机自检一样：只有真拿到版本清单才记节流时间。
+            // 以前手动查失败（断网/全镜像超时）也把 lastCheck 写成现在，
+            // 之后 12 小时开机自检都被这一笔顶掉，用户以为「检查更新」把自动检查弄坏了
+            if (info != null) {
+                getSharedPreferences("update", MODE_PRIVATE).edit()
+                        .putLong("lastCheck", System.currentTimeMillis()).apply();
+            }
             main.post(() -> onUpdateResult(info, manual));
         });
     }
@@ -3943,6 +3949,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private void onUpdateResult(final UpdateChecker.Info info, final boolean manual) {
         if (isFinishing()) return;
         android.content.SharedPreferences up = getSharedPreferences("update", MODE_PRIVATE);
+        // 清单里 versionName 可能缺（镜像上的老清单只有 versionCode），
+        // 以前弹窗标题就成了「发现新版本 」后面空着，看着像出错
+        final String verName = (info == null
+                || info.versionName == null || info.versionName.trim().isEmpty())
+                ? ("v" + (info == null ? BuildConfig.VERSION_CODE : info.versionCode))
+                : info.versionName.trim();
 
         if (info == null) {
             if (!manual) return;
@@ -3963,7 +3975,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 String body = info.versionCode == BuildConfig.VERSION_CODE
                         ? "当前版本 " + BuildConfig.VERSION_NAME + "，已经是最新。"
                         : "当前版本 " + BuildConfig.VERSION_NAME + "，比服务器上的 "
-                                + info.versionName + " 还新。\n"
+                                + verName + " 还新。\n"
                                 + "服务器上的版本信息还没刷新（缓存），过一会儿再查就是最新的。";
                 new android.app.AlertDialog.Builder(this)
                         .setTitle("已是最新版本")
@@ -3976,13 +3988,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (info.versionCode == skip) {
             if (!manual) return;
             new android.app.AlertDialog.Builder(this)
-                    .setTitle("已忽略 " + info.versionName)
+                    .setTitle("已忽略 " + verName)
                     .setMessage("你选择过忽略这个版本。想装的可以去云盘「小羽水印相机」文件夹拿最新包。")
                     .setPositiveButton("去云盘", (d, w) -> openFolder())
                     .setNegativeButton("好", null).show();
             return;
         }
-        String msg = "最新版本：" + info.versionName + "\n"
+        String msg = "最新版本：" + verName + "\n"
                 + "当前版本：" + BuildConfig.VERSION_NAME + "\n"
                 + (info.notes.trim().isEmpty() ? "" : "\n更新内容：\n" + info.notes);
         // 清单里的 downloadUrl 一直解析出来没人用：弹窗只会把人往云盘推，
@@ -3993,7 +4005,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 ? new String[]{"去云盘文件夹", "忽略此版本", "稍后再说"}
                 : new String[]{"直接下载 APK", "去云盘文件夹", "忽略此版本", "稍后再说"};
         new android.app.AlertDialog.Builder(this)
-                .setTitle("发现新版本 " + info.versionName)
+                .setTitle("发现新版本 " + verName)
                 .setMessage(msg + (apkUrl.isEmpty() ? "" : "\n\n可以直接下载安装，也可以去云盘文件夹拿。"))
                 .setItems(acts, (d, which) -> {
                     int dl = apkUrl.isEmpty() ? -1 : 0;

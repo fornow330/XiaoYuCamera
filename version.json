@@ -1,10 +1,10 @@
 {
-  "versionCode": 486,
-  "versionName": "1.0.486",
-  "notes": "修复导入水印设置的线程安全与误报提示",
+  "versionCode": 487,
+  "versionName": "1.0.487",
+  "notes": "修复检查更新节流与版本号缺失时的提示",
   "changelog": [
-    "导入水印设置：套用过程改回主线程执行，避免与取景框/加水印页并发读写配置",
-    "导入水印设置：全部样式内容一致被跳过时，不再误报「不是备份文件」"
+    "检查更新：手动查询失败不再写节流时间，不再顶掉开机自动检查",
+    "发现新版本：清单缺版本名时用 v<版本号> 兜底，标题不留空"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.486.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.487.apk"
 }
