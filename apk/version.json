@@ -1,11 +1,10 @@
 {
-  "versionCode": 485,
-  "versionName": "1.0.485",
-  "notes": "大图保存失败后不再卡死“上一张还在保存”；台账漏记会明确提示",
+  "versionCode": 486,
+  "versionName": "1.0.486",
+  "notes": "修复导入水印设置的线程安全与误报提示",
   "changelog": [
-    "修复：相册照片加水印时若位图太大、复制不出来，以前提前返回会跳过收尾，保存锁一直开着——之后每次点“保存到相册”都提示“上一张还在保存，等它落盘再点”，只能重启应用；现在提前失败也会解锁",
-    "修复：“相册照片加水印”和“连拍拼图”里台账写入失败以前一声不响，照片明明在相册里、台账却没有这条，用户以为都记上了，导出 CSV/生成日报时才发现少了一张；现在会明确提示“照片已存相册，但没记进台账”",
-    "上一版：相册读取失败不再显示成空相册；格子点按越界保护；栏目表去重"
+    "导入水印设置：套用过程改回主线程执行，避免与取景框/加水印页并发读写配置",
+    "导入水印设置：全部样式内容一致被跳过时，不再误报「不是备份文件」"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.485.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.486.apk"
 }

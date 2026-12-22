@@ -2692,7 +2692,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         });
     }
 
-    private void importStyles(Uri uri) {
+    private void importStyles(final Uri uri) {
         io.execute(() -> {
             String text = null;
             try {
@@ -2707,31 +2707,40 @@ public class MainActivity extends Activity implements LifecycleOwner {
             } catch (Throwable ignored) {
             }
             final String t = text;
-            final int[] r = t == null ? new int[]{-1, 0} : WmStyleStore.importText(this, t, cfg);
-            main.post(() -> {
-                if (r[0] + r[1] > 0) {
-                    cfg.save(this);
-                    camOverlay.cfg = cfg;
-                    camOverlay.invalidate();
-                    if (photoView != null) {
-                        photoView.logo = logo;
-                        photoView.cfg = cfg;
-                        photoView.invalidate();
-                    }
-                    refreshCamHint();
-                    if (editPageView != null) editPageView.rebuildList();
-                    StringBuilder sb = new StringBuilder("已导入");
-                    sb.append(r[0]).append(" 套水印设置");
-                    if (r[1] > 0) sb.append("，").append(r[1]).append(" 套内容一致已跳过");
-                    if (r[1] > 0 && r[0] > 0) sb.append("；改过的同名样式已另存为「原名（导入）」");
-                    toast(sb.toString());
-                } else if (r[0] == 0 && r[1] == 0) {
-                    toast("文件里没有可用的水印设置");
-                } else {
-                    toast("这个文件不是水印设置备份");
-                }
-            });
+            // 读文件放后台，但「套到 cfg 上」必须回主线程：cfg 是取景框、加水印页共用的同一个对象，
+            // 后台线程在改 rows/项目名时主线程正在按它画面，轻则一帧画出半旧半新，重则遍历 rows 时被改崩
+            main.post(() -> applyImportedStyles(t));
         });
+    }
+
+    private void applyImportedStyles(String t) {
+        if (isFinishing() || isDestroyed()) return;
+        final int[] r = t == null ? new int[]{-1, 0} : WmStyleStore.importText(this, t, cfg);
+        if (r[0] > 0) {
+            cfg.save(this);
+            camOverlay.cfg = cfg;
+            camOverlay.invalidate();
+            if (photoView != null) {
+                photoView.logo = logo;
+                photoView.cfg = cfg;
+                photoView.invalidate();
+            }
+            refreshCamHint();
+            if (editPageView != null) editPageView.rebuildList();
+            StringBuilder sb = new StringBuilder("已导入");
+            sb.append(r[0]).append(" 套水印设置");
+            if (r[1] > 0) sb.append("，").append(r[1]).append(" 套内容一致已跳过");
+            if (r[1] > 0 && r[0] > 0) sb.append("；改过的同名样式已另存为「原名（导入）」");
+            toast(sb.toString());
+        } else if (r[0] == 0 && r[1] > 0) {
+            // 拿自己的备份再导一次时每套都「内容一致」被跳过：以前这里落到最后那个分支，
+            // 提示「这个文件不是水印设置备份」——文件明明是对的，用户以为备份坏了
+            toast("比对完 " + r[1] + " 套水印设置，都和现有的完全一致，没有新增");
+        } else if (r[0] == 0 && r[1] == 0) {
+            toast("文件里没有可用的水印设置");
+        } else {
+            toast("这个文件不是水印设置备份");
+        }
     }
 
     /** 崩了也留个记录，下次能捞出来看 */
