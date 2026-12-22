@@ -87,6 +87,10 @@ public class PhotoPreviewView extends WmLayerView {
                 cfg.widthRatio = ratio;
                 cfg.posX = (l + cw / 2f) / nW;
                 cfg.posY = (t + ch / 2f) / nH;
+                // 转完方向的新尺寸/位置要落盘、也要写回当前样式：以前只改内存里的 cfg，
+                // 重启后或切一趟样式回来，水印又跳回转之前的大小和位置
+                cfg.save(getContext());
+                WmStyleStore.updateLayout(getContext(), cfg);
                 invalidate();
             }
         }

@@ -130,10 +130,30 @@ public class RecordStore {
             r.key = r.key + "-" + KEY_SEQ.incrementAndGet();
             while (hasKey(ctx, r.key)) r.key = r.key + "-" + KEY_SEQ.incrementAndGet();
         }
-        try (FileOutputStream fos = new FileOutputStream(file(ctx), true)) {
+        File ledger = file(ctx);
+        // 上一次写到一半（进程被杀、断电）会在文件末尾留下半行 JSON：直接把新记录接上去，
+        // 两条会粘成一行，读取时整行解析失败被跳过，这张照片就静默地没进台账。
+        // 追加前先把结尾补齐换行，宁可多一个空行。
+        try {
+            if (ledger.exists() && ledger.length() > 0) {
+                boolean tailOk = false;
+                try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(ledger, "r")) {
+                    raf.seek(ledger.length() - 1);
+                    tailOk = raf.read() == '\n';
+                }
+                if (!tailOk) {
+                    try (FileOutputStream tail = new FileOutputStream(ledger, true)) {
+                        tail.write('\n');
+                        tail.flush();
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        try (FileOutputStream fos = new FileOutputStream(ledger, true)) {
             fos.write((r.toJson().toString() + "\n").getBytes(StandardCharsets.UTF_8));
             fos.flush();
-            File f = file(ctx);
+            File f = ledger;
             long stamp = f.length() * 31L + f.lastModified();
             // 缓存还热着就直接插到最前，省掉「拍一张就重新解析几千行」的开销；
             // 补录的时间可能比最新一条更早，那种情况老实作废重读

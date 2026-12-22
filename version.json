@@ -1,10 +1,11 @@
 {
-  "versionCode": 477,
-  "versionName": "1.0.477",
-  "notes": "非工程版式的栏目开关现在真的生效；日报出错路径关闭文档",
+  "versionCode": 478,
+  "versionName": "1.0.478",
+  "notes": "转正照片后水印尺寸落盘；台账半行尾巴补齐换行",
   "changelog": [
-    "修复：时间地点/考勤/自定义/执勤/秒表/横版条/极简/徽章/双色块这些版式，编辑页「显示」开关以前只是界面动，照片照印（模板根本不看这个开关）——现在关掉哪一栏就不再印哪一栏",
-    "上一版：日报排版中途出错时关闭 PDF 文档；PDF 报告封面说明按真实不印码版式列举"
+    "修复：加水印页把照片转正后，新算的水印尺寸和位置只改了内存，重启或切一趟样式回来又跳回原样——现在转完立刻写进配置并回写当前样式",
+    "修复：台账文件上一次写到一半（进程被杀、断电）会留下半行 JSON，下一条记录直接接上去会被粘成一行整行作废、这张照片静默没进台账——追加前先把结尾补齐换行",
+    "上一版：非工程版式的栏目开关真正生效；日报出错路径关闭 PDF 文档"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.477.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.478.apk"
 }
