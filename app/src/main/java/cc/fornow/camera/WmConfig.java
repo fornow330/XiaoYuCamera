@@ -439,8 +439,12 @@ public class WmConfig {
         c.colorAccent = sp.getInt("colorAccent", 0);
 
         // 栏目表：老版本只有固定开关，升级时按老开关生成五行
-        List<Row> rows = parseRows(sp.getString("rows", null));
-        if (rows.isEmpty()) {
+        String rawRows = sp.getString("rows", null);
+        List<Row> rows = parseRows(rawRows);
+        // 「存过一次空表」（用户把栏目一栏栏删光）和「从来没存过」必须分开：
+        // 以前两者都当成升级迁移，删光栏目下次打开又长回默认五行，怎么删都删不掉
+        boolean emptiedOnPurpose = rawRows != null && "[]".equals(rawRows.trim());
+        if (rows.isEmpty() && !emptiedOnPurpose) {
             rows = defaultRows();
             Row a = rows.get(0), ct = rows.get(1), pb = rows.get(2), tm = rows.get(3), we = rows.get(4);
             if (sp.contains("showArea")) a.show = sp.getBoolean("showArea", true);

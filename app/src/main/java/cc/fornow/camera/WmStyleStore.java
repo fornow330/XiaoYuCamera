@@ -129,6 +129,9 @@ public class WmStyleStore {
         /** 取可用的栏目表（解析失败则回退默认） */
         public List<WmConfig.Row> rows() {
             List<WmConfig.Row> rows = WmConfig.parseRows(rowsJson);
+            // 和 cfg 那边一样：「这套样式被存成空表」不等于「没有栏目表」。切回一套
+            // 只留标题的样式时，以前会凭空补回五行默认栏目
+            if (rows.isEmpty() && "[]".equals(rowsJson == null ? "" : rowsJson.trim())) return rows;
             return rows.isEmpty() ? WmConfig.defaultRows() : rows;
         }
     }

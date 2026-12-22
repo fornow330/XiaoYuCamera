@@ -2751,7 +2751,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
             byte[] d = md.digest(raw.getBytes("UTF-8"));
             StringBuilder sb = new StringBuilder("#");
-            for (int i = 0; i < 4; i++) sb.append(String.format("%02X", d[i]));
+            for (int i = 0; i < 4; i++) sb.append(String.format(java.util.Locale.ROOT, "%02X", d[i]));
             return sb.toString();
         } catch (Throwable t) {
             return "";

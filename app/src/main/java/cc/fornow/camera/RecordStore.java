@@ -371,7 +371,7 @@ public class RecordStore {
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
             byte[] d = md.digest(raw.getBytes("UTF-8"));
             StringBuilder sb = new StringBuilder("#");
-            for (int i = 0; i < 4; i++) sb.append(String.format("%02X", d[i]));
+            for (int i = 0; i < 4; i++) sb.append(String.format(java.util.Locale.ROOT, "%02X", d[i]));
             return sb.toString();
         } catch (Throwable t) {
             return "";
@@ -412,7 +412,7 @@ public class RecordStore {
             byte[] h = java.security.MessageDigest.getInstance("SHA-256")
                     .digest(sb.toString().getBytes(StandardCharsets.UTF_8));
             StringBuilder hex = new StringBuilder("XYW-");
-            for (int i = 0; i < 8; i++) hex.append(String.format("%02X", h[i]));
+            for (int i = 0; i < 8; i++) hex.append(String.format(java.util.Locale.ROOT, "%02X", h[i]));
             return hex.toString();
         } catch (Throwable t) {
             return "";
