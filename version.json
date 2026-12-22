@@ -1,11 +1,10 @@
 {
-  "versionCode": 474,
-  "versionName": "1.0.474",
-  "notes": "水印大小写回样式；非工程版式单位提示如实；逐文件复查",
+  "versionCode": 475,
+  "versionName": "1.0.475",
+  "notes": "非工程版式去掉「单位名称」假开关；水印大小滑杆写回样式",
   "changelog": [
-    "拖「水印大小」滑杆后把宽度写回当前样式（以前只写透明度那组），切样式回来大小不再被旧值顶掉",
-    "非工程版式的「单位名称」提示改为如实说明：这个版式不印单位，只记进台账",
-    "逐个文件复查：编辑页栏目/样式/配色、台账增删改、相机与录像切换、方向旋转、结果提醒队列等"
+    "修复：非工程九种版式里「单位名称」那行还挂着个「显示单位」开关，而模板根本不印单位，拨了照片毫无变化——现在这些版式只留输入，填了只记进台账",
+    "上一版：水印大小滑杆拖完写回样式尺寸；非工程版式单位名称提示按模板实际行为分支"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.474.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.475.apk"
 }

@@ -219,11 +219,11 @@ public class WatermarkEditPage extends LinearLayout {
                     cfg.project = s; save(); }, false, "project"));
             }
             addRowsSection();
-            addRow(editRow("单位名称", cfg.unit, cfg.showUnit, v -> {
-                cfg.showUnit = v; save(); },
-                    WmConfig.templateUsesUnit(cfg.template)
-                            ? "填了会印在水印页脚"
-                            : "这个版式不印单位，只记进台账", s -> {
+            // 非工程版式一个单位字都不画（WatermarkTemplates 里根本没有 cfg.unit），
+            // 以前这里还挂着一个「显示单位」开关：拨过来拨过去照片一点不变，看着像开关坏了。
+            // 这些版式只保留「填了会记进台账」的输入，不给假开关
+            addRow(editRow("单位名称", cfg.unit, cfg.showUnit, null,
+                    "这个版式不印单位，填了只记进台账", s -> {
                 cfg.unit = s; save(); }, false, "unit"));
         }
         // 自定义版式：校验码印不印由用户自己定（执勤、考勤是固定印，不用问）。
