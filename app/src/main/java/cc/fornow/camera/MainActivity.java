@@ -843,6 +843,24 @@ public class MainActivity extends Activity implements LifecycleOwner {
                         toast("上一张还在保存，稍等一下再转方向");
                         return;
                     }
+                    // 标注是按当前画面坐标画的，转完方向跟不过去，只能清掉；
+                    // 以前直接清、一声不响，用户画了半天标注点一下转身全没了
+                    if (drawLayer != null && !drawLayer.strokes().isEmpty()) {
+                        new android.app.AlertDialog.Builder(this)
+                                .setTitle("转方向会清掉手写标注")
+                                .setMessage("这张照片上还有 " + drawLayer.strokes().size()
+                                        + " 笔标注/文字，转方向后位置对不上，只能一起清掉。")
+                                .setPositiveButton("清掉并转方向", (dd, ww) -> {
+                                    photoView.transform(which);
+                                    if (drawLayer != null) drawLayer.clearAll();
+                                    refreshPreviewVerify();
+                                    photoView.invalidate();
+                                    toast("已" + items[which].trim());
+                                })
+                                .setNegativeButton("先不转", null)
+                                .show();
+                        return;
+                    }
                     photoView.transform(which);
                     if (drawLayer != null) drawLayer.clearAll();
                     // 转 90° 后宽高互换，校验码跟着画面尺寸算，不重算的话预览上的码和存出来的对不上
@@ -1861,7 +1879,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                             return;
                         }
                         tip("录像完成，正在加水印");
-                        runVideoWatermark(u);
+                        // 传这一段自己的文件：晚到的收尾回调不能再去动 motionSrcFile，
+                        // 那可能已经是新开的一段录像了
+                        runVideoWatermark(u, out);
+                        if (current && motionSrcFile == out) motionSrcFile = null;
                     });
                 }
             });
@@ -3049,7 +3070,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
     }
 
+    /** 选相册里的视频：没有自己的临时文件，处理完什么都不删 */
     private void runVideoWatermark(final Uri uri) {
+        runVideoWatermark(uri, null);
+    }
+
+    /**
+     * ownSrc：这段录像自己的临时缓存文件（不是就从相册选的）。处理完就删它。
+     * 原来这里读的是共享字段 motionSrcFile：停止 A 段后马上开录 B 段，A 的收尾回调晚到，
+     * 读到的已经是 B 的文件，A 处理完把 B 正在写的那段删了——录到一半的片子直接废掉。
+     */
+    private void runVideoWatermark(final Uri uri, final File ownSrc) {
         final java.util.concurrent.atomic.AtomicBoolean cancel =
                 new java.util.concurrent.atomic.AtomicBoolean(false);
         final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
@@ -3067,11 +3098,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (!isFinishing() && !isDestroyed() && !dlg.isShowing()) dlg.show();
         });
         final WmConfig snap = cfg.copy();
-        // 这次任务处理的是哪一段录像，开头就定下来。以前 onDone 里才去读 motionSrcFile，
-        // 用户点了「后台处理」又接着录第二段时，这个字段已经被新录像顶掉了，
-        // 第一段处理完就把第二段的缓存文件删了——正在写的那段直接废掉。
-        final File srcOfTask = motionSrcFile;
-        motionSrcFile = null;
+        final File srcOfTask = ownSrc;
         final VideoWatermark.Callback cb = new VideoWatermark.Callback() {
             @Override public void onProgress(int percent, String msg) {
                 main.post(() -> {

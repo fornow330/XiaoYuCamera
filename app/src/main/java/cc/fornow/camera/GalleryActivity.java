@@ -358,8 +358,11 @@ public class GalleryActivity extends Activity {
                             .setTitle("将生成 " + (picked.size() + 1) + " 页（含封面）")
                             .setMessage("每页一张照片，A4 竖版，另加 1 页封面（共 "
                                     + (picked.size() + 1) + " 页）；一次最多 40 张照片"
-                                    + (items.size() > picked.size() && which != 3
-                                    ? "；这次取的是最近 " + picked.size() + " 张，更多请分批生成" : "")
+                                    // 只有真被 40 张上限截断才说「取的是最近 40 张」：
+                                    // 以前按「相册里还有更早的照片」就提示，可那些本来就在选的范围外，
+                                    // 用户会以为把范围外的照片漏了
+                                    + (picked.size() >= 40
+                                    ? "；这次取的是最近的 40 张，更多请分批生成" : "")
                                     + "。范围外想加的照片可以用「手动挑选」。")
                             .setPositiveButton("开始生成", (dd, ww) -> makeReport(picked))
                             .setNegativeButton("取消", null)
