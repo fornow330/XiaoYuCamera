@@ -723,6 +723,21 @@ public class WmStyleStore {
         return s;
     }
 
+    /**
+     * 项目名/单位/logo 的「显示」开关也是样式的一部分。
+     * 以前这几个开关只写 cfg：关掉「显示单位」拍几张，切到别的样式再切回来，
+     * 样式里存着旧值，开关自己又打开了，照片上单位又印出来——用户以为开关没生效。
+     */
+    public static void updateFlags(Context ctx, WmConfig cfg) {
+        List<Style> list = load(ctx);
+        Style s = ensureStyle(list, cfg);
+        if (s == null) return;
+        s.showLogo = cfg.showLogo;
+        s.showProject = cfg.showProject;
+        s.showUnit = cfg.showUnit;
+        save(ctx, list);
+    }
+
     /** 改了栏目（增删/排序/改名/开关）后，把栏目表同步回当前样式 */
     public static void updateRows(Context ctx, WmConfig cfg) {
         // 没归属任何样式（样式被删掉、或刚恢复默认）就只存在 cfg 里，别凭空补建一条

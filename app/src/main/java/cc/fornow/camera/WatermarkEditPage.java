@@ -52,6 +52,8 @@ public class WatermarkEditPage extends LinearLayout {
     private final android.os.Handler saveHandler =
             new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable persistRunnable;
+    /** 栏目表（名字/开关/顺序）写回当前样式的去抖：改名时每敲一个字都写盘太频繁 */
+    private Runnable rowsPersistRunnable;
     private LinearLayout styleBox;        // 水印样式设置（滑块）
     private boolean styleOpen = false;
     private LinearLayout stylePanel;      // 样式方案折叠面板
@@ -66,6 +68,7 @@ public class WatermarkEditPage extends LinearLayout {
         this.cfg = cfg;
         this.host = host;
         this.persistRunnable = () -> cfg.save(c);
+        this.rowsPersistRunnable = () -> WmStyleStore.updateRows(c, cfg);
         setOrientation(VERTICAL);
         setBackgroundColor(UiKit.pageBg());
         build();
@@ -202,13 +205,13 @@ public class WatermarkEditPage extends LinearLayout {
         if (isEng) {
             addRow(rowLogo(logo));
             addRow(editRow("工程名称", cfg.project, cfg.showProject, v -> {
-                cfg.showProject = v; save(); }, "不填则水印不显示项目名", s -> {
+                cfg.showProject = v; flagsChanged(); }, "不填则水印不显示项目名", s -> {
                 cfg.project = s; save(); }, false, "project"));
             addRowsSection();
             // 单位页脚只有工程卡会画；其它版式写「填了会印在水印页脚」是错的，
             // 用户填完照片上找不到单位，会以为没保存。这里按版式换提示，填的内容仍然记进台账
             addRow(editRow("单位名称", cfg.unit, cfg.showUnit, v -> {
-                cfg.showUnit = v; save(); },
+                cfg.showUnit = v; flagsChanged(); },
                     WmConfig.templateUsesUnit(cfg.template)
                             ? "填了会印在水印页脚"
                             : "这个版式不印单位，只记进台账", s -> {
@@ -646,6 +649,12 @@ public class WatermarkEditPage extends LinearLayout {
                 .show();
     }
 
+    /** 显示开关改了：写回当前样式，否则切一趟样式回来又被旧值盖掉 */
+    private void flagsChanged() {
+        WmStyleStore.updateFlags(ctx, cfg);
+        save();
+    }
+
     private void save() {
         host.onCfgChanged();
         saveHandler.removeCallbacks(persistRunnable);
@@ -663,14 +672,23 @@ public class WatermarkEditPage extends LinearLayout {
         }
         saveHandler.removeCallbacks(persistRunnable);
         if (histHandler != null && histRunnable != null) histHandler.removeCallbacks(histRunnable);
-        if (cfg != null) cfg.save(getContext());
+        if (cfg != null) {
+            // 刚改完栏目名就退出时，那条 500ms 去抖的写回还没跑，这里补上
+            saveHandler.removeCallbacks(rowsPersistRunnable);
+            WmStyleStore.updateRows(ctx, cfg);
+            cfg.save(getContext());
+        }
         super.onDetachedFromWindow();
     }
 
     /** 离开页面前立刻落盘 */
     public void flush() {
         saveHandler.removeCallbacks(persistRunnable);
-        if (cfg != null && ctx != null) cfg.save(ctx);
+        saveHandler.removeCallbacks(rowsPersistRunnable);
+        if (cfg != null && ctx != null) {
+            WmStyleStore.updateRows(ctx, cfg);
+            cfg.save(ctx);
+        }
     }
 
     /* ---------------- 行 ---------------- */
@@ -814,7 +832,7 @@ public class WatermarkEditPage extends LinearLayout {
     private View rowLogo(Bitmap logo) {
         LinearLayout row = baseRow();
         Switch sw = makeSwitch(cfg.showLogo);
-        sw.setOnCheckedChangeListener((b, c) -> { cfg.showLogo = c; save(); });
+        sw.setOnCheckedChangeListener((b, c) -> { cfg.showLogo = c; flagsChanged(); });
         row.addView(sw, new LayoutParams(d(52), UiKit.WRAP));
 
         TextView tv = UiKit.text(ctx, "品牌图（logo）", 16, UiKit.fg(), false);
@@ -1337,6 +1355,10 @@ public class WatermarkEditPage extends LinearLayout {
                 r.label = v;
                 nameEt.setTextSize(nameSize(v.length()));
                 save();
+                // 栏目名同时是样式的一部分：只写 cfg 的话，切到别的样式再切回来，
+                // 刚改的名字又变回旧的
+                saveHandler.removeCallbacks(rowsPersistRunnable);
+                saveHandler.postDelayed(rowsPersistRunnable, 500);
             }
         });
         row.addView(nameEt, new LayoutParams(d(96), d(46)));
