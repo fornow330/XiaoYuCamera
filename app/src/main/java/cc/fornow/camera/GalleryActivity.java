@@ -148,6 +148,8 @@ public class GalleryActivity extends Activity {
         adapter = new Adapter();
         grid.setAdapter(adapter);
         grid.setOnItemClickListener((p, v, pos, id) -> {
+            // pos 来自上一次布局：这期间重扫相册可能已经把列表改短了，直接 items.get(pos) 会越界崩掉
+            if (pos < 0 || pos >= items.size()) return;
             if (selectMode) {
                 toggleSel(pos);
             } else {
@@ -155,6 +157,7 @@ public class GalleryActivity extends Activity {
             }
         });
         grid.setOnItemLongClickListener((p, v, pos, id) -> {
+            if (pos < 0 || pos >= items.size()) return true;
             if (!selectMode) {
                 setSelectMode(true);
                 toggleSel(pos);
@@ -237,6 +240,7 @@ public class GalleryActivity extends Activity {
             final List<String> nm = new ArrayList<>();
             final List<Long> tm = new ArrayList<>();
             Cursor c = null;
+            boolean scanned = false;
             try {
                 Uri q = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
                 String[] proj = Build.VERSION.SDK_INT >= 29
@@ -260,12 +264,26 @@ public class GalleryActivity extends Activity {
                         tm.add(c.getLong(3) * 1000L);
                     }
                 }
+                scanned = true;
             } catch (Throwable ignored) {
             } finally {
                 if (c != null) c.close();
             }
+            final boolean okScan = scanned;
             runOnUiThread(() -> {
                 lastScanMs = System.currentTimeMillis();
+                if (!okScan) {
+                    // 查库这一步本身失败（相册服务异常、权限刚被收回）时，li 是空的，
+                    // 以前照样交给 applyData：已经拍过几十张的人打开相册看到「还没有拍过照片」，
+                    // 以为照片全没了。失败就保留原列表，只给一句真话
+                    if (items.isEmpty()) {
+                        empty.setText("读取相册失败，下拉重试或稍后再进一次");
+                        empty.setVisibility(View.VISIBLE);
+                    } else {
+                        toast("读取相册失败，显示的还是上一次的照片");
+                    }
+                    return;
+                }
                 applyData(li, nm, tm);
             });
         });
@@ -708,6 +726,7 @@ public class GalleryActivity extends Activity {
     }
 
     private void toggleSel(int pos) {
+        if (pos < 0 || pos >= items.size()) return;
         final String key = items.get(pos).toString();
         if (sel.contains(key)) sel.remove(key);
         else sel.add(key);

@@ -297,6 +297,12 @@ public class WmConfig {
                 r.value = o.optString("value", "");
                 r.show = o.optBoolean("show", true);
                 if (r.id.isEmpty()) continue;
+                // 同一份栏目表里出现两条相同 id（导入的样式、被手工改过的 json）时，
+                // 按 id 取行只会命中第一条：在第二条输入框里打字，内容落到另一行；
+                // 拖动排序也是按 id 找行，拖走的可能不是手指按住的那条。这里直接去重
+                boolean dup = false;
+                for (Row o2 : out) if (o2.id.equals(r.id)) { dup = true; break; }
+                if (dup) continue;
                 if (r.label.isEmpty()) r.label = "栏目";
                 out.add(r);
             }
