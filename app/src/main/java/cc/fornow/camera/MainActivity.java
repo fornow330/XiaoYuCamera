@@ -2129,6 +2129,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         snap.verifyCode = verifyOf(w, H, tText, snap);
         Watermark.draw(cv, w, H, snap, LogoStore.load(this), tText);
         boolean ok = false;
+        boolean ledgerOk = true;
         String recName = outName;
         try {
             Uri saved = ImageSaver.saveJpegUri(this, out, outName, 94, albumSubDir());
@@ -2150,12 +2151,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
             rec.src = "cam";
             rec.w = w;
             rec.h = H;
-            RecordStore.add(this, rec);
+            ledgerOk = RecordStore.add(this, rec);
         }
         final boolean done = ok;
+        final boolean led = ledgerOk;
         main.post(() -> {
             shutter.setBtnEnabled(true);
-            tip(done ? "拼图已保存，已记进台账" : "拼图保存失败");
+            tip(!done ? "拼图保存失败"
+                    : (led ? "拼图已保存，已记进台账"
+                    : "拼图已保存，但没记进台账（存储空间或权限异常）"));
             if (done) loadLatestThumb();
         });
         } finally {
@@ -3450,6 +3454,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
           try {
             Bitmap mutable = src.copy(Bitmap.Config.ARGB_8888, true);
             if (mutable == null) {
+                // 这里提前 return 会跳过下面的 finally，addSaving 一直停在 true：
+                // 之后每次点「保存到相册」都提示「上一张还在保存」，只能重启应用
+                addSaving.set(false);
                 main.post(() -> toast("这张图太大，内存不够，保存失败"));
                 return;
             }
@@ -3465,6 +3472,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             }
             Watermark.draw(cv, mutable.getWidth(), mutable.getHeight(), snap, LogoS, FMT.get().format(t));
             boolean ok = false;
+            boolean ledgerOk = true;
             // saveJpegUri 返回 null 但不抛异常时（系统不让写、相册插不进去），
             // 以前这里既没有成功提示也没有失败提示，界面停在「正在保存…」，用户以为存上了。
             // 记一下是否已经弹过失败原因，最后没成功又没弹过就补一句。
@@ -3490,14 +3498,18 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 rec.src = "add";
                 rec.w = ow;
                 rec.h = oh;
-                RecordStore.add(this, rec);
+                // 台账写失败不能不出声：照片已经进了相册，用户以为台账也记上了，
+                // 到导出 CSV / 生成日报时才发现这张没人认领
+                ledgerOk = RecordStore.add(this, rec);
             }
             final boolean success = ok;
             final boolean shown = errToast;
+            final boolean ledOk = ledgerOk;
             main.post(() -> {
                 if (success) {
                     // 这里是「相册照片加水印」，不是连拍的一张，别记进连拍张数
-                    toast("已保存到相册 · " + albumPath());
+                    if (!ledOk) toast("照片已存相册，但没记进台账（存储空间或权限异常）");
+                    else toast("已保存到相册 · " + albumPath());
                     loadLatestThumb();
                 } else if (!shown) {
                     toast("这张没存上，再点一次保存试试");
