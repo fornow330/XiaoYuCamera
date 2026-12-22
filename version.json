@@ -1,10 +1,10 @@
 {
-  "versionCode": 475,
-  "versionName": "1.0.475",
-  "notes": "非工程版式去掉「单位名称」假开关；水印大小滑杆写回样式",
+  "versionCode": 476,
+  "versionName": "1.0.476",
+  "notes": "日报排版出错时也会关掉 PDF 文档；报告封面说明改成与实际版式一致",
   "changelog": [
-    "修复：非工程九种版式里「单位名称」那行还挂着个「显示单位」开关，而模板根本不印单位，拨了照片毫无变化——现在这些版式只留输入，填了只记进台账",
-    "上一版：水印大小滑杆拖完写回样式尺寸；非工程版式单位名称提示按模板实际行为分支"
+    "修复：生成日报时中途出错（内存不足等）不会关闭 PDF 文档，native 位图一直占着，连试几次可能拖死内存",
+    "修正：PDF 报告封面说明把「拼图」当成不印校验码的版式，实际拼图照片按当时所用版式照常带码；改为按真实不印码的版式列举"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.475.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.476.apk"
 }

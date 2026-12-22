@@ -51,6 +51,9 @@ public class DailyReport {
         final String print = RecordStore.bookPrint(rows);
         res.print = print;
         PdfHolder pdf = new PdfHolder();
+        // 排版过程中任何一步抛异常（内存不足、字段里塞进了奇怪的值），PdfDocument 里已经开着的
+        // 那几页都是 native 位图，不关就一直占着，连着试几次日报可能就把内存拖死
+        try {
         Paint p = new PdfHolder.P();
         SimpleDateFormat dateFmt = new SimpleDateFormat("yyyy年MM月dd日 EEEE", Locale.CHINA);
         SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss", Locale.CHINA);
@@ -177,6 +180,9 @@ public class DailyReport {
         res.uri = pdf.write(ctx, name);
         res.file = pdf.file;
         return res;
+        } finally {
+            pdf.closeQuietly();
+        }
     }
 
     /** 取记录里出现次数最多的项目（project=true）或单位，空串表示这些记录都没填 */
@@ -245,6 +251,14 @@ public class DailyReport {
         }
 
         private final android.graphics.pdf.PdfDocument doc = new android.graphics.pdf.PdfDocument();
+        private boolean closed;
+
+        /** 没走到 write 就出错时也要把 doc 关掉；重复调用安全 */
+        void closeQuietly() {
+            if (closed) return;
+            closed = true;
+            try { doc.close(); } catch (Throwable ignored) { }
+        }
         private android.graphics.pdf.PdfDocument.Page page;
         private int pages;
 
@@ -314,7 +328,7 @@ public class DailyReport {
                 return Uri.fromFile(f);
             } finally {
                 // 生成过程中的任何异常都要把 PdfDocument 关掉，它整册都是 native 位图
-                doc.close();
+                closeQuietly();
             }
         }
     }
