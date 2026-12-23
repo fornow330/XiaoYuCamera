@@ -110,7 +110,10 @@ public class WmConfig {
         if (id == null) return true;
         if (rows == null) return true;
         for (Row r : rows) if (id.equals(r.id)) return r.show;
-        return true;
+        // 这一栏已经被用户从栏目表里删掉了：以前这里回 true，工程卡片有 visibleRows() 过滤看不出来，
+        // 但横版条/极简/双色块/徽章这些固定排版的版式会照着「显示」处理，照片上照样印着被删掉的
+        // 区域/地点/天气，看着像删除按钮没生效。删了就是不印。
+        return false;
     }
 
     public static boolean templateUsesUnit(String template) {

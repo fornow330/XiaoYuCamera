@@ -1,10 +1,9 @@
 {
-  "versionCode": 492,
-  "versionName": "1.0.492",
-  "notes": "删单张不再误清台账；快门变灰时不再误触发",
+  "versionCode": 493,
+  "versionName": "1.0.493",
+  "notes": "删除栏目对固定排版版式也生效",
   "changelog": [
-    "相簿删单张：系统拒绝删除时如实提示并保留台账记录",
-    "快门按钮置灰期间不再响应触摸"
+    "栏目删除：非工程版式里删掉的区域/地点/天气/内容不再印在照片上"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.492.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.493.apk"
 }
