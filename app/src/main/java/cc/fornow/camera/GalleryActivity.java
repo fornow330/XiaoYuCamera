@@ -843,17 +843,25 @@ public class GalleryActivity extends Activity {
                     // 以前删除在主线程做跨进程调用，接着立刻 reload——删的动作还没落地，
                     // 查回来的列表里这张还在，看着就是「删了又出现」
                     pool.execute(() -> {
+                        // 删成功与否要分清：部分机型/权限受限时 delete 返回 0 且不抛异常，
+                        // 以前不管结果一律清台账并提示「已删除」，照片其实还在相簿里，
+                        // 台账那条却没了 —— 正是别处一直在防的「有照片、没台账」
+                        int n = -1;
                         try {
-                            getContentResolver().delete(uri, null, null);
+                            n = getContentResolver().delete(uri, null, null);
                         } catch (Throwable ignored) { }
-                        try {
-                            RecordStore.removeByName(this, nm);
-                        } catch (Throwable ignored) { }
+                        final boolean gone = n > 0 || !stillInAlbum(nm);
+                        if (gone) {
+                            try {
+                                RecordStore.removeByName(this, nm);
+                            } catch (Throwable ignored) { }
+                        }
                         runOnUiThread(() -> {
                             if (isFinishing() || isDestroyed()) return;
                             lastReloadMs = 0;      // 这次必须真刷新
                             reload();
-                            toast("已删除这张照片");
+                            toast(gone ? "已删除这张照片"
+                                    : "系统没让删这张，照片和台账里的记录都还在");
                         });
                     });
                 })

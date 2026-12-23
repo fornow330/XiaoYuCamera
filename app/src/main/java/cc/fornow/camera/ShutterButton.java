@@ -75,6 +75,9 @@ public class ShutterButton extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        // 按钮画成灰的（保存中 / 拼图中 / 这一张没应答的 6 秒保护期）时就不再响应触摸：
+        // 以前只改颜色不拦事件，用户看到快门变灰仍然点得下去，还会白按一张
+        if (!enabledState) return false;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 pressed = true;

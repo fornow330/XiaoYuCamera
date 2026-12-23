@@ -1,10 +1,10 @@
 {
-  "versionCode": 491,
-  "versionName": "1.0.491",
-  "notes": "环拍可提前收工拼图；修正低温降雨误报中雪",
+  "versionCode": 492,
+  "versionName": "1.0.492",
+  "notes": "删单张不再误清台账；快门变灰时不再误触发",
   "changelog": [
-    "环拍：拍到一半可直接把已拍几张拼成全景，不必整组丢弃",
-    "天气：低温纯降雨不再误报「中雪」，按雨夹雪显示"
+    "相簿删单张：系统拒绝删除时如实提示并保留台账记录",
+    "快门按钮置灰期间不再响应触摸"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.491.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.492.apk"
 }
