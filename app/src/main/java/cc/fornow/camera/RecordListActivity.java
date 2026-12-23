@@ -407,12 +407,7 @@ public class RecordListActivity extends Activity {
     }
 
     private static long startOfToday() {
-        Calendar c = Calendar.getInstance();
-        c.set(Calendar.HOUR_OF_DAY, 0);
-        c.set(Calendar.MINUTE, 0);
-        c.set(Calendar.SECOND, 0);
-        c.set(Calendar.MILLISECOND, 0);
-        return c.getTimeInMillis();
+        return UiKit.dayStart(0);
     }
 
     /** 按文件名反查相册里的 uri，找到了就打开看大图 */
@@ -677,7 +672,7 @@ public class RecordListActivity extends Activity {
                 .setItems(scopes, (d, which) -> {
                     long now = System.currentTimeMillis();
                     long from = which == 0 ? startOfToday()
-                            : which == 1 ? startOfToday() - 6L * 24 * 3600 * 1000 : 0L;
+                            : which == 1 ? UiKit.dayStart(6) : 0L;
                     final String tag = which == 0 ? "_今天" : which == 1 ? "_近7天" : "";
                     doExport(from, now, tag);
                 })

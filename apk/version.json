@@ -1,10 +1,10 @@
 {
-  "versionCode": 494,
-  "versionName": "1.0.494",
-  "notes": "定位：申请精确位置；只给大致位置时经纬度不再印到小数点后 5 位（假精度）；台账：改记录写盘失败时如实提示，不再假装已改",
+  "versionCode": 495,
+  "versionName": "1.0.495",
+  "notes": "日报「昨天」与「近7天」的日期区间改按日历整天推算，跨夏令时/切时区不再漏或串一小时的记录；关于页补写定位精度：只给「大致位置」时经纬度只印到百米级，不再印出假精度",
   "changelog": [
-    "定位：申请精确位置；只给大致位置时经纬度不再印到小数点后 5 位（假精度）",
-    "台账：改记录写盘失败时如实提示，不再假装已改"
+    "日报「昨天」与「近7天」的日期区间改按日历整天推算，跨夏令时/切时区不再漏或串一小时的记录",
+    "关于页补写定位精度：只给「大致位置」时经纬度只印到百米级，不再印出假精度"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.494.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.495.apk"
 }

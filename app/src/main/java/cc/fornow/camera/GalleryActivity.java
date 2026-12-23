@@ -361,8 +361,8 @@ public class GalleryActivity extends Activity {
                         return;
                     }
                     long from = which == 0 ? 0L
-                            : which == 1 ? startOfToday() - 6L * 24 * 3600 * 1000
-                            : startOfToday();
+                            : which == 1 ? UiKit.dayStart(6)
+                            : UiKit.dayStart(0);
                     List<Uri> picked = new ArrayList<>();
                     for (int i = 0; i < items.size(); i++) {
                         if (times.size() > i && times.get(i) >= from) picked.add(items.get(i));
@@ -421,8 +421,11 @@ public class GalleryActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle("生成工作记录日报")
                 .setItems(items, (d, which) -> {
-                    long dayStart = startOfToday() - (which == 1 ? 24L * 3600 * 1000 : 0);
-                    genDaily(dayStart, dayStart + 24L * 3600 * 1000 - 1);
+                    // 昨天按日历回退整天取，不再「今天 0 点 - 24 小时」：
+                    // 时区带夏令时那天只有 23 或 25 小时，减固定 24 小时会把区间错开一小时
+                    long dayStart = UiKit.dayStart(which == 1 ? 1 : 0);
+                    // 区间的右端取下一天的 0 点减 1 毫秒：用日历推下一天，夏令时那天 23/25 小时也不会串天
+                    genDaily(dayStart, UiKit.dayStart(which == 1 ? 0 : -1) - 1L);
                 })
                 .setNegativeButton("取消", null)
                 .show();
@@ -513,7 +516,7 @@ public class GalleryActivity extends Activity {
                 .setItems(rangeLabel, (d, which) -> {
                     long from;
                     if (which == 0) from = startOfToday();
-                    else if (which == 1) from = startOfToday() - 6L * 24 * 3600 * 1000;
+                    else if (which == 1) from = UiKit.dayStart(6);
                     else from = 0L;
                     pickProjectThenExport(from, now, rangeName[which], recs);
                 })
@@ -549,12 +552,7 @@ public class GalleryActivity extends Activity {
     }
 
     private long startOfToday() {
-        java.util.Calendar c = java.util.Calendar.getInstance();
-        c.set(java.util.Calendar.HOUR_OF_DAY, 0);
-        c.set(java.util.Calendar.MINUTE, 0);
-        c.set(java.util.Calendar.SECOND, 0);
-        c.set(java.util.Calendar.MILLISECOND, 0);
-        return c.getTimeInMillis();
+        return UiKit.dayStart(0);
     }
 
     private void doExport(final long from, final long to, final String project,

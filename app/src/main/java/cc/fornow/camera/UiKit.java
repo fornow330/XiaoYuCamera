@@ -63,6 +63,22 @@ public class UiKit {
     /** 提示文字描边阴影，保证压在照片上也看得清 */
     public static int hintShadow() { return night ? 0xCC000000 : 0x99FFFFFF; }
 
+    /**
+     * 今天往前推 daysAgo 天那一天的 0 点（daysAgo 传负数就是往后推几天）。
+     * 以前各处都是「今天 0 点 - 24 小时」凑昨天/近 7 天：设备时区带夏令时（或手动改过时区）时，
+     * 那一天不一定是 24 小时，减出来的区间会少一小时或多一小时，零点前后的记录就漏出/多进一天。
+     * 按日历回退整天的天数，跨时区调整也不会错。
+     */
+    public static long dayStart(int daysAgo) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        c.set(java.util.Calendar.MINUTE, 0);
+        c.set(java.util.Calendar.SECOND, 0);
+        c.set(java.util.Calendar.MILLISECOND, 0);
+        if (daysAgo != 0) c.add(java.util.Calendar.DAY_OF_YEAR, -daysAgo);
+        return c.getTimeInMillis();
+    }
+
     public static float dp(Context c, float v) {
         return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics());
     }
