@@ -27,11 +27,13 @@ public class ReportMeta {
     }
 
     /**
-     * 报告编号：XY-日期-时分-张数。
-     * 原来只有日期+张数，同一天选同样张数做两本，编号会一模一样，甲方拿两本册子没法区分哪本是哪本。
+     * 报告编号：XY-日期-时分秒-张数。
+     * 原来只有日期+张数，同一天选同样张数做两本，编号会一模一样，甲方拿两本册子没法区分哪本是哪本；
+     * 精确到分还是会在同一分钟里连出两本时撞号，干脆带上秒。
+     * date 形如 20261223，hhmmss 形如 083015，count 是这一册的照片张数。
      */
-    public static String serial(String date, String hhmm, int count) {
-        return "XY-" + date + "-" + hhmm + "-"
+    public static String serial(String date, String hhmmss, int count) {
+        return "XY-" + date + "-" + hhmmss + "-"
                 + (count < 10 ? "0" + count : String.valueOf(count));
     }
 }

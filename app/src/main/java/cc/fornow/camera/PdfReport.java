@@ -133,9 +133,13 @@ public class PdfReport {
         y += 32;
         label(cv, p, "记录区间", range, y);
         y += 32;
+        // 日期和时分以前各取一次 new Date()：正好卡在零点那一秒生成，会出现
+        // 「日期是昨天、时分是 00:xx」的编号，和下面那行「生成时间」自相矛盾。
+        // 一次取时刻、编到秒，同一分钟内拿同样张数出两本册子也不会撞号
+        long bornMs = System.currentTimeMillis();
         label(cv, p, "报告编号", ReportMeta.serial(
-                new SimpleDateFormat("yyyyMMdd", Locale.CHINA).format(new Date()),
-                new SimpleDateFormat("HHmm", Locale.CHINA).format(new Date()),
+                new SimpleDateFormat("yyyyMMdd", Locale.CHINA).format(new Date(bornMs)),
+                new SimpleDateFormat("HHmmss", Locale.CHINA).format(new Date(bornMs)),
                 uris.size()), y);
         y += 46;
 

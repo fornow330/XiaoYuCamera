@@ -1,11 +1,9 @@
 {
-  "versionCode": 489,
-  "versionName": "1.0.489",
-  "notes": "环拍相关修复与缓存清理",
+  "versionCode": 490,
+  "versionName": "1.0.490",
+  "notes": "修复 PDF 报告编号取时与撞号问题",
   "changelog": [
-    "环拍：从录像模式进入时正确重绑相机，不再提示「相机还没准备好」",
-    "环拍：拼接失败时回收已解码帧，降低内存压力；全景不再误报「有点糊」",
-    "缓存清理补上 pano_ 临时帧"
+    "整册 PDF 报告编号：日期与时间取同一时刻，编号精确到秒，同一分钟连出两本不再撞号"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.489.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.490.apk"
 }
