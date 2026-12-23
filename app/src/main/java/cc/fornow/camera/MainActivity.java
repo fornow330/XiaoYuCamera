@@ -940,8 +940,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 long now = System.currentTimeMillis();
                 for (File f : files) {
                     String n = f.getName();
+                    // pano_ 是环拍的临时帧：半路退出/拼接失败的残片以前没人清，
+                    // 8 张一组一两百兆，攒几次就把缓存塞满了
                     if (!n.startsWith("shot_") && !n.startsWith("motion_")
-                            && !n.startsWith("wm_") && !n.startsWith("wgc_")) continue;
+                            && !n.startsWith("wm_") && !n.startsWith("wgc_")
+                            && !n.startsWith("pano_")) continue;
                     if (now - f.lastModified() > 6L * 60 * 60 * 1000) f.delete();
                 }
             } catch (Throwable ignored) { }
@@ -3072,7 +3075,27 @@ public class MainActivity extends Activity implements LifecycleOwner {
             return;
         }
         if (!panoMode) {
-            if (videoMode) resetVideoModeQuiet();   // 录像模式没有拍照用例，先退回拍照
+            if (motionRec != null) {                // 正在录：先让用户停掉，别把录像打断
+                tip("先停掉正在录的这段再环拍");
+                return;
+            }
+            if (videoMode) {
+                // 只改标志位是不够的：录像模式只绑了「预览 + 视频」，拍照用例根本没绑，
+                // 进环拍后按快门只会一直提示「相机还没准备好」。这里老老实实解绑重绑一次
+                resetVideoModeQuiet();
+                stopBurstQuiet();
+                pendingRecStart = false;
+                torchOffQuiet();
+                if (pendingUnbind != null) {
+                    main.removeCallbacks(pendingUnbind);
+                    pendingUnbind = null;
+                }
+                unbindCameraQuiet();
+                startCamera();
+            }
+            // 拼图和环拍是两套缓冲：同时开着的话，拼图缓存里那几张会跟着环拍一起被忘掉，
+            // 用户再按「拼3」会拿到空缓冲，干脆进来时把拼图关掉
+            if (comboMode) toggleCombo();
             panoMode = true;
             clearPanoFiles();
             if (panoBtn != null) {
@@ -3205,8 +3228,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             String warn = null;
             Bitmap pano = null;
             Bitmap burn = null;
+            final java.util.List<Bitmap> frames = new java.util.ArrayList<>();
             try {
-                java.util.List<Bitmap> frames = new java.util.ArrayList<>();
                 for (File f : fs) {
                     Bitmap b = decodeFile(f.getAbsolutePath(), 1100);
                     if (b != null) frames.add(b);
@@ -3263,7 +3286,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                             rec.h = burn.getHeight();
                             ledgerOk = RecordStore.add(this, rec);
                             ok = true;
-                            warn = ShotCheck.check(burn);
+                            // 全景是缩过的拼图，拿清晰度阈值去判必然报「有点糊」，别误伤
                         }
                     }
                 }
@@ -3273,6 +3296,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 for (File f : fs) {
                     try { f.delete(); } catch (Throwable ignored) { }
                 }
+                // 中途抛异常（比如 createBitmap 内存不够）时，已经解码出来的帧也要回收，
+                // 否则这一组 8 张全挂在内存里，下一组再拼更容易直接 OOM
+                for (Bitmap b : frames) {
+                    if (b != null && !b.isRecycled()) b.recycle();
+                }
+                frames.clear();
                 if (burn != null && burn != pano && !burn.isRecycled()) burn.recycle();
                 if (pano != null && !pano.isRecycled()) pano.recycle();
             }

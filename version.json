@@ -1,10 +1,11 @@
 {
-  "versionCode": 488,
-  "versionName": "1.0.488",
-  "notes": "新增环拍全景留痕",
+  "versionCode": 489,
+  "versionName": "1.0.489",
+  "notes": "环拍相关修复与缓存清理",
   "changelog": [
-    "相机页新增「环拍」：连拍 8 张、每张转约 45°，自动拼成一张全景长图",
-    "全景照旧烧水印、进项目子目录、记台账（尺寸与校验码按拼接后像素）"
+    "环拍：从录像模式进入时正确重绑相机，不再提示「相机还没准备好」",
+    "环拍：拼接失败时回收已解码帧，降低内存压力；全景不再误报「有点糊」",
+    "缓存清理补上 pano_ 临时帧"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.488.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.489.apk"
 }
