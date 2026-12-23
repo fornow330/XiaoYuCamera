@@ -3111,10 +3111,31 @@ public class MainActivity extends Activity implements LifecycleOwner {
             tip("已退出环拍");
             return;
         }
+        final int got = panoFiles.size();
+        if (got < 2) {
+            // 只有 1 张拼不起来，别给一个按下去必然报错的按钮
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("结束这组环拍？")
+                    .setMessage("只拍了 " + got + " 张，拼不成全景。退出会丢掉这 1 张。")
+                    .setPositiveButton("丢掉退出", (d, w) -> {
+                        exitPanoQuiet();
+                        tip("已退出环拍");
+                    })
+                    .setNegativeButton("接着拍", null)
+                    .show();
+            return;
+        }
         new android.app.AlertDialog.Builder(this)
-                .setTitle("放弃这组环拍？")
-                .setMessage("已经拍了 " + panoFiles.size() + " 张，退出会全部丢掉。")
-                .setPositiveButton("放弃", (d, w) -> {
+                .setTitle("结束这组环拍？")
+                .setMessage("已经拍了 " + got + " 张：可以直接拿这几张拼成全景，"
+                        + "也可以全部丢掉重来。")
+                // 原来这里只有「放弃 / 继续拍」：现场只转到半圈、能拼的 5 张也得整组扔掉，
+                // 想留只能硬拍满 8 张（超范围的部分画面会重复）。给了「拼这几张」的路
+                .setPositiveButton("拼成 " + got + " 张全景", (d, w) -> {
+                    tip("正在拼 " + got + " 张…");
+                    composePanorama();
+                })
+                .setNeutralButton("全部丢掉", (d, w) -> {
                     exitPanoQuiet();
                     tip("已退出环拍");
                 })

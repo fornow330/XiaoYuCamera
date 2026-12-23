@@ -1,9 +1,10 @@
 {
-  "versionCode": 490,
-  "versionName": "1.0.490",
-  "notes": "修复 PDF 报告编号取时与撞号问题",
+  "versionCode": 491,
+  "versionName": "1.0.491",
+  "notes": "环拍可提前收工拼图；修正低温降雨误报中雪",
   "changelog": [
-    "整册 PDF 报告编号：日期与时间取同一时刻，编号精确到秒，同一分钟连出两本不再撞号"
+    "环拍：拍到一半可直接把已拍几张拼成全景，不必整组丢弃",
+    "天气：低温纯降雨不再误报「中雪」，按雨夹雪显示"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.490.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.491.apk"
 }

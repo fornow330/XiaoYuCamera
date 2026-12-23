@@ -189,10 +189,14 @@ public class WeatherFetcher {
 
         String word;
         if (snow >= 0.1f || (t <= 1.0f && (rain >= 0.1f || precip >= 0.1f))) {
-            // 温度在 0℃ 上下还报「雨」，落到地上就是雪/雨夹雪，按雪给更贴近现场
-            if (snow >= 1.5f || precip >= 3f) word = "中雪";
-            else if (snow >= 0.1f) word = "小雪";
-            else word = "雨夹雪";
+            // 温度在 0℃ 上下还报「雨」，落到地上多半是雨夹雪，按这个说法更贴近现场。
+            // 但只有真下雪（snowfall>0）才配说「小雪/中雪」：以前只要降水总量≥3mm 就写成「中雪」，
+            // 0.5℃ 下着 4mm 的雨，水印上印的却是「中雪 0℃」，跟眼前完全对不上
+            if (snow >= 0.1f) {
+                word = (snow >= 1.5f || precip >= 3f) ? "中雪" : "小雪";
+            } else {
+                word = "雨夹雪";
+            }
         } else if (rain >= 0.1f || precip >= 0.1f) {
             if (precip >= 3f) word = "大雨";
             else if (precip >= 1f) word = "中雨";
