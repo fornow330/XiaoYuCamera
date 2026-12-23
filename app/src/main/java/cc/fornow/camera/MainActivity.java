@@ -1366,7 +1366,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private void ensureCamera() {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA,
-                    Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_CAMERA_PERM);
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION}, REQ_CAMERA_PERM);
             return;
         }
         startCamera();
@@ -2614,11 +2615,24 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /* ======================= 自动天气 ======================= */
 
     private void maybeAskLocation() {
-        if (WeatherFetcher.hasPermission(this)) return;
         android.content.SharedPreferences sp = getSharedPreferences("wm", MODE_PRIVATE);
+        boolean fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        if (WeatherFetcher.hasPermission(this)) {
+            // 老版本只申请过粗略定位：升级上来的人粗略已授权，但仍拿不到米级坐标，
+            // 水印上的经纬度会差几百米。这里单独补问一次「精确位置」，只问一次，拒了就不再来烦
+            if (fine || sp.getBoolean("askedFineLoc", false)) return;
+            sp.edit().putBoolean("askedFineLoc", true).apply();
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQ_LOC);
+            return;
+        }
         if (sp.getBoolean("askedLoc", false)) return;
         sp.edit().putBoolean("askedLoc", true).apply();
-        requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC);
+        // 以前只申请粗略定位，水印上的经纬度却印到小数点后 5 位（约 1 米）：粗略定位误差几百米，
+        // 拿水印去核对位置的甲方会被这个「假精度」误导。这里把精确一并申请，Android 12 起
+        // 由用户在弹窗里选「精确 / 大致」，只给大致时 WeatherFetcher 会按粗精度少印几位
+        requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.ACCESS_FINE_LOCATION}, REQ_LOC);
     }
 
     private boolean weatherBusy = false;

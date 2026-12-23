@@ -280,8 +280,8 @@ public class RecordStore {
                     : (!changed.key.isEmpty() && changed.key.equals(r.key));
             if (hit) {
                 all.set(i, changed);
-                rewrite(ctx, all);
-                return true;
+                // 只有台账真的落到盘上才算改成功，写不进去要如实返回 false
+                return rewrite(ctx, all);
             }
         }
         return false;
@@ -306,7 +306,7 @@ public class RecordStore {
         rewrite(ctx, new ArrayList<>());
     }
 
-    private static void rewrite(Context ctx, List<Rec> list) {
+    private static boolean rewrite(Context ctx, List<Rec> list) {
         File f = file(ctx);
         // 以前直接打开原文件截断重写：改写中途进程被杀或手机断电，整本台账就只剩半截甚至全空。
         // 现在先写同目录的 .tmp，写完 fsync 再原子改名，中途失败原文件保持不动。
@@ -323,8 +323,11 @@ public class RecordStore {
             ok = true;
         } catch (Throwable ignored) {
         }
+        boolean written = false;
         if (ok) {
-            if (!tmp.renameTo(f)) {
+            if (tmp.renameTo(f)) {
+                written = true;
+            } else {
                 // rename 失败（少见的文件系统）时退回直接覆盖
                 boolean copied = false;
                 try (FileOutputStream fos = new FileOutputStream(f, false)) {
@@ -335,6 +338,7 @@ public class RecordStore {
                     copied = true;
                 } catch (Throwable ignored) { }
                 if (copied) {
+                    written = true;
                     //noinspection ResultOfMethodCallIgnored
                     tmp.delete();
                 }
@@ -346,6 +350,9 @@ public class RecordStore {
             tmp.delete();
         }
         invalidate();
+        // 写失败时要如实回给调用方：以前这里不返回结果，台账页点「保存」
+        // 照样提示「已改」，退出重进才发现一个字都没落盘
+        return written;
     }
 
     /**

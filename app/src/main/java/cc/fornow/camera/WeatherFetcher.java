@@ -114,7 +114,16 @@ public class WeatherFetcher {
             if (!hasPermission(ctx)) return "";
             Location l = lastLocation(ctx);
             if (l == null) return "";
-            String s = String.format(java.util.Locale.US, "%s%.5f %s%.5f",
+            // 定位精度差的时候（用户只给了「大致位置」，误差几百米）不能照样印 5 位小数：
+            // 小数点后 5 位看着是「米级」，实际差几百米，甲方按水印核对位置会被误导。
+            // 精度拿不到（老系统没这个字段）就按原来的 5 位印；精度 > 100 米只印到 3 位（约 100 米）
+            int digits = 5;
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 26 && l.hasAccuracy()
+                        && l.getAccuracy() > 100f) digits = 3;
+            } catch (Throwable ignored) {
+            }
+            String s = String.format(java.util.Locale.US, "%s%." + digits + "f %s%." + digits + "f",
                     l.getLatitude() >= 0 ? "北纬" : "南纬", Math.abs(l.getLatitude()),
                     l.getLongitude() >= 0 ? "东经" : "西经", Math.abs(l.getLongitude()));
             if (l.hasAltitude()) {

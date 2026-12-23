@@ -599,7 +599,7 @@ public class RecordListActivity extends Activity {
                         src.area = oa;
                         src.content = oc;
                         src.problem = op;
-                        toast("这条记录已经找不到了");
+                        toast("没改成功：这条可能已经不在了，或者台账文件写不进去（看下存储空间）");
                     }
                     dlg.dismiss();
                 }));
