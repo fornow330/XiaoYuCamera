@@ -1062,9 +1062,12 @@ public class VideoWatermark {
                 while ((n = is.read(buf)) > 0) os.write(buf, 0, n);
                 os.flush();
             }
+            // 以前发 ACTION_MEDIA_SCANNER_SCAN_FILE 广播：Android 8 起不少 ROM 直接忽略这个广播，
+            // 表现就是老系统（7~9）录完视频加了水印，相册里要过半天甚至重启才看得到。
+            // 跟照片那边一致，改用 MediaScannerConnection 点名扫这一个文件
             try {
-                ctx.sendBroadcast(new android.content.Intent(
-                        android.content.Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, Uri.fromFile(dst)));
+                android.media.MediaScannerConnection.scanFile(ctx,
+                        new String[]{dst.getAbsolutePath()}, new String[]{"video/mp4"}, null);
             } catch (Throwable ignored) {
             }
             return Uri.fromFile(dst);

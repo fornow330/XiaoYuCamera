@@ -1891,13 +1891,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
                             }
                         }
                         if (fin.hasError()) {
-                            tip("录制失败（错误码 " + fin.getError() + "），这次没出片");
+                            // 上一段的收尾回调可能晚到（已经又开了新的一段）：那时屏幕上
+                            // 正显示新的录制计时，一句「录制失败，这次没出片」会让人以为
+                            // 正在录的这段也废了。只有这一段仍是当前段才报给界面看
                             if (out.exists()) out.delete();
+                            if (current) tip("录制失败（错误码 " + fin.getError() + "），这次没出片");
                             return;
                         }
                         Uri u = fin.getOutputResults().getOutputUri();
                         if (u == null) {
-                            tip("录制没有生成文件");
+                            if (current) tip("录制没有生成文件");
                             return;
                         }
                         tip("录像完成，正在加水印");
