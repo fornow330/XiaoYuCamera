@@ -35,6 +35,8 @@ public class RecordStore {
     public static class Rec {
         /** 只有搜索用：七个字段的小写拼接缓存，不进 json */
         public transient String lowText;
+        /** 老记录没有 verify 时按字段现算的校验码，算一次就存这儿；改过文字要清空重算 */
+        public transient String codeCache;
         public long ts;
         public String project = "";
         public String unit = "";
@@ -295,6 +297,8 @@ public class RecordStore {
             }
         }
         if (at < 0) return false;
+        // 文字改了，之前按老文字算好的校验码就作废了：不清掉的话列表/导出还印旧码
+        changed.codeCache = null;
         all.set(at, changed);
         // 只有台账真的落到盘上才算改成功，写不进去要如实返回 false
         return rewrite(ctx, all);
@@ -377,7 +381,13 @@ public class RecordStore {
     public static String code(Rec r) {
         if (r == null) return "";
         if (r.verify != null && !r.verify.trim().isEmpty()) return r.verify.trim();
-        return computeCode(r);
+        // 台账列表每绑定一行、CSV 每导一条都会问一次校验码。老记录（没存 verify）以前每次
+        // 现建一个 SimpleDateFormat 再算一遍 SHA-256，几百条老记录一滑屏就是几百次，
+        // 列表明显发涩。同一条记录的文字不变，算出来的码就不变，算一次记住
+        if (r.codeCache != null) return r.codeCache;
+        String c = computeCode(r);
+        r.codeCache = c;
+        return c;
     }
 
     public static String computeCode(Rec r) {
