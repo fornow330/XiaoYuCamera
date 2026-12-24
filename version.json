@@ -1,13 +1,12 @@
 {
-  "versionCode": 501,
-  "versionName": "1.0.501",
-  "notes": "台账按唯一键匹配再改；改记录写盘失败不再关窗丢已填内容",
+  "versionCode": 502,
+  "versionName": "1.0.502",
+  "notes": "水印绘制去掉每帧矩形/圆角数组分配，拖动更跟手",
   "changelog": [
-    "修复：不同项目/区域各存一个子目录，同一秒拍的照片可能在两个子目录里同名，之前改台账是按文件名先找，会改到另一条记录头上；现在先按唯一键匹配，老记录才退回按文件名",
-    "修复：台账改记录写盘失败时弹窗仍然关掉，刚输入的文字跟着丢了；现在失败留在弹窗里，内容原样保留可再试",
-    "复查：样式导入导出的去重键、命名冲突顺延、导入后应用规则，以及台账导出 CSV 转义与整册指纹，未发现新问题"
+    "优化：水印绘制每帧都新建卡片矩形和两组圆角数组（拖动水印时一秒几十帧），现在跟着画笔一起复用，减少 GC 打断，拖动更跟手",
+    "复查：报告 PDF 页码/编号与封面口径、相册批量删除与系统删除确认回查、缩略图缓存尺寸单位，未发现新问题"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.501.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.502.apk",
   "size": 1213870,
   "date": "2026-12-24"
 }

@@ -50,6 +50,19 @@ public class Watermark {
         final Path path = new Path();
         final RectF tmp = new RectF();
         final RectF tmp2 = new RectF();
+        // 卡片整体矩形和两组圆角数组：以前每帧各 new 一次（拖动水印时一秒几十次），
+        // 攒下来的垃圾让 GC 频繁打断预览，画面看着一顿一顿的；这里跟着画笔一起复用
+        final RectF card = new RectF();
+        final float[] radiiTop = new float[8];
+        final float[] radiiBottom = new float[8];
+
+        /** 按当前卡片圆角刷新两组圆角数组（上圆下平 / 上平下圆），只改数值不再新建数组 */
+        void radii(float r) {
+            radiiTop[0] = r; radiiTop[1] = r; radiiTop[2] = r; radiiTop[3] = r;
+            radiiTop[4] = 0f; radiiTop[5] = 0f; radiiTop[6] = 0f; radiiTop[7] = 0f;
+            radiiBottom[0] = 0f; radiiBottom[1] = 0f; radiiBottom[2] = 0f; radiiBottom[3] = 0f;
+            radiiBottom[4] = r; radiiBottom[5] = r; radiiBottom[6] = r; radiiBottom[7] = r;
+        }
 
         void ensure(float csPx) {
             if (Math.abs(csPx - cs) < 0.5f) return;
@@ -198,9 +211,16 @@ public class Watermark {
 
     /** 已算过尺寸时直接传 m，省掉一次 measure（预览拖动时每帧都走这里） */
     private static RectF cardRect(float W, float H, WmConfig cfg, Metrics m) {
+        return cardRect(W, H, cfg, m, new RectF());
+    }
+
+    /** 结果写进 out 的版本：绘制循环里的矩形跟着画笔复用，不再每帧新建 */
+    private static RectF cardRect(float W, float H, WmConfig cfg, Metrics m, RectF out) {
         if (cfg != null && cfg.template != null
                 && !WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
-            return WatermarkTemplates.rect(W, H, cfg);
+            RectF t = WatermarkTemplates.rect(W, H, cfg);
+            out.set(t.left, t.top, t.right, t.bottom);
+            return out;
         }
         if (m == null) m = measure(W, H, cfg);
         float cw = m.totalW, ch = m.totalH;
@@ -214,7 +234,8 @@ public class Watermark {
             left = W * 0.026f;
             top = H - H * 0.024f - ch;
         }
-        return new RectF(left, top, left + cw, top + ch);
+        out.set(left, top, left + cw, top + ch);
+        return out;
     }
 
     private static float clampRange(float v, float lo, float hi) {
@@ -240,7 +261,9 @@ public class Watermark {
     private static void drawLocked(Canvas canvas, float W, float H, WmConfig cfg,
                                    Metrics m, Bitmap logo, String timeStr) {
         float cs = m.cardW;
-        RectF all = cardRect(W, H, cfg, m);
+        PEN.radii(cs * 0.020f);
+        // 复用画笔里的矩形，不再每帧新建（拖动水印时一秒几十帧）
+        RectF all = cardRect(W, H, cfg, m, PEN.card);
         float left = all.left;
         float top = all.top;
         float bottom = all.bottom;
@@ -264,7 +287,7 @@ public class Watermark {
         float rowH = cs * 0.078f;
         float bodyVPad = cs * 0.014f;
         float footPx = cs * 0.055f;
-        float radius = cs * 0.020f;
+        float radius = cs * 0.020f;   // 圆角数组已在上面按同一个值刷新过
         int theme = WmPalette.primary(cfg);   // 蓝条颜色可整套换（工程蓝/藏蓝/安全橙…）
 
         Paint p = PEN.body;
@@ -275,8 +298,8 @@ public class Watermark {
         PEN.tmp.set(all.left, all.top + cs * 0.008f, all.right, all.bottom + cs * 0.008f);
         canvas.drawRoundRect(PEN.tmp, radius, radius, p);
 
-        float[] radiiTop = {radius, radius, radius, radius, 0, 0, 0, 0};
-        float[] radiiBottom = {0, 0, 0, 0, radius, radius, radius, radius};
+        float[] radiiTop = PEN.radiiTop;
+        float[] radiiBottom = PEN.radiiBottom;
 
         // ---------------- 页眉 ----------------
         float y = top;
