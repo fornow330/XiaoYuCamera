@@ -2419,6 +2419,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
         deviceRotation = rot;
         if (imageCapture != null) imageCapture.setTargetRotation(rot);
         if (previewUseCase != null) previewUseCase.setTargetRotation(rot);
+        // 录像用例也要跟着转：漏了这一句，横握录完的视频还是竖的（或反过来），
+        // 录的时候预览是正的，成片方向却是歪的
+        if (videoCapture != null) {
+            try {
+                videoCapture.setTargetRotation(rot);
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     /** 取景框铺满整个可用区域：手机横拿时预览转正，界面本身不转 */

@@ -272,6 +272,13 @@ public class GalleryActivity extends Activity {
             final boolean okScan = scanned;
             runOnUiThread(() -> {
                 lastScanMs = System.currentTimeMillis();
+                // 扫库过程中又有新照片落下（拍完立刻进相册很常见）：这一趟查的是拍照前的库，
+                // 脏标记却已经在开头清掉了，30 秒内再进来就会被「刚扫过」挡住，
+                // 新照片一直不出现。扫完发现又脏了就再补扫一趟。
+                if (sDirty) {
+                    lastReloadMs = 0L;
+                    reload();
+                }
                 if (!okScan) {
                     // 查库这一步本身失败（相册服务异常、权限刚被收回）时，li 是空的，
                     // 以前照样交给 applyData：已经拍过几十张的人打开相册看到「还没有拍过照片」，
