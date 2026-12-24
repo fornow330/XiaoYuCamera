@@ -1,12 +1,12 @@
 {
-  "versionCode": 502,
-  "versionName": "1.0.502",
-  "notes": "水印绘制去掉每帧矩形/圆角数组分配，拖动更跟手",
+  "versionCode": 503,
+  "versionName": "1.0.503",
+  "notes": "录像加水印 GL 渲染去掉每帧 Matrix/数组分配，长视频处理更稳",
   "changelog": [
-    "优化：水印绘制每帧都新建卡片矩形和两组圆角数组（拖动水印时一秒几十帧），现在跟着画笔一起复用，减少 GC 打断，拖动更跟手",
-    "复查：报告 PDF 页码/编号与封面口径、相册批量删除与系统删除确认回查、缩略图缓存尺寸单位，未发现新问题"
+    "优化：录像加水印的 GL 渲染每帧都新建 Matrix、矩阵数值数组和纹理坐标数组（30 帧一秒就是 90 个对象），改为循环外复用，长视频处理时不再因 GC 掉帧",
+    "复查：视频路径的编码器输入槽等待与 EOS 送达、音轨按视频首帧对齐、封装失败回退只搬视频，以及配置写盘的 400ms 去抖与页面退出时补写，未发现新问题"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.502.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.503.apk",
   "size": 1213870,
   "date": "2026-12-24"
 }

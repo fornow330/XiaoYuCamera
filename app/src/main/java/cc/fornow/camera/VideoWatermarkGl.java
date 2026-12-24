@@ -217,8 +217,13 @@ public class VideoWatermarkGl {
             watchdog.setDaemon(true);
             watchdog.start();
 
-            // 每帧都 new float[16] 取变换矩阵：一小时视频上百兆垃圾，GC 一抖就掉帧，挪到循环外复用
+            // 每帧都 new float[16] 取变换矩阵：一小时视频上百兆垃圾，GC 一抖就掉帧，挪到循环外复用。
+            // 下面那几样（Matrix、setValues 的 9 个值、纹理坐标 8 个值）也是一帧一份，
+            // 以前一秒 30 帧就是 90 个对象，一段几分钟的录像攒出几十万个，GC 一停渲染就顿一下
             final float[] tr = new float[16];
+            final Matrix trMtx = new Matrix();
+            final float[] trVals = new float[9];
+            final float[] tcs = new float[8];
             while (!eos) {
                 if (cancel != null && cancel.get()) throw new Exception("已取消");
                 if (System.currentTimeMillis() - lastMove > 25000) {
@@ -268,10 +273,22 @@ public class VideoWatermarkGl {
                         }
 
                         // 视频帧：按 SurfaceTexture 的变换矩阵校正方向与裁剪
-                        Matrix mtx = new Matrix();
-                        mtx.setValues(new float[]{tr[0], tr[4], tr[12], tr[1], tr[5], tr[13], tr[3], tr[7], tr[15]});
-                        float[] tcs = {0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f};
-                        mtx.mapPoints(tcs);
+                        // 复用循环外那份 Matrix 和数组：结果写进同一组值，帧与帧之间没有残留
+                        trVals[0] = tr[0];
+                        trVals[1] = tr[4];
+                        trVals[2] = tr[12];
+                        trVals[3] = tr[1];
+                        trVals[4] = tr[5];
+                        trVals[5] = tr[13];
+                        trVals[6] = tr[3];
+                        trVals[7] = tr[7];
+                        trVals[8] = tr[15];
+                        trMtx.setValues(trVals);
+                        tcs[0] = 0f; tcs[1] = 0f;
+                        tcs[2] = 1f; tcs[3] = 0f;
+                        tcs[4] = 0f; tcs[5] = 1f;
+                        tcs[6] = 1f; tcs[7] = 1f;
+                        trMtx.mapPoints(tcs);
 
                         long pts = info.presentationTimeUs;
                         if (basePts < 0) basePts = pts;
