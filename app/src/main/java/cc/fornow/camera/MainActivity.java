@@ -156,12 +156,16 @@ public class MainActivity extends Activity implements LifecycleOwner {
         for (int i = 0; i < list.size(); i++) {
             ProjectStore.P p = list.get(i);
             String nm = p.name + (p.area == null || p.area.trim().isEmpty() ? "" : " · " + p.area);
+            String tag = ProjectStore.stateLabel(p.state);
+            if (!tag.isEmpty()) nm = tag + " " + nm;
             names[i] = (i == curIdx) ? "✓ " + nm : nm;
         }
+        final int curState = curIdx < 0 ? ProjectStore.ST_NORMAL : list.get(curIdx).state;
         new android.app.AlertDialog.Builder(this)
-                .setTitle("切换项目")
+                .setTitle("切换项目（长名单里 ✓ 是当前）")
                 .setItems(names, (d, which) -> {
-                    ProjectStore.apply(this, cfg, list.get(which));
+                    ProjectStore.P p = list.get(which);
+                    ProjectStore.apply(this, cfg, p);
                     cfg.save(this);
                     if (camOverlay != null) camOverlay.invalidate();
                     if (photoView != null && photoView.bmp != null) photoView.invalidate();
@@ -169,10 +173,38 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     // 换项目等于换工地：天气已清空，但自动天气只在进出页面时才补，
                     // 停在这一页接着拍就会印着空天气栏。这里立刻按新工地取一次
                     refreshWeatherIfNeeded();
-                    toast("已切到「" + list.get(which).name + "」，之后拍的照片存到它的文件夹");
+                    refreshCamHint();
+                    // 切到锁定/归档的工程也要说清楚：能进去查历史，但快门是拍不出东西的
+                    String block = ProjectStore.blockReason(this, cfg);
+                    toast(block.isEmpty()
+                            ? "已切到「" + p.name + "」，之后拍的照片存到它的文件夹"
+                            : "已切到「" + p.name + "」：" + block);
                 })
-                .setNegativeButton("取消", null)
+                .setPositiveButton(curState == ProjectStore.ST_LOCKED ? "解锁" : "锁定",
+                        (d, w) -> setProjectState(curState == ProjectStore.ST_LOCKED
+                                ? ProjectStore.ST_NORMAL : ProjectStore.ST_LOCKED))
+                .setNegativeButton(curState == ProjectStore.ST_ARCHIVED ? "取消归档" : "归档",
+                        (d, w) -> setProjectState(curState == ProjectStore.ST_ARCHIVED
+                                ? ProjectStore.ST_NORMAL : ProjectStore.ST_ARCHIVED))
+                .setNeutralButton("关闭", null)
                 .show();
+    }
+
+    /** 当前工程的锁定/归档切换：真正写进项目条，重进 App 也还在 */
+    private void setProjectState(int st) {
+        if (ProjectStore.current(this, cfg) == null) {
+            toast("当前配置没对上任何项目，先在编辑页把它存成一个项目再锁");
+            return;
+        }
+        if (!ProjectStore.setState(this, cfg, st)) {
+            toast("没改成功，再试一次");
+            return;
+        }
+        refreshCamHint();
+        if (camOverlay != null) camOverlay.invalidate();
+        toast(st == ProjectStore.ST_LOCKED ? "已锁定当前工程：之后只能查、不能拍"
+                : st == ProjectStore.ST_ARCHIVED ? "已归档当前工程：不再接收新照片"
+                : "已恢复为正常工程，可以继续拍");
     }
 
     /** 关于本机：版本、数据处理去向、天气来源、许可 */
@@ -205,6 +237,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 + "验收时按册子上的文件名在相册里搜到原图，核对时间和校验码，就能逐条对。"
                 + "册子被改一条、添一条，整册指纹就对不上——所以真正管用的是甲方手里那一份。\n"
                 + "导出的 CSV 末尾同样附整册指纹：用 Excel 筛选、排序再发也行，但发出去以后就不要再改。\n\n"
+                + "【数字签名（比校验码更硬的那一层）】\n"
+                + "照片落进台账时，用本机 Keystore 里的私钥把「尺寸 + 时间 + 六个字段」那串原文签一次，签名存进台账。"
+                + "之后台账详情里看到「✓ 验签通过」，说明这条是这台机器写的、文字没被改过；"
+                + "看到「✗」说明改过文字，或者签名不是这台机器签的。\n"
+                + "校验码（照片上印的那串）算法是公开的，谁都能照规则重算；签名要靠私钥，私钥出不了这台机器，两层都过才算真。"
+                + "私钥不能导出，所以只有本机能直接验签；CSV 末尾附了公钥和公钥指纹，把它交给会验的人，用 openssl 就能在别的电脑上独立验。\n\n"
+                + "【工程锁定 / 归档】\n"
+                + "一个工程干完了，在「切换项目」里把它锁定或归档：台账、照片都还能查，但快门、录像、环拍一律不出片，"
+                + "免得收尾阶段又混进别的项目的照片。要接着拍就原地解锁。\n\n"
                 + "天气数据来源：Weather data by Open-Meteo.com（CC BY 4.0）\n"
                 + "第三方组件：AndroidX CameraX、Annotation、Lifecycle（Apache License 2.0）\n"
                 + "本程序按 GNU GPL v3 发布，可自由使用、修改、再分发。";
@@ -254,7 +295,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     private void refreshCamHint() {
         if (camHint == null) return;
-        camHint.setText(cfg.styleLabel());
+        // 锁定/归档的工程在提示条上直接标出来：不然用户按半天快门没反应，还以为相机坏了
+        String label = cfg.styleLabel();
+        int st = ProjectStore.stateOf(this, cfg);
+        if (st == ProjectStore.ST_LOCKED) label = "🔒 已锁定 · " + label;
+        else if (st == ProjectStore.ST_ARCHIVED) label = "📦 已归档 · " + label;
+        camHint.setText(label);
     }
 
     @Override
@@ -1821,6 +1867,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
             tip("已停止，正在加水印…");
             return;
         }
+        // 锁定/归档的工程不许开录：已经在录的那段上面照常收尾，新的这段起不来
+        String block = ProjectStore.blockReason(this, cfg);
+        if (!block.isEmpty()) {
+            tip(block);
+            return;
+        }
         if (videoCapture == null || imageCapture != null) {
             // 录像模式应该是「只绑预览+录像」，还挂着拍照用例说明没切干净，重绑一次。
             // 不能走 releaseCameraForOtherPage：它会 resetVideoModeQuiet() 把录像模式退回拍照，
@@ -2689,27 +2741,35 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void exportStyles() {
-        final String name = "水印设置_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
-                .format(new Date()) + ".json";
+        final String name = "水印样式包_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                .format(new Date()) + ".zip";
+        // 先在主线程拍一份配置快照：打包在后台跑的时候用户可能正在编辑页拖栏目，
+        // 后台线程直接读 cfg.rows 会一边遍历一边被改
+        final WmConfig snap = cfg.copy();
         io.execute(() -> {
-            // 导出文本（十几套样式 + 配色全序列化）搬进后台，别在主线程点一下卡半拍
-            final String text = WmStyleStore.exportText(this, cfg);
+            // 打包（全部样式 + 当前设置 + logo + 说明）搬进后台，别在主线程点一下卡半拍
+            byte[] data = null;
+            try {
+                data = StylePack.build(this, snap);
+            } catch (Throwable ignored) {
+            }
             String path = null;
             try {
+                if (data == null) throw new Exception("打包失败");
                 if (Build.VERSION.SDK_INT >= 29) {
                     android.content.ContentValues v = new android.content.ContentValues();
                     v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
-                    v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                    v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/zip");
                     v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
                             android.os.Environment.DIRECTORY_DOWNLOADS + "/" + ImageSaver.ALBUM);
                     Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                     if (u == null) throw new Exception("写入失败");
                     try (java.io.OutputStream os = getContentResolver().openOutputStream(u)) {
                         if (os == null) throw new Exception("写入失败");
-                        os.write(text.getBytes("UTF-8"));
+                        os.write(data);
                         os.flush();
                     } catch (Throwable t) {
-                        // 写失败把这条下载记录删掉，别在「下载/小羽水印相机」里留个 0 字节的 json，
+                        // 写失败把这条下载记录删掉，别在「下载/小羽水印相机」里留个 0 字节的 zip，
                         // 用户点开是空的还以为是导出好的设置文件
                         try { getContentResolver().delete(u, null, null); } catch (Throwable ignored) { }
                         throw t;
@@ -2721,7 +2781,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     dir.mkdirs();
                     File f = new File(dir, name);
                     try (java.io.FileOutputStream fos = new java.io.FileOutputStream(f)) {
-                        fos.write(text.getBytes("UTF-8"));
+                        fos.write(data);
                         fos.flush();
                     } catch (Throwable t) {
                         //noinspection ResultOfMethodCallIgnored
@@ -2734,13 +2794,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 path = null;
             }
             final String p2 = path;
-            main.post(() -> toast(p2 == null ? "导出失败" : "已导出水印设置：" + p2));
+            main.post(() -> toast(p2 == null
+                    ? "打包失败：检查一下存储权限和空间"
+                    : "已导出样式包（含样式与 logo）：" + p2 + "，发给同事让他导入就行"));
         });
     }
 
     private void importStyles(final Uri uri) {
         io.execute(() -> {
-            String text = null;
+            byte[] data = null;
             try {
                 java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
                 try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
@@ -2749,13 +2811,61 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     int n;
                     while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
                 }
-                text = bo.toString("UTF-8");
+                data = bo.toByteArray();
             } catch (Throwable ignored) {
             }
+            // 两种都收：新的 zip 样式包，和以前导出的单个 .json（魔数判断，不看后缀）
+            String text = null;
+            byte[] logoBytes = null;
+            String packErr = null;
+            if (data != null && StylePack.isZip(data)) {
+                StylePack.R r = StylePack.unpack(data);
+                text = r.json;
+                logoBytes = r.logo;
+                packErr = r.err;
+            } else if (data != null) {
+                try {
+                    text = new String(data, "UTF-8");
+                } catch (Throwable ignored) {
+                }
+            }
             final String t = text;
+            final byte[] lg = logoBytes;
+            final String pe = packErr;
             // 读文件放后台，但「套到 cfg 上」必须回主线程：cfg 是取景框、加水印页共用的同一个对象，
             // 后台线程在改 rows/项目名时主线程正在按它画面，轻则一帧画出半旧半新，重则遍历 rows 时被改崩
-            main.post(() -> applyImportedStyles(t));
+            main.post(() -> {
+                if (t == null) {
+                    toast(pe != null && !pe.isEmpty() ? "样式包打不开：" + pe : "这个文件不是水印设置备份");
+                    return;
+                }
+                applyImportedStyles(t);
+                applyPackedLogo(lg);
+            });
+        });
+    }
+
+    /** 样式包里的 logo：导入方没设过自定义 logo 才套；已经有自己的就不动（别把人家的图顶掉） */
+    private void applyPackedLogo(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) return;
+        boolean hasOwn = new File(getFilesDir(), "logo_custom.png").exists();
+        if (hasOwn) return;
+        io.execute(() -> {
+            boolean ok = LogoStore.saveCustomBytes(this, bytes);
+            main.post(() -> {
+                if (!ok || isFinishing() || isDestroyed()) return;
+                logo = LogoStore.load(this);
+                if (camOverlay != null) {
+                    camOverlay.logo = logo;
+                    camOverlay.invalidate();
+                }
+                if (photoView != null) {
+                    photoView.logo = logo;
+                    photoView.invalidate();
+                }
+                if (editPageView != null) editPageView.rebuildList();
+                toast("样式包里带的 logo 也一起装上了");
+            });
         });
     }
 
@@ -2805,8 +2915,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         try {
             // 必须和 RecordStore.computeCode 逐字一致：那边空字段当空串，这边直接拼会把 null 写成 "null"，
             // 同一条记录两边算出来不同，台账就会把正常照片标成「已改动」
-            String raw = w + "x" + h + "|" + safe(timeText) + "|" + safe(c.project) + "|" + safe(c.area)
-                    + "|" + safe(c.content) + "|" + safe(c.problem) + "|" + safe(c.unit);
+            // 原文一律走 RecordStore.rawText：照片上印的码、台账里的签名、台账里重算的码
+            // 必须是同一串，三处各写一份迟早会漏掉某个字段（以前这里就重复拼过一遍）
+            String raw = RecordStore.rawText(w, h, timeText, c.project, c.area,
+                    c.content, c.problem, c.unit);
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
             byte[] d = md.digest(raw.getBytes("UTF-8"));
             StringBuilder sb = new StringBuilder("#");
@@ -2988,6 +3100,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void shoot() {
+        // 锁定/归档的工程不许出片：挡在最前面，拍照、录像、环拍、连拍、拼图都从这一个门进来
+        String block = ProjectStore.blockReason(this, cfg);
+        if (!block.isEmpty()) {
+            tip(block);
+            return;
+        }
         if (panoMode) {            // 音量键 / 快门点击统一走环拍的下一张
             shootPano();
             return;

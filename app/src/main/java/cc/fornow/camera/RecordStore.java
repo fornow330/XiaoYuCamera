@@ -46,6 +46,8 @@ public class RecordStore {
         public String loc = "";
         public String weather = "";
         public String verify = "";
+        /** 设备私钥对原文（尺寸+时间+六个字段）的签名：证明这条是这台机器写的、事后没改过 */
+        public String sig = "";
         public String file = "";
         /** 唯一键：补录记录没有文件名，改记录时靠它定位 */
         public String key = "";
@@ -65,6 +67,7 @@ public class RecordStore {
                 o.put("loc", loc);
                 o.put("weather", weather);
                 o.put("verify", verify);
+                o.put("sig", sig);
                 o.put("file", file);
                 o.put("key", key);
                 o.put("w", w);
@@ -86,6 +89,7 @@ public class RecordStore {
             r.loc = o.optString("loc", "");
             r.weather = o.optString("weather", "");
             r.verify = o.optString("verify", "");
+            r.sig = o.optString("sig", "");
             r.file = o.optString("file", "");
             r.key = o.optString("key", "");
             if (r.key.isEmpty()) {
@@ -131,6 +135,13 @@ public class RecordStore {
         if (hasKey(ctx, r.key)) {
             r.key = r.key + "-" + KEY_SEQ.incrementAndGet();
             while (hasKey(ctx, r.key)) r.key = r.key + "-" + KEY_SEQ.incrementAndGet();
+        }
+        // 落盘前用设备密钥签一下：签的就是照片上印校验码用的同一串原文。
+        // 只签「有照片尺寸的」——纯文字补录没有照片，签了也证明不了什么；
+        // 本机建不出密钥时 sign 返回空串，往下一切照旧（只是没有签名）
+        if (safe(r.sig).isEmpty() && r.w > 0 && r.h > 0) {
+            r.sig = SealKey.sign(rawText(r.w, r.h, timeText(r.ts),
+                    r.project, r.area, r.content, r.problem, r.unit));
         }
         File ledger = file(ctx);
         // 上一次写到一半（进程被杀、断电）会在文件末尾留下半行 JSON：直接把新记录接上去，
@@ -182,9 +193,49 @@ public class RecordStore {
      * 没照片、或本来就没有校验码的记录不算不一致。
      */
     public static boolean consistent(Rec r) {
-        if (r == null || r.verify == null || r.verify.isEmpty()) return true;
+        if (r == null) return true;
         String now = computeCode(r);
-        return now.isEmpty() || now.equals(r.verify);
+        if (!(r.verify == null || r.verify.isEmpty() || now.isEmpty() || now.equals(r.verify.trim()))) {
+            return false;
+        }
+        // 有签名的还要验签：签名是拍照时对同一串原文签的，文字改过（或签名不是这台机器出的）就验不过
+        if (r.w > 0 && r.h > 0 && r.sig != null && !r.sig.isEmpty()) {
+            int v = SealKey.verify(rawText(r.w, r.h, timeText(r.ts),
+                    r.project, r.area, r.content, r.problem, r.unit), r.sig);
+            // v == -1 是本机没有那把钥匙（重装系统/换机/清了 Keystore），证明不了但也不能算被改
+            if (v == 0) return false;
+        }
+        return true;
+    }
+
+    /**
+     * 签名状态：2 验签通过 / 1 没有签名（老记录或本机不支持）/ 0 验签失败（内容被改过）/ 3 本机验不了
+     * 详情页、台账列表按这个如实说，别把「没签名」说成「已验真」。
+     */
+    public static int sigState(Rec r) {
+        if (r == null || r.w <= 0 || r.h <= 0) return 1;
+        if (r.sig == null || r.sig.isEmpty()) return 1;
+        int v = SealKey.verify(rawText(r.w, r.h, timeText(r.ts),
+                r.project, r.area, r.content, r.problem, r.unit), r.sig);
+        return v == 1 ? 2 : v == 0 ? 0 : 3;
+    }
+
+    /** 台账里那条记录的「原文」：宽高 + 水印时间 + 项目/区域/内容/问题/单位。
+     *  顺序和分隔符都不能动——照片上印的校验码、台账里的签名都按这一串算 */
+    public static String rawText(int w, int h, String timeText, String project, String area,
+                                 String content, String problem, String unit) {
+        return w + "x" + h + "|" + safe(timeText) + "|" + safe(project) + "|" + safe(area)
+                + "|" + safe(content) + "|" + safe(problem) + "|" + safe(unit);
+    }
+
+    /** 台账时间戳 → 水印上的时间文本（和拍照时同一个格式、同一个 Locale） */
+    public static String timeText(long ts) {
+        try {
+            return new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US)
+                    .format(new java.util.Date(ts));
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     /** 缓存：文件大小+时间没变就不重新解析（台账、日报、PDF 会各读一次） */
@@ -393,13 +444,9 @@ public class RecordStore {
     public static String computeCode(Rec r) {
         if (r == null || r.w <= 0 || r.h <= 0) return "";
         try {
-            java.text.SimpleDateFormat f =
-                    new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US);
-            String raw = r.w + "x" + r.h + "|" + f.format(new java.util.Date(r.ts)) + "|"
-                    + safe(r.project) + "|" + safe(r.area) + "|" + safe(r.content) + "|"
-                    + safe(r.problem) + "|" + safe(r.unit);
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] d = md.digest(raw.getBytes("UTF-8"));
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(
+                    rawText(r.w, r.h, timeText(r.ts), r.project, r.area, r.content, r.problem, r.unit)
+                            .getBytes("UTF-8"));
             StringBuilder sb = new StringBuilder("#");
             for (int i = 0; i < 4; i++) sb.append(String.format(java.util.Locale.ROOT, "%02X", d[i]));
             return sb.toString();
@@ -437,7 +484,10 @@ public class RecordStore {
                         .append(r.problem == null ? "" : r.problem).append('|')
                         .append(r.loc == null ? "" : r.loc).append('|')
                         .append(r.weather == null ? "" : r.weather).append('|')
-                        .append(r.verify == null ? "" : r.verify).append('\n');
+                        .append(r.verify == null ? "" : r.verify).append('|')
+                        // 签名也串进去：把某条换成「别处拍的、签名对不上」的照片，
+                        // 整册指纹必须跟着变，不然「改一条就对不上」这句话就只对了一半
+                        .append(r.sig == null ? "" : r.sig).append('\n');
             }
             byte[] h = java.security.MessageDigest.getInstance("SHA-256")
                     .digest(sb.toString().getBytes(StandardCharsets.UTF_8));
@@ -469,7 +519,7 @@ public class RecordStore {
         StringBuilder sb = new StringBuilder();
         // 带 BOM，Excel 双击打开中文不乱码
         sb.append('\uFEFF');
-        sb.append("序号,拍摄时间,项目名称,单位名称,施工区域,施工内容,检查问题,地点,天气,校验码,文件名,宽,高,来源\r\n");
+        sb.append("序号,拍摄时间,项目名称,单位名称,施工区域,施工内容,检查问题,地点,天气,校验码,文件名,宽,高,来源,数字签名\r\n");
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA);
         int i = 1;
         for (Rec r : all) {
@@ -491,10 +541,21 @@ public class RecordStore {
                     .append("cam".equals(r.src) ? "相机拍摄"
                             : "manual".equals(r.src) ? "文字补录"
                             : "add".equals(r.src) ? "相册加水印" : "未标注")
+                    .append(',')
+                    // 签名（Base64 DER）：配合末尾的公钥，换个工具也能独立验一条记录有没有被改
+                    .append(csv(r.w > 0 && r.h > 0 && r.sig != null && !r.sig.isEmpty()
+                            ? r.sig : "未签名"))
                     .append("\r\n");
         }
         sb.append("\r\n#整册指纹,").append(bookPrint(all))
                 .append(",共 ").append(all.size()).append(" 条,改一条这行就对不上\r\n");
+        // 公钥一起附上：私钥出不了这台机器，但把公钥给甲方，他们就能自己验每条数字签名
+        String pk = SealKey.pubKeyText();
+        String fp = SealKey.fingerprint();
+        if (!fp.isEmpty()) {
+            sb.append("#签名公钥指纹,").append(fp).append(",同一台机器拍的记录指纹相同").append('\n');
+            sb.append("#签名公钥,").append(pk).append(",ECDSA P-256 SHA-256\r\n");
+        }
         String safe = fileName == null ? "照片台账" : fileName.replaceAll("[\\\\/:*?\"<>|]", "").trim();
         if (safe.isEmpty()) safe = "照片台账";
         String name = safe + "_" + new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)

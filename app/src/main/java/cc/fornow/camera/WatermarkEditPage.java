@@ -472,12 +472,12 @@ public class WatermarkEditPage extends LinearLayout {
         LinearLayout ioRow = new LinearLayout(ctx);
         ioRow.setOrientation(LinearLayout.HORIZONTAL);
         ioRow.setPadding(0, d(6), 0, d(2));
-        TextView exp = UiKit.text(ctx, "导出水印设置", 14, UiKit.link(), false);
+        TextView exp = UiKit.text(ctx, "导出样式包", 14, UiKit.link(), false);
         exp.setGravity(Gravity.CENTER);
         exp.setPadding(d(4), d(8), d(4), d(8));
         exp.setOnClickListener(v -> host.onExportStyles());
         ioRow.addView(exp, new LayoutParams(0, UiKit.WRAP, 1f));
-        TextView imp = UiKit.text(ctx, "导入水印设置", 14, UiKit.link(), false);
+        TextView imp = UiKit.text(ctx, "导入样式包", 14, UiKit.link(), false);
         imp.setGravity(Gravity.CENTER);
         imp.setPadding(d(4), d(8), d(4), d(8));
         imp.setOnClickListener(v -> host.onImportStyles());
@@ -955,7 +955,11 @@ public class WatermarkEditPage extends LinearLayout {
         col.setOrientation(VERTICAL);
         TextView t1 = UiKit.text(ctx, "项目", 13, UiKit.fgSub(), false);
         String cur = ProjectStore.currentName(ctx, cfg);
-        TextView t2 = UiKit.text(ctx, cur.isEmpty() ? (cfg.project.isEmpty() ? "未命名项目" : cfg.project) : cur,
+        String nm = cur.isEmpty() ? (cfg.project.isEmpty() ? "未命名项目" : cfg.project) : cur;
+        // 锁了/归档了就在标题上带个标记，进来一眼知道这个工程不该再拍
+        int pst = ProjectStore.stateOf(ctx, cfg);
+        TextView t2 = UiKit.text(ctx,
+                pst == ProjectStore.ST_NORMAL ? nm : ProjectStore.stateLabel(pst) + " " + nm,
                 15, UiKit.fg(), true);
         col.addView(t1);
         col.addView(t2);
@@ -971,11 +975,20 @@ public class WatermarkEditPage extends LinearLayout {
     private void showProjectPicker() {
         final java.util.List<ProjectStore.P> list = ProjectStore.load(ctx);
         String[] names = new String[list.size() + 1];
+        int cur = -1;
         for (int i = 0; i < list.size(); i++) {
             // 区域没填时以前会拼出「3号楼改造（）」，看着像项目名少了字
             String area = list.get(i).area == null ? "" : list.get(i).area.trim();
-            names[i] = area.isEmpty() ? list.get(i).name : list.get(i).name + "（" + area + "）";
+            String nm = area.isEmpty() ? list.get(i).name : list.get(i).name + "（" + area + "）";
+            // 锁定/归档直接标在名字上：不标的话切过去按快门没反应，用户以为相机出故障
+            String tag = ProjectStore.stateLabel(list.get(i).state);
+            names[i] = tag.isEmpty() ? nm : tag + " " + nm;
+            ProjectStore.P p = list.get(i);
+            if (cur < 0 && p.project != null && p.project.equals(cfg.project == null ? "" : cfg.project)
+                    && p.unit != null && p.unit.equals(cfg.unit == null ? "" : cfg.unit)
+                    && p.area != null && p.area.equals(cfg.area == null ? "" : cfg.area)) cur = i;
         }
+        final int curIdx = cur;
         names[list.size()] = "＋ 新建项目…";
         new android.app.AlertDialog.Builder(ctx)
                 .setTitle("切换项目")
@@ -987,8 +1000,23 @@ public class WatermarkEditPage extends LinearLayout {
                         cfg.save(ctx);
                         rebuildList();
                         host.onCfgChanged();
+                        String block = ProjectStore.blockReason(ctx, cfg);
+                        if (!block.isEmpty()) UiKit.hint(ctx, block);
                     }
                 })
+                .setPositiveButton(curIdx < 0 ? "锁定当前"
+                        : (list.get(curIdx).state == ProjectStore.ST_LOCKED ? "解锁当前" : "锁定当前"),
+                        (dg, w) -> {
+                            boolean unlock = curIdx >= 0
+                                    && list.get(curIdx).state == ProjectStore.ST_LOCKED;
+                            if (ProjectStore.setState(ctx, cfg,
+                                    unlock ? ProjectStore.ST_NORMAL : ProjectStore.ST_LOCKED)) {
+                                rebuildList();
+                                UiKit.hint(ctx, unlock ? "已解锁这个工程，可以接着拍" : "已锁定：只能查不能拍");
+                            } else {
+                                UiKit.hint(ctx, "当前配置没对上任何项目，先在项目里存一条");
+                            }
+                        })
                 .setNeutralButton("删除项目", (dg, w) -> askDeleteProject(list))
                 .show();
     }

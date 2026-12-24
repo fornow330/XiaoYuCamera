@@ -54,8 +54,31 @@ public class LogoStore {
         return BitmapFactory.decodeFile(path, opt);
     }
 
-    public static boolean saveCustom(Context c, Bitmap bmp) {
-        if (bmp == null || bmp.isRecycled()) return false;
+    /** 样式包里带过来的 png 字节：先按 512 长边解码，再走和「用户自己选图」同一条存盘路 */
+    public static boolean saveCustomBytes(Context c, byte[] data) {
+        if (data == null || data.length == 0) return false;
+        Bitmap bmp = null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+            int longSide = Math.max(bounds.outWidth, bounds.outHeight);
+            if (longSide <= 0) return false;
+            int sample = 1;
+            while (longSide / sample > MAX_SIDE) sample *= 2;
+            BitmapFactory.Options opt = new BitmapFactory.Options();
+            opt.inSampleSize = sample;
+            bmp = BitmapFactory.decodeByteArray(data, 0, data.length, opt);
+            if (bmp == null) return false;
+            return saveCustom(c, bmp);
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            if (bmp != null && !bmp.isRecycled()) bmp.recycle();
+        }
+    }
+
+    public static boolean saveCustom(Context c, Bitmap bmp) {        if (bmp == null || bmp.isRecycled()) return false;
         Bitmap scaled = null;      // 只有我们自己缩出来的那张才归我们回收
         try {
             // 存盘前先缩到 512 长边：原图几 MB 的 PNG 写进去，读的时候又得缩，白白占空间

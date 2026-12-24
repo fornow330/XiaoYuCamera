@@ -15,12 +15,18 @@ public class ProjectStore {
     private static final String PREF = "wm_projects";
     private static final String KEY = "list";
 
+    /** 工程状态：正常 / 锁定（现场已完，只许查不许拍）/ 归档（整包封存） */
+    public static final int ST_NORMAL = 0;
+    public static final int ST_LOCKED = 1;
+    public static final int ST_ARCHIVED = 2;
+
     public static class P {
         public String name = "";
         public String project = "";
         public String area = "";
         public String unit = "";
         public String content = "";
+        public int state = ST_NORMAL;
     }
 
     public static List<P> load(Context c) {
@@ -39,6 +45,8 @@ public class ProjectStore {
                 p.area = o.optString("area", "");
                 p.unit = o.optString("unit", "");
                 p.content = o.optString("content", "");
+                p.state = o.optInt("state", ST_NORMAL);
+                if (p.state < ST_NORMAL || p.state > ST_ARCHIVED) p.state = ST_NORMAL;
                 if (!p.name.trim().isEmpty()) out.add(p);
             }
         } catch (Throwable ignored) {
@@ -56,6 +64,7 @@ public class ProjectStore {
                 o.put("area", p.area);
                 o.put("unit", p.unit);
                 o.put("content", p.content);
+                o.put("state", p.state);
             } catch (Throwable ignored) {
             }
             arr.put(o);
@@ -119,5 +128,55 @@ public class ProjectStore {
 
     private static boolean eq(String a, String b) {
         return (a == null ? "" : a).equals(b == null ? "" : b);
+    }
+
+    /** 当前水印配置对应的那条项目（匹配顺序和 currentName 一致，先严后宽） */
+    public static P current(Context c, WmConfig cfg) {
+        return find(load(c), cfg);
+    }
+
+    /** 在一份已经读出来的列表里找：先「项目名+单位+区域」全对上，再退回「项目名+单位」 */
+    private static P find(List<P> list, WmConfig cfg) {
+        if (cfg == null || list == null) return null;
+        for (P p : list) {
+            if (eq(p.project, cfg.project) && eq(p.unit, cfg.unit) && eq(p.area, cfg.area)) return p;
+        }
+        for (P p : list) {
+            if (eq(p.project, cfg.project) && eq(p.unit, cfg.unit)) return p;
+        }
+        return null;
+    }
+
+    /** 当前项目的状态；配置对不上任何项目时算正常（临时改名/手工改字段不该把人锁在门外） */
+    public static int stateOf(Context c, WmConfig cfg) {
+        P p = current(c, cfg);
+        return p == null ? ST_NORMAL : p.state;
+    }
+
+    /** 改当前项目的状态，真改了才返回 true */
+    public static boolean setState(Context c, WmConfig cfg, int st) {
+        // 必须「读一次、改这一份、存这一份」：load 每次都返回新对象，
+        // 改了上一次 load 出来的那条、再把刚读的另一份原样存回去，改动会静默丢掉
+        // （锁定按钮看着点了，重进还是正常的）
+        List<P> list = load(c);
+        P p = find(list, cfg);
+        if (p == null) return false;
+        if (p.state == st) return true;
+        p.state = st;
+        save(c, list);
+        return true;
+    }
+
+    /** 不能拍的原因；能拍返回空串。拍照/录像/环拍/拼图入口统一问它 */
+    public static String blockReason(Context c, WmConfig cfg) {
+        P p = current(c, cfg);
+        if (p == null) return "";
+        if (p.state == ST_LOCKED) return "「" + p.name + "」已锁定：现场已完，只能查不能拍。要接着拍先在切换项目里解锁";
+        if (p.state == ST_ARCHIVED) return "「" + p.name + "」已归档：归档的工程不再接收新照片。要接着拍先取消归档";
+        return "";
+    }
+
+    public static String stateLabel(int st) {
+        return st == ST_LOCKED ? "🔒" : st == ST_ARCHIVED ? "📦" : "";
     }
 }

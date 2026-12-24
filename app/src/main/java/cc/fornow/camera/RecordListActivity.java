@@ -648,8 +648,18 @@ public class RecordListActivity extends Activity {
             sb.append("（台账文字已改，与照片上印的不一致）");
         }
         sb.append('\n');
-        // 文字补录没有照片：以前这里印「文件：（空）+ 尺寸：0×0」，看着像照片坏了，
-        // 其实是补录本来就没有图，直接说明清楚
+        // 签名单独一行说清楚：校验码谁都能重算，签名只有这台机器签得出来，
+        // 两者都通过才算「照片文字没被改、而且是本机拍的」
+        int sig = RecordStore.sigState(r);
+        sb.append("数字签名：").append(
+                        sig == 2 ? "✓ 验签通过（本机私钥签的，内容与拍照时一致）"
+                                : sig == 0 ? "✗ 验签不通过（内容被改过，或不是这台机器签的）"
+                                : sig == 3 ? "本机验不了（换过设备或重装，钥匙不在了，签名本身还在）"
+                                : "未签名（老记录，或这台机器不支持签名）")
+                .append('\n');
+        String fp = SealKey.fingerprint();
+        if (!fp.isEmpty()) sb.append("公钥指纹：").append(fp).append('\n');
+        // 文字补录本来就没有图，直接说明清楚
         if (r.w > 0 && r.h > 0) {
             sb.append("文件：").append(raw(r.file)).append('\n');
             sb.append("尺寸：").append(r.w).append("×").append(r.h);
