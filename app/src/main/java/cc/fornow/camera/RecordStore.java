@@ -273,18 +273,31 @@ public class RecordStore {
         if (changed == null) return false;
         if (changed.file == null) changed.file = "";
         List<Rec> all = list(ctx);
-        for (int i = 0; i < all.size(); i++) {
-            Rec r = all.get(i);
-            boolean hit = !changed.file.isEmpty()
-                    ? changed.file.equals(r.file)
-                    : (!changed.key.isEmpty() && changed.key.equals(r.key));
-            if (hit) {
-                all.set(i, changed);
-                // 只有台账真的落到盘上才算改成功，写不进去要如实返回 false
-                return rewrite(ctx, all);
+        int at = -1;
+        // 先按唯一键找。以前是「有文件名就先按文件名找」：不同项目/区域各存一个子目录，
+        // 同一秒拍的两张（或导入的老照片）可能在两个子目录里同名，
+        // 改 A 项目那条会改到 B 项目那条的头上，改完两边内容都乱了
+        if (!changed.key.isEmpty()) {
+            for (int i = 0; i < all.size(); i++) {
+                if (changed.key.equals(all.get(i).key)) {
+                    at = i;
+                    break;
+                }
             }
         }
-        return false;
+        // 老记录（还没 key 字段的版本留下的）才退回按文件名找
+        if (at < 0 && !changed.file.isEmpty()) {
+            for (int i = 0; i < all.size(); i++) {
+                if (changed.file.equals(all.get(i).file)) {
+                    at = i;
+                    break;
+                }
+            }
+        }
+        if (at < 0) return false;
+        all.set(at, changed);
+        // 只有台账真的落到盘上才算改成功，写不进去要如实返回 false
+        return rewrite(ctx, all);
     }
 
     public static synchronized void removeByName(Context ctx, String fileName) {

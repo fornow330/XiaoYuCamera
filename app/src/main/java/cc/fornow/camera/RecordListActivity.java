@@ -595,6 +595,9 @@ public class RecordListActivity extends Activity {
                         src.content = oc;
                         src.problem = op;
                         toast("没改成功：这条可能已经不在了，或者台账文件写不进去（看下存储空间）");
+                        // 弹窗不关：上面那句注释写的就是「没写成功也不关窗」，
+                        // 以前这里一路 dismiss，用户辛苦打的字跟着没了，得重填一遍
+                        return;
                     }
                     dlg.dismiss();
                 }));

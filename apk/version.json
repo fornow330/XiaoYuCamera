@@ -1,12 +1,13 @@
 {
-  "versionCode": 500,
-  "versionName": "1.0.500",
-  "notes": "录像收尾提示与老系统视频入库修复",
+  "versionCode": 501,
+  "versionName": "1.0.501",
+  "notes": "台账按唯一键匹配再改；改记录写盘失败不再关窗丢已填内容",
   "changelog": [
-    "录像：停止一段后马上开录新的，上一段晚到的失败回调以前会直接弹「录制失败，这次没出片」，让人以为正在录的这段也废了；现在只有仍是当前段才提示",
-    "视频加水印（Android 7~9）：成品以前靠 ACTION_MEDIA_SCANNER_SCAN_FILE 广播入库，不少 ROM 已经忽略这个广播，相册里要过很久甚至重启才看得到；改用 MediaScannerConnection 点名扫这一个文件"
+    "修复：不同项目/区域各存一个子目录，同一秒拍的照片可能在两个子目录里同名，之前改台账是按文件名先找，会改到另一条记录头上；现在先按唯一键匹配，老记录才退回按文件名",
+    "修复：台账改记录写盘失败时弹窗仍然关掉，刚输入的文字跟着丢了；现在失败留在弹窗里，内容原样保留可再试",
+    "复查：样式导入导出的去重键、命名冲突顺延、导入后应用规则，以及台账导出 CSV 转义与整册指纹，未发现新问题"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.500.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.501.apk",
   "size": 1213870,
   "date": "2026-12-24"
 }
