@@ -1,12 +1,11 @@
 {
-  "versionCode": 498,
-  "versionName": "1.0.498",
-  "notes": "EGL 失败释放 + 视频转码去掉每帧小对象分配",
+  "versionCode": 499,
+  "versionName": "1.0.499",
+  "notes": "音轨按视频首帧对齐，修音画不同步",
   "changelog": [
-    "视频加水印：EGL 初始化中途失败会回收已建的 display/上下文/画面，连续失败不再把 EGL 上下文耗光，下次转换还能起来",
-    "视频加水印：取变换矩阵的 float[16] 和尺寸不匹配时缩放用的两个 Rect 改到循环外复用，长视频少掉大量小对象 GC 抖动"
+    "视频加水印：音轨以前是拿自己的第一个样本时间戳归零，音频比视频早录的那几十到几百毫秒就丢了，成片人声比口型快半拍。现在两条路径（CPU 直编和 GL 直编）都按视频首帧时间戳平移，早出的音频裁掉，音画对齐"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.498.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.499.apk",
   "size": 1213870,
   "date": "2026-12-24"
 }

@@ -327,6 +327,9 @@ public class VideoWatermarkGlCpu {
             if (aEx != null && aOut >= 0) {
                 ByteBuffer aBuf = ByteBuffer.allocate(256 * 1024);
                 long aFirst = -1;
+                // 跟主路径一样：音轨按视频首帧时间戳平移，不能自己归零，
+                // 否则音轨比视频早录的那段差值丢掉，成片音画差半拍
+                long aAlign = basePts;
                 boolean any = false;
                 while (true) {
                     int size = aEx.readSampleData(aBuf, 0);
@@ -336,7 +339,8 @@ public class VideoWatermarkGlCpu {
                     ai.size = size;
                     long ap = aEx.getSampleTime();
                     if (aFirst < 0) aFirst = ap;
-                    ap -= aFirst;
+                    if (aAlign < 0) aAlign = aFirst;
+                    ap -= aAlign;
                     if (ap < 0) ap = 0;
                     ai.presentationTimeUs = ap;
                     // extractor 的 SAMPLE_FLAG_* 不能直接当编码器 flags 用，只保留「关键帧」这一位

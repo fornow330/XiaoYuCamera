@@ -672,7 +672,11 @@ public class VideoWatermark {
         // ---------- 搬运音频 ----------
         if (aFmt != null && muxStarted && aTrackOut >= 0) {
             ByteBuffer aBuf = ByteBuffer.allocate(256 * 1024);
-            long aFirstPts = -1;   // 音频自己的起点，跟视频一样要归零，否则音画不同步
+            long aFirstPts = -1;   // 音轨自己的起点，视频那边没有基准时兜底用
+            // 音轨要按「视频第一帧的时间戳」平移，不能各自归零：很多机型录出来的
+            // 音频比视频早几十到几百毫秒（录音先起、首帧还没来），两边各减自己的首时间戳，
+            // 这段差值就丢了，成片里人声比口型快半拍。视频没有基准时（basePts<0）才退回音轨起点
+            long aAlign = basePts;
             while (true) {
                 int size = aEx.readSampleData(aBuf, 0);
                 if (size < 0) break;
@@ -681,8 +685,9 @@ public class VideoWatermark {
                 ai.size = size;
                 long ap = aEx.getSampleTime();
                 if (aFirstPts < 0) aFirstPts = ap;
-                ap -= aFirstPts;
-                if (ap < 0) ap = 0;
+                if (aAlign < 0) aAlign = aFirstPts;
+                ap -= aAlign;
+                if (ap < 0) ap = 0;   // 音频比视频早的那一截裁掉，别写成负数时间戳
                 ai.presentationTimeUs = ap;
                 // MediaExtractor 的 flags（SAMPLE_FLAG_*）不能直接塞给封装器：
                 // 它的 2 是"加密样本"，撞上 MediaCodec 的 CODEC_CONFIG，会被当成参数集丢掉
