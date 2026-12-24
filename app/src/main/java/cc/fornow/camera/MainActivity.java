@@ -3277,19 +3277,26 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 } else {
                     int h = Integer.MAX_VALUE;
                     for (Bitmap b : frames) h = Math.min(h, b.getHeight());
-                    float step = frames.get(0).getWidth() * 0.7f;
-                    int total = (int) (step * (frames.size() - 1))
-                            + frames.get(frames.size() - 1).getWidth();
+                    // 步进以前全按第一张的宽度算：万一个别机型的帧宽不一样（先出的一张被裁过、
+                    // 或者中途切了分辨率），后面几张就会越铺越偏，最后一张直接被画布右边裁掉。
+                    // 现在逐张累加自己的 70% 幅宽，画布宽度也按实际落点算，最后一张一定完整
+                    float[] xs = new float[frames.size()];
+                    float x = 0;
+                    for (int i = 0; i < frames.size(); i++) {
+                        xs[i] = x;
+                        x += frames.get(i).getWidth() * 0.7f;
+                    }
+                    int total = (int) (xs[frames.size() - 1] + frames.get(frames.size() - 1).getWidth());
                     pano = Bitmap.createBitmap(Math.max(1, total), Math.max(1, h), Bitmap.Config.ARGB_8888);
                     Canvas cv = new Canvas(pano);
                     cv.drawColor(Color.BLACK);
-                    float x = 0;
-                    for (Bitmap b : frames) {
+                    for (int i = 0; i < frames.size(); i++) {
+                        Bitmap b = frames.get(i);
                         android.graphics.Rect src = new android.graphics.Rect(0, 0, b.getWidth(),
                                 Math.min(b.getHeight(), h));
-                        android.graphics.RectF dst = new android.graphics.RectF(x, 0, x + b.getWidth(), h);
+                        android.graphics.RectF dst = new android.graphics.RectF(xs[i], 0,
+                                xs[i] + b.getWidth(), h);
                         cv.drawBitmap(b, src, dst, null);
-                        x += step;
                     }
                     for (Bitmap b : frames) b.recycle();
                     frames.clear();

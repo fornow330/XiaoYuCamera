@@ -1,10 +1,10 @@
 {
-  "versionCode": 495,
-  "versionName": "1.0.495",
-  "notes": "日报「昨天」与「近7天」的日期区间改按日历整天推算，跨夏令时/切时区不再漏或串一小时的记录；关于页补写定位精度：只给「大致位置」时经纬度只印到百米级，不再印出假精度",
+  "versionCode": 496,
+  "versionName": "1.0.496",
+  "notes": "环拍全景：步进按每张自己的幅宽累加，画布宽度按实际落点算，最后一张不再被右边裁掉；视频加水印：YUV 中间缓冲整段复用，不再每帧新建三块几百 KB 的数组（减少 GC、处理更稳）",
   "changelog": [
-    "日报「昨天」与「近7天」的日期区间改按日历整天推算，跨夏令时/切时区不再漏或串一小时的记录",
-    "关于页补写定位精度：只给「大致位置」时经纬度只印到百米级，不再印出假精度"
+    "环拍全景：步进按每张自己的幅宽累加，画布宽度按实际落点算，最后一张不再被右边裁掉",
+    "视频加水印：YUV 中间缓冲整段复用，不再每帧新建三块几百 KB 的数组（减少 GC、处理更稳）"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.495.apk"
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.496.apk"
 }

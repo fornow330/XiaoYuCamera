@@ -796,7 +796,10 @@ public class VideoWatermark {
             return;
         }
         I420 i420 = rgbToI420(bmp);
-        buf.put(i420.y).put(i420.u).put(i420.v);
+        // 只写当前帧用得上的那几段：缓冲是复用的，整块 put 进去会把上一帧的尾巴也塞给编码器
+        buf.put(i420.y, 0, i420.yLen());
+        buf.put(i420.u, 0, i420.cLen());
+        buf.put(i420.v, 0, i420.cLen());
         int size = i420.size();
         if (size <= 0 || size > buf.capacity()) size = buf.capacity();
         enc.queueInputBuffer(idx, 0, size, pts, 0);
@@ -804,19 +807,32 @@ public class VideoWatermark {
 
     private static final class I420 {
         byte[] y, u, v;
+        /** 这一帧实际用的尺寸：缓冲是复用的，可能比当前帧大，算大小一律按 w/h 来 */
+        int w, h;
 
-        int size() { return y.length + u.length + v.length; }
+        int yLen() { return w * h; }
+        int cLen() { return w * h / 4; }
+        int size() { return yLen() + cLen() * 2; }
     }
 
     /** ARGB → I420（w/h 都是偶数，调用方已保证） */
+    /** 走不到编码器 Image 平面时的 YUV 缓冲：整段复用，别每帧再丢三块几百 KB 的垃圾给 GC */
+    private static final ThreadLocal<I420> I420_BUF = new ThreadLocal<>();
+
     private static I420 rgbToI420(Bitmap bmp) {
         int w = bmp.getWidth(), h = bmp.getHeight();
         int[] argb = argbBuf(w * h);
         bmp.getPixels(argb, 0, w, 0, 0, w, h);
-        I420 out = new I420();
-        out.y = new byte[w * h];
-        out.u = new byte[w * h / 4];
-        out.v = new byte[w * h / 4];
+        I420 out = I420_BUF.get();
+        if (out == null || out.y.length < w * h) {
+            out = new I420();
+            out.y = new byte[w * h];
+            out.u = new byte[w * h / 4];
+            out.v = new byte[w * h / 4];
+            I420_BUF.set(out);
+        }
+        out.w = w;
+        out.h = h;
         for (int j = 0; j < h; j++) {
             for (int i = 0; i < w; i++) {
                 int c = argb[j * w + i];
