@@ -324,9 +324,10 @@ public class WmStyleStore {
     }
 
     /** 一次性整理老样式：合并成一套工程记录，去掉视觉重复的，补齐新版式 */
-    private static void migrateBuiltin(Context ctx, List<Style> list) {
+    /** 补内置样式；真写了盘返回 true（调用方据此别再拿旧串盖掉刚刷新的缓存） */
+    private static boolean migrateBuiltin(Context ctx, List<Style> list) {
         SharedPreferences sp = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE);
-        if (sp.getBoolean("builtinV4", false)) return;
+        if (sp.getBoolean("builtinV4", false)) return false;
 
         // 1) 质量检查 → 工程记录；另一套同名工程记录直接去掉
         Style qa = null;
@@ -365,6 +366,7 @@ public class WmStyleStore {
         }
         sp.edit().putBoolean("builtinV4", true).apply();
         save(ctx, list);
+        return true;
     }
 
     private static String cacheRaw;
@@ -412,7 +414,9 @@ public class WmStyleStore {
             save(ctx, out);
             wrote = true;
         } else if (!out.isEmpty()) {
-            migrateBuiltin(ctx, out);
+            // 补过内置样式就算写过盘：save() 已经把新串和新缓存填好了，
+            // 下面 if (!wrote) 再拿旧的 raw 盖回去，下次进来还得白解析一遍
+            wrote = migrateBuiltin(ctx, out);
         }
         if (!wrote) {
             // 只有真从 raw 解析出来的那份才配当缓存：写了盘的话 save() 已经把新串和新列表填好了，
@@ -434,10 +438,13 @@ public class WmStyleStore {
             }
             arr.put(o);
         }
+        // 整表序列化只做一次：以前 putString 和 cacheRaw 各调一次 arr.toString()，
+        // 十几套样式×二十来个字段就是两遍，拖动滑杆松手、改个开关都白算一遍
+        String json = arr.toString();
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
-                .putString(KEY, arr.toString()).apply();
+                .putString(KEY, json).apply();
         // 写盘同时刷新缓存，省得紧接着又解析一遍
-        cacheRaw = arr.toString();
+        cacheRaw = json;
         cacheList = copyOf(list);
         cacheAt = System.currentTimeMillis();
     }
