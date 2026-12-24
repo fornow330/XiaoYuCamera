@@ -494,6 +494,10 @@ public class VideoWatermark {
         int lastPct = -1;
 
         long lastAct = System.currentTimeMillis();
+        // 尺寸不匹配时每帧要缩放一次，以前每帧都 new 两个 Rect：一小时视频几十万个小对象，
+        // 全压在 GC 上，表现就是进度条走着走着掉帧。两个矩形挪到循环外复用一个
+        Rect fitSrc = new Rect();
+        Rect fitDst = new Rect(0, 0, outW, outH);
         while (!encEos) {
             if (cancel != null && cancel.get()) throw new Exception("已取消");
             // 长时间既没解出画面也没推到编码器输出，说明已经卡死（编码器收了 EOS 却一直不回结束、
@@ -555,8 +559,8 @@ public class VideoWatermark {
                         cv.drawBitmap(frame, 0f, 0f, null);   // 正好铺满，省掉一次整屏清黑
                     } else {
                         cv.drawColor(0xFF000000);
-                        cv.drawBitmap(frame, new Rect(0, 0, frame.getWidth(), frame.getHeight()),
-                                new Rect(0, 0, outW, outH), null);
+                        fitSrc.set(0, 0, frame.getWidth(), frame.getHeight());
+                        cv.drawBitmap(frame, fitSrc, fitDst, null);
                     }
                     long stamp = info.presentationTimeUs / 1_000_000L;
                     if (stamp != lastStamp) {

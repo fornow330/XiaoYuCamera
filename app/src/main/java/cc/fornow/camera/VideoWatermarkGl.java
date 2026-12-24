@@ -217,6 +217,8 @@ public class VideoWatermarkGl {
             watchdog.setDaemon(true);
             watchdog.start();
 
+            // 每帧都 new float[16] 取变换矩阵：一小时视频上百兆垃圾，GC 一抖就掉帧，挪到循环外复用
+            final float[] tr = new float[16];
             while (!eos) {
                 if (cancel != null && cancel.get()) throw new Exception("已取消");
                 if (System.currentTimeMillis() - lastMove > 25000) {
@@ -246,7 +248,6 @@ public class VideoWatermarkGl {
                             continue;
                         }
                         st.updateTexImage();
-                        float[] tr = new float[16];
                         st.getTransformMatrix(tr);
 
                         long stamp = info.presentationTimeUs / 1_000_000L;
@@ -550,6 +551,7 @@ public class VideoWatermarkGl {
         private EGLSurface surf = EGL14.EGL_NO_SURFACE;
 
         Egl(Surface window) throws Exception {
+            try {
             dpy = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
             int[] ver = new int[2];
             if (!EGL14.eglInitialize(dpy, ver, 0, ver, 1)) throw new Exception("EGL 初始化失败");
@@ -574,6 +576,14 @@ public class VideoWatermarkGl {
             if (ctx == null || ctx == EGL14.EGL_NO_CONTEXT) throw new Exception("EGL 上下文创建失败");
             if (surf == null || surf == EGL14.EGL_NO_SURFACE) throw new Exception("EGL 画面创建失败");
             if (!EGL14.eglMakeCurrent(dpy, surf, surf, ctx)) throw new Exception("EGL 绑定失败");
+            } catch (Exception e) {
+                // 构造到一半失败时，display/context/surface 可能已经建出来了。
+                // 调用方 catch 里拿到的 egl 还是 null，这些 EGL 资源没人回收，
+                // 连续失败几次（内存紧张时播放器建 surface 失败）就会耗掉 EGL 上下文，
+                // 后面正常转换也起不来。这里就地释放再往外抛。
+                release();
+                throw e;
+            }
         }
 
         void setPresentationTime(long ns) {

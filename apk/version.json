@@ -1,12 +1,12 @@
 {
-  "versionCode": 497,
-  "versionName": "1.0.497",
-  "notes": "录像方向跟随横竖切换；相册扫库后补扫新照片",
+  "versionCode": 498,
+  "versionName": "1.0.498",
+  "notes": "EGL 失败释放 + 视频转码去掉每帧小对象分配",
   "changelog": [
-    "录像方向：横握录的视频成片不再竖着，竖握同理，预览和成片方向一致",
-    "相册：扫库过程中新拍的照片落库时，扫完会再补扫一趟，不再被「刚扫过」挡 30 秒"
+    "视频加水印：EGL 初始化中途失败会回收已建的 display/上下文/画面，连续失败不再把 EGL 上下文耗光，下次转换还能起来",
+    "视频加水印：取变换矩阵的 float[16] 和尺寸不匹配时缩放用的两个 Rect 改到循环外复用，长视频少掉大量小对象 GC 抖动"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.497.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.498.apk",
   "size": 1213870,
   "date": "2026-12-24"
 }
