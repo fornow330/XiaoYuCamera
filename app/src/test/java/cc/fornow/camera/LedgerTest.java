@@ -164,4 +164,24 @@ public class LedgerTest {
                 android.util.Base64.encodeToString(junk, android.util.Base64.NO_WRAP));
         assertNotEquals("验不了不能当成被改过", 0, v);
     }
+
+    /** 保存照片前抓的笔画快照必须是深拷贝：后台烧标注时用户还在画，不能跟着变 */
+    @Test
+    public void drawLayerSnapshotIsDeepCopy() {
+        DrawLayer dl = new DrawLayer(ctx());
+        DrawLayer.Stroke s = new DrawLayer.Stroke();
+        s.pts.add(new float[]{1f, 2f});
+        s.width = 5f;
+        dl.strokes().add(s);
+        java.util.List<DrawLayer.Stroke> snap = dl.snapshot();
+        assertEquals(1, snap.size());
+        // 模拟主线程继续在原来这条笔画上加点
+        s.pts.add(new float[]{9f, 9f});
+        assertEquals("快照不能跟着原笔画变长", 1, snap.get(0).pts.size());
+        assertEquals(1f, snap.get(0).pts.get(0)[0], 0.001f);
+        assertEquals(5f, snap.get(0).width, 0.001f);
+        // 清空原图层也不该把快照清掉
+        dl.clearAll();
+        assertEquals(1, snap.size());
+    }
 }

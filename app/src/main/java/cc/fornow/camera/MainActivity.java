@@ -3945,6 +3945,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
         toast("正在保存…");
         final WmConfig snap = cfg.copy();
         final Bitmap LogoS = LogoStore.load(this);
+        // 标注和视图尺寸都在主线程这里先拍一份快照：
+        // 后台线程去读 photoView.getWidth()/visibleImageRect() 是跨线程读 View 状态，
+        // 用户这时还在画（pts 还在往 live 列表里 append），后台把 live 列表拿去遍历，
+        // 轻则这一笔没烧上，重则并发修改把保存线程抛死、这张照片永远存不下来
+        final java.util.List<DrawLayer.Stroke> inkSnap = drawLayer.snapshot();
+        final android.graphics.RectF irSnap = photoView.visibleImageRect();
+        final int vwSnap = photoView.getWidth(), vhSnap = photoView.getHeight();
         io.execute(() -> {
           // 这一段以前没有兜底：选图后位图被回收、EXIF 写失败、相册插不进去，
           // 异常都会被线程池吞掉，界面上只剩一句「正在保存…」，永远不结束
@@ -3962,11 +3969,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
             snap.verifyCode = verifyOf(ow, oh, FMT.get().format(t), snap);
             Canvas cv = new Canvas(mutable);
             // 先把标注烧上去，再压水印，水印始终清楚
-            final java.util.List<DrawLayer.Stroke> ink = new java.util.ArrayList<>(drawLayer.strokes());
-            if (!ink.isEmpty()) {
-                final android.graphics.RectF ir = photoView.visibleImageRect();
-                final int vw = photoView.getWidth(), vh = photoView.getHeight();
-                DrawLayer.burn(cv, ink, ir, mutable.getWidth(), mutable.getHeight(), vw, vh);
+            if (!inkSnap.isEmpty()) {
+                DrawLayer.burn(cv, inkSnap, irSnap, mutable.getWidth(), mutable.getHeight(),
+                        vwSnap, vhSnap);
             }
             Watermark.draw(cv, mutable.getWidth(), mutable.getHeight(), snap, LogoS, FMT.get().format(t));
             boolean ok = false;

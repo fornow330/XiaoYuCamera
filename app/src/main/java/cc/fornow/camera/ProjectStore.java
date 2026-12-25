@@ -97,8 +97,12 @@ public class ProjectStore {
             arr.put(o);
         }
         String json = arr.toString();
+        // 锁定/归档是用户点一下就想立刻生效、而且下次开 App 必须还在的状态。
+        // apply() 是异步落盘，点完「锁定」马上被系统杀掉（或拔电池）时，这次写入可能还没
+        // 落到磁盘上，再打开就变回「正常工程」，能拍到本不该再拍的工程里。
+        // 项目表就这么几十条、几十 KB，commit() 同步写一次代价可以忽略，落盘有保证。
         c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
-                .putString(KEY, json).apply();
+                .putString(KEY, json).commit();
         // 存完把缓存同步成刚写的内容：再读一次不必重新解析（apply 是异步落盘的，
         // 这里缓存以「我们刚写的那份」为准，下次 load 读到的也是它）
         cacheRaw = json;

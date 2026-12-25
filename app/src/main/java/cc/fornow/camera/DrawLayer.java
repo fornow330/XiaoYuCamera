@@ -82,6 +82,26 @@ public class DrawLayer extends View {
 
     public List<Stroke> strokes() { return strokes; }
 
+    /**
+     * 深拷贝一份笔画：保存照片要在后台线程把标注烧上去，而用户手指可能还在加新笔画、
+     * 正在画的这条 pts 还在往后长。直接传 live 列表过去 = 后台遍历着一个正在被主线程改的
+     * 列表，轻则烧出来的标注少一截，重则 ArrayList 并发修改把保存线程抛死。
+     * 在进后台前、主线程上手还没抬起来时拷一份，后面就只读这份。
+     */
+    public List<Stroke> snapshot() {
+        List<Stroke> out = new ArrayList<>(strokes.size());
+        for (Stroke s : strokes) {
+            Stroke n = new Stroke();
+            n.color = s.color;
+            n.width = s.width;
+            n.text = s.text;
+            n.textSize = s.textSize;
+            for (float[] p : s.pts) n.pts.add(new float[]{p[0], p[1]});
+            out.add(n);
+        }
+        return out;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (!active) return false;
