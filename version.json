@@ -1,12 +1,12 @@
 {
-  "versionCode": 519,
-  "versionName": "1.0.519",
-  "notes": "锁定/归档工程禁止文字补录",
+  "versionCode": 520,
+  "versionName": "1.0.520",
+  "notes": "影像记录报告页序按拍摄时间正序",
   "changelog": [
-    "锁定或归档的工程里点「文字补录」会被直接拦住，并说明先解锁/取消归档；以前能往封存工程里塞一条今天的记录，台账上出现「锁定后还冒出来的记录」",
-    "其它：本版无行为变更"
+    "影像记录报告（A4 影像册）的照片页改为按拍摄时间从早到晚排；以前按相册列表顺序（最新在前）直接排版，整本册子时间倒着走，封面却写着「记录区间 A 至 B」，翻起来对不上",
+    "排序取台账拍摄时间，没有台账记录时退用相册拍摄时间，两者都没有的排最后；封面张数、区间不受影响"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.519.apk",
-  "size": 1222058,
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.520.apk",
+  "size": 1222062,
   "date": "2026-12-25"
 }

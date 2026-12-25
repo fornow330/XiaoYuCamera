@@ -172,6 +172,40 @@ public class PdfReport {
         java.util.List<String> names = new java.util.ArrayList<>();
         java.util.List<String> takenAt = new java.util.ArrayList<>();
         fillMeta(ctx, uris, names, takenAt);
+        // 相册列表（以及「今天/近7天/全部」的整段选择）都是最新在前，
+        // 直接按传进来的顺序排页，整本册子会是倒着走的：第 2 页 16:30、第 3 页 15:10…
+        // 封面又写着「记录区间 A 至 B」，甲方翻起来对不上时间轴。这里统一按拍摄时间正序重排，
+        // 拍摄时间取台账 ts（最准），没有台账记录再用相册里的拍摄时间，两样都没有的排最后
+        java.util.List<Integer> order = new java.util.ArrayList<>();
+        java.util.List<String> sortKey = new java.util.ArrayList<>();
+        for (int i = 0; i < uris.size(); i++) {
+            RecordStore.Rec rr = recMap.get(names.get(i) == null ? "" : names.get(i));
+            String k;
+            if (rr != null && rr.ts > 0) k = stamp.format(new Date(rr.ts));
+            else {
+                String t = takenAt.get(i);
+                k = (t == null || t.isEmpty()) ? "9999.99.99 99:99:99" : t;
+            }
+            order.add(i);
+            sortKey.add(k);
+        }
+        order.sort((a, b) -> {
+            int c = sortKey.get(a).compareTo(sortKey.get(b));
+            return c != 0 ? c : (a < b ? -1 : (a == b ? 0 : 1));
+        });
+        if (order.size() > 1 && order.get(0) != 0) {
+            java.util.List<Uri> u2 = new java.util.ArrayList<>();
+            java.util.List<String> n2 = new java.util.ArrayList<>();
+            java.util.List<String> t2 = new java.util.ArrayList<>();
+            for (int idx : order) {
+                u2.add(uris.get(idx));
+                n2.add(names.get(idx));
+                t2.add(takenAt.get(idx));
+            }
+            uris = u2;
+            names = n2;
+            takenAt = t2;
+        }
         for (int i = 0; i < uris.size(); i++) {
             Bitmap bmp = decode(ctx, uris.get(i), 1400);
             PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(W, H, i + 2).create();
