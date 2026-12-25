@@ -167,6 +167,20 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     ProjectStore.P p = list.get(which);
                     ProjectStore.apply(this, cfg, p);
                     cfg.save(this);
+                    // 换工地时把上一处的半成品清掉：拼图缓冲里那 1~2 张是旧工地拍的，
+                    // 接着按第 3 张会印着新工地的项目名/区域，拼成一张「跨工地」的图；
+                    // 环拍拍到一半切过来也一样，剩下几张属于新工地，合出来的全景两头是两个工地。
+                    boolean hadCombo;
+                    synchronized (comboBuf) { hadCombo = !comboBuf.isEmpty(); }
+                    if (hadCombo) clearComboBuf();
+                    boolean hadPano = !panoFiles.isEmpty();
+                    if (hadPano) {
+                        clearPanoFiles();
+                        if (panoBtn != null) panoBtn.setText("环拍 0/" + PANO_SHOTS);
+                        if (camHint != null) refreshCamHint();
+                    }
+                    String cleared = (hadCombo || hadPano)
+                            ? "；上一处的拼图/环拍半成品已清掉，重新开始" : "";
                     if (camOverlay != null) camOverlay.invalidate();
                     if (photoView != null && photoView.bmp != null) photoView.invalidate();
                     if (editPageView != null) editPageView.rebuildList();
@@ -176,9 +190,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     refreshCamHint();
                     // 切到锁定/归档的工程也要说清楚：能进去查历史，但快门是拍不出东西的
                     String block = ProjectStore.blockReason(this, cfg);
-                    toast(block.isEmpty()
+                    toast((block.isEmpty()
                             ? "已切到「" + p.name + "」，之后拍的照片存到它的文件夹"
-                            : "已切到「" + p.name + "」：" + block);
+                            : "已切到「" + p.name + "」：" + block) + cleared);
                 })
                 .setPositiveButton(curState == ProjectStore.ST_LOCKED ? "解锁" : "锁定",
                         (d, w) -> setProjectState(curState == ProjectStore.ST_LOCKED
@@ -3233,6 +3247,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
             return;
         }
         if (!panoMode) {
+            // 锁定/归档的工程本来就不该出片，先在这儿拦住，别让用户进环拍后一张张按快门
+            // 才发现每张都只弹「已锁定」；已经在环拍中的话仍然允许关掉（下面只拦「进入」）
+            String noShoot = ProjectStore.blockReason(this, cfg);
+            if (!noShoot.isEmpty()) {
+                tip(noShoot);
+                return;
+            }
             if (motionRec != null) {                // 正在录：先让用户停掉，别把录像打断
                 tip("先停掉正在录的这段再环拍");
                 return;
@@ -3319,6 +3340,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /** 环拍模式下按一次快门 = 拍这一格；到张数就自动拼接 */
     private void shootPano() {
+        // 快门点击和长按分派时是「环拍模式下直接进 shootPano」，没经过 shoot()：
+        // 锁定的工程以前只有 shoot() 那道门，环拍模式开着照样能拍满 8 张、拼成全景、
+        // 存相册还进台账，等于锁定只锁住了一半。守卫放在 shootPano 里，两条入口都盖住。
+        String block = ProjectStore.blockReason(this, cfg);
+        if (!block.isEmpty()) {
+            tip(block);
+            return;
+        }
         if (imageCapture == null) {
             tip("相机还没准备好，稍等一下");
             return;
