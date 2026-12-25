@@ -493,6 +493,14 @@ public class RecordListActivity extends Activity {
      */
     private void manualAdd() {
         final WmConfig cfg = WmConfig.load(this);
+        // 锁定/归档的工程是「封存、只许查看」：补录会往这条工程里新增一条今天的记录，
+        // 台账上就出现「锁定之后还冒出来的记录」，跟承诺的锁定语义直接冲突，
+        // 事后也没法凭台账判断哪条是封存前的。这里先拦住，告诉用户怎么恢复
+        String block = ProjectStore.blockReason(this, cfg);
+        if (!block.isEmpty()) {
+            toast(block + "；文字补录也算往这条工程里加新记录，先解锁或取消归档再补");
+            return;
+        }
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(d(20), d(8), d(20), 0);

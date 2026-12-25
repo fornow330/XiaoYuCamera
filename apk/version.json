@@ -1,13 +1,12 @@
 {
-  "versionCode": 518,
-  "versionName": "1.0.518",
-  "notes": "相簿子目录命名收敛到一处，照片与视频不再可能分家",
+  "versionCode": 519,
+  "versionName": "1.0.519",
+  "notes": "锁定/归档工程禁止文字补录",
   "changelog": [
-    "相簿子目录名（项目简称）以前在 MainActivity 与 VideoWatermark 各写一份：括号截断、非法字符过滤、按码点截 14 字三处规则都得手工同步，任一处改动不一致就会出现照片进「项目A」、视频进「项目」两个目录。现在统一为 UiKit.albumDirName(project, 14)，两处都调它",
-    "MainActivity 侧保留按项目名缓存，避免每次保存重算；行为与旧实现逐条对齐（含「括号在开头时整串保留」这一细节）",
-    "新增 4 项单测：括号截断、非法字符与制表符过滤、emoji 按码点截断不劈半个字符、空值返回空串"
+    "锁定或归档的工程里点「文字补录」会被直接拦住，并说明先解锁/取消归档；以前能往封存工程里塞一条今天的记录，台账上出现「锁定后还冒出来的记录」",
+    "其它：本版无行为变更"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.518.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.519.apk",
   "size": 1222058,
   "date": "2026-12-25"
 }
