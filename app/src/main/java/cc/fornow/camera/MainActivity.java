@@ -325,6 +325,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         startOrientationTracking();
         main.postDelayed(this::checkUpdateOnLaunch, 1500);
         main.postDelayed(this::cleanOldCache, 2500);
+        // 台账签名密钥提前建好（建 EC 密钥要几百毫秒），别等第一张照片落盘时才建，
+        // 那会儿在 RecordStore 的锁里同步建，会把第一张照片的保存卡住一下；放 IO 线程，不占主线程
+        main.postDelayed(() -> io.execute(SealKey::warmUp), 800);
         if (Build.VERSION.SDK_INT < 29
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 != PackageManager.PERMISSION_GRANTED) {

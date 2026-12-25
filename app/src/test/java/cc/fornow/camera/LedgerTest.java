@@ -145,4 +145,23 @@ public class LedgerTest {
         assertEquals("改了副本没 save，重新读必须还是原样", ProjectStore.ST_NORMAL, second.get(0).state);
         assertEquals("缓存测试", second.get(0).name);
     }
+
+    /**
+     * 验签「技术性失败」不能算「内容被改过」。
+     * 签名串坏了（手工改过、Base64 截断）、本机没有钥匙，这些情况必须回 -1（验不了），
+     * 只有真正的验签失败才回 0 —— 否则台账详情会把一条完好的记录判成「✗ 内容被改过」。
+     */
+    @Test
+    public void sealVerifyNeverAccusesOnTechnicalFailure() {
+        assertEquals("空签名串：验不了", -1, SealKey.verify("abc|1|2", ""));
+        assertEquals("坏 Base64：验不了", -1, SealKey.verify("abc|1|2", "!!!!not-base64!!!!"));
+        assertEquals("长度不够：验不了", -1, SealKey.verify("abc|1|2", "AAAA"));
+        byte[] junk = new byte[32];
+        for (int i = 0; i < junk.length; i++) junk[i] = (byte) (i * 7 + 3);
+        // 单测环境没有 AndroidKeyStore，本机签不出也验不了；这里的关键不是结果真假，
+        // 而是「验不了」不能变成「被改过」（0）
+        int v = SealKey.verify("abc|1|2",
+                android.util.Base64.encodeToString(junk, android.util.Base64.NO_WRAP));
+        assertNotEquals("验不了不能当成被改过", 0, v);
+    }
 }

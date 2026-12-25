@@ -31,8 +31,15 @@ public class SealKey {
     private static KeyStore store;
     private static PrivateKey priv;
     private static PublicKey pub;
-    /** 这台机器建不出密钥（少数定制 ROM 关掉了 Keystore 签名能力）：只试一次，之后一律按「没签名」处理 */
-    private static boolean broken;
+    /**
+     * 这台机器建不出密钥（少数定制 ROM 关掉了 Keystore 签名能力）。
+     * 以前是一次失败就永久关掉：开机初期 Keystore 还没就绪、或别处的密钥操作占着锁，
+     * 一次瞬时失败就会让本进程后面每一张照片都悄悄变成「未签名」，用户完全看不出来。
+     * 现在给 3 次机会，连续失败 3 次才认定这台机器不支持，且每次都把异常信息留着供排查。
+     */
+    private static int failCount;
+    private static final int FAIL_MAX = 3;
+    private static volatile boolean broken;
 
     private static synchronized boolean ensure() {
         if (broken) return false;
@@ -58,10 +65,21 @@ public class SealKey {
             priv = (PrivateKey) store.getKey(ALIAS, null);
             return pub != null && priv != null;
         } catch (Throwable t) {
-            broken = true;
             priv = null;
             pub = null;
+            store = null;   // 下次重新 getInstance 并 load，避免拿着半坏的 KeyStore 反复失败
+            failCount++;
+            if (failCount >= FAIL_MAX) broken = true;
             return false;
+        }
+    }
+
+    /** 首次拍照前先把密钥建好：建 EC 密钥要几百毫秒，别让第一张照片卡在那儿 */
+    public static void warmUp() {
+        if (priv != null && pub != null) return;
+        try {
+            ensure();
+        } catch (Throwable ignored) {
         }
     }
 
@@ -83,16 +101,39 @@ public class SealKey {
     /** 验签结果：1 通过 / 0 不通过 / -1 本机没有这把钥匙（验不了，不当作被改过） */
     public static int verify(String text, String sigB64) {
         if (text == null || text.isEmpty() || sigB64 == null || sigB64.isEmpty()) return -1;
+        // 先把「技术性失败」和「真的验不过」分开：
+        // 签名串读不出来（Base64 坏、签名格式不对）、密钥不可用、Signature 初始化失败，
+        // 这些都不是「内容被改过」，以前一律返回 0，台账详情会把一条好记录判成「✗ 内容被改过」，
+        // 在留痕工具里等于冤枉了自己，所以这些情况统一按「验不了」(-1) 返回。
+        byte[] sig;
+        try {
+            sig = android.util.Base64.decode(sigB64,
+                    android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+        } catch (Throwable t) {
+            // 手工改过的签名串可能带填充或换行，宽一点再试一次
+            try {
+                sig = android.util.Base64.decode(sigB64.replaceAll("\\s", ""),
+                        android.util.Base64.DEFAULT);
+            } catch (Throwable t2) {
+                return -1;
+            }
+        }
+        if (sig == null || sig.length < 8) return -1;
+        final java.security.Signature s;
+        final byte[] data;
         try {
             if (!ensure()) return -1;
-            byte[] sig = android.util.Base64.decode(sigB64,
-                    android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
-            Signature s = Signature.getInstance("SHA256withECDSA");
+            data = text.getBytes("UTF-8");
+            s = java.security.Signature.getInstance("SHA256withECDSA");
             s.initVerify(pub);
-            s.update(text.getBytes("UTF-8"));
-            return s.verify(sig) ? 1 : 0;
+            s.update(data);
         } catch (Throwable t) {
-            return 0;
+            return -1;
+        }
+        try {
+            return s.verify(sig) ? 1 : 0;   // 只有这里返回的 false 才算「真的验不过」
+        } catch (Throwable t) {
+            return -1;                      // 验签过程本身出错，同样不当作被改过
         }
     }
 
