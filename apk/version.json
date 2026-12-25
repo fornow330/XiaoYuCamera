@@ -1,15 +1,12 @@
 {
-  "versionCode": 512,
-  "versionName": "1.0.512",
-  "size": 1222058,
-  "date": "2026-12-25",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.512.apk",
-  "notes": "老系统存图不再覆盖已有照片；空文件名不再崩",
+  "versionCode": 513,
+  "versionName": "1.0.513",
+  "notes": "台账/报告册与照片不一致的记录会如实标注",
   "changelog": [
-    "修复（Android 9 及以下）：同一秒撞名时按 _1.._999 找空位，序号全被占满的情况下 f 仍然是原来那个已存在文件，接着写会把相册里已有的老照片直接覆盖掉、永久丢失；现在满号改用毫秒时间戳岔开，保证绝不覆盖任何已有文件",
-    "修复：saveJpegUri 传入空文件名时，老系统 new File(dir, null) 直接抛 NullPointerException，调用方拿不到「保存失败」、照片静默丢失；现在补一个带时间的默认名",
-    "修复：老系统写 EXIF 用的是「请求的文件名」而不是真实落盘名，撞名加 _1 或走时间戳兜底时拍摄时刻会写错；改用实际文件名取时间",
-    "复查：API29+ 路径靠 MediaStore 插入+uniqueName 预查重，同名只会被系统改名不会覆盖，且调用方都用 actualName 回查真实名，无需改",
-    "单测 31 项全过"
-  ]
+    "PDF 影像册：台账文字在拍完之后被改过的页，加一行红字注明「台账文字已改，与照片上印的不一致，校验码仍是原始码，核对以照片为准」，避免甲方照着册子对照片时以为印错了",
+    "日报（DailyReport）：这类记录的文件名/校验码单元前加 ⚠，页脚补一句说明；没改过的记录与以前完全一致，页面不变"
+  ],
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.513.apk",
+  "size": 1222058,
+  "date": "2026-12-25"
 }

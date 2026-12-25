@@ -66,6 +66,13 @@ public class DailyReport {
         if (headProj.isEmpty()) headProj = blank(cfg.project);
         if (headUnit.isEmpty()) headUnit = blank(cfg.unit);
 
+        // 台账文字在拍完之后被改过的记录：册子上印的是「改过的文字 + 照片上原来的码」，
+        // 甲方对着照片核对时看不出为什么对不上，得在这一行标出来
+        boolean anyEdited = false;
+        for (RecordStore.Rec r : rows) {
+            if (!RecordStore.consistent(r)) { anyEdited = true; break; }
+        }
+
         int pageNo = 1;
         int idx = 0;
         while (idx < rows.size() || pageNo == 1) {
@@ -148,7 +155,13 @@ public class DailyReport {
                 p.setColor(0xFF4A5160);
                 c.drawText(ellipsis(shortFile(r.file), xs[6] - xs[5] - 6, p), xs[5], y, p);
                 p.setColor(0xFF2B47A8);
-                c.drawText(RecordStore.code(r), xs[6], y, p);
+                String codeTxt = RecordStore.code(r);
+                boolean edited = !RecordStore.consistent(r);
+                if (edited && !codeTxt.isEmpty()) {
+                    // ⚠ 表示这条台账文字被改过，码还是拍照时的原码
+                    codeTxt = "⚠" + codeTxt;
+                }
+                c.drawText(codeTxt, xs[6], y, p);
 
                 p.setColor(0xFFEFF1F4);
                 c.drawRect(LEFT, y + 6, RIGHT, y + 7, p);
@@ -165,6 +178,12 @@ public class DailyReport {
             p.setTextSize(7.5f);
             p.setColor(0xFF9AA1AB);
             c.drawText("小羽水印相机 · 照片台账自动生成 · 整册指纹 " + print, LEFT, H - 26, p);
+            if (anyEdited) {
+                p.setTextSize(7.5f);
+                p.setColor(0xFFB3261E);
+                c.drawText("⚠ 表示该条台账文字拍摄后被修改过，与照片上印的不一致（码仍是原始码，核对以照片为准）",
+                        LEFT, H - 38, p);
+            }
             p.setTextAlign(Paint.Align.RIGHT);
             c.drawText(pageNo + " / " + pages(rows.size()), RIGHT, H - 26, p);
             p.setTextAlign(Paint.Align.LEFT);

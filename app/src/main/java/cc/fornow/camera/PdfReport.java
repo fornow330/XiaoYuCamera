@@ -239,6 +239,17 @@ public class PdfReport {
                 ty += 20;
                 row(c2, p, "校验码", codeTxt, ty, 595 - 112);
             }
+            // 台账文字在拍完之后被改过的：这一页印的是「改过的文字 + 照片上原来的码」，
+            // 甲方拿着册子去对照片，会发现文字和照片上印的不一样、却看不出为什么。
+            // 这属于信息说错（等于让甲方以为照片上就是这些字），必须在这页如实标出来。
+            if (rec != null && !RecordStore.consistent(rec)) {
+                p.setColor(0xFFB3261E);
+                p.setTextSize(9f);
+                wrapDraw(c2, p,
+                        "注：这条台账文字拍摄后被修改过，与照片上印的文字不一致；"
+                                + "校验码仍是拍照时的原始码，逐条核对以照片为准",
+                        56, ty + 18, 595 - 112, 12);
+            }
 
             p.setColor(0xFF8A919E);
             p.setTextSize(8.5f);
