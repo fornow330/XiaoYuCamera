@@ -1,11 +1,13 @@
 {
-  "versionCode": 515,
-  "versionName": "1.0.515",
-  "notes": "老系统视频同名满号不再覆盖旧成品",
+  "versionCode": 516,
+  "versionName": "1.0.516",
+  "notes": "样式包不再发出半截坏 logo，导入时只认水印样式.json",
   "changelog": [
-    "老系统（Android 7~9）视频加水印落盘：同目录同名文件多到 _1…_999 全占满时，以前循环结束仍指向已存在的文件，FileOutputStream 会把用户早先录好的成品直接覆盖、且没有任何提示。现在找不到空位就改用「原名_毫秒时间戳」，一定写进一个全新文件"
+    "水印样式包导出：自定义 logo 以前固定只读前 1MB，超过 1MB 的 png 会被截成半截写进包里，对方导入时这张图根本解不出来。现在整份读完（上限 4MB），超限就整份不带，在「导入说明.txt」里写明原因",
+    "水印样式包导入：包里混着别家工具打的 version.json 之类时，以前抓到第一个 .json 就当样式导入。现在先认包内写的「水印样式.json」，认不到才退回「第一个含 styles 键的 json」；logo 同样先认 logo.png",
+    "新增 4 项单测覆盖上述解包选择（含无样式 json、非 zip 两种异常包）"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.515.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.516.apk",
   "size": 1222058,
   "date": "2026-12-25"
 }

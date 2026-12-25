@@ -26,6 +26,9 @@ public class StylePack {
     public static final String ENTRY_NOTE = "导入说明.txt";
     public static final String ENTRY_LOGO = "logo.png";
 
+    /** 单个条目上限：logo 与 json 都按这个卡，超出整份不带（截断会得到一张坏图） */
+    private static final int MAX_LOGO = 4 << 20;
+
     /** 解包结果；json 为空表示这个包里没有能用的样式 */
     public static class R {
         public String json;
@@ -46,15 +49,17 @@ public class StylePack {
             putText(z, ENTRY_JSON, json);
             putText(z, ENTRY_NOTE, note(ctx, cfg));
             File logo = new File(ctx.getFilesDir(), "logo_custom.png");
-            if (logo.exists() && logo.length() > 0) {
-                // 自定义 logo 是用户自己的图，原样放进去（LogoStore 存的时候已经缩到 512 长边）
-                byte[] buf = new byte[(int) Math.min(logo.length(), 1 << 20)];
+            // 自定义 logo 是用户自己的图，要原样放进去（LogoStore 存的时候已经缩到 512 长边）。
+            // 以前固定只读前 1MB：超过 1MB 的 png 会被截成半截写进包里，对方导入时这张图
+            // 根本解不出来，还以为是自己选错了图。宁可整份不带，也不能带一张坏图
+            if (logo.exists() && logo.length() > 0 && logo.length() <= MAX_LOGO) {
+                byte[] buf = new byte[(int) logo.length()];
                 int n = 0;
                 try (FileInputStream in = new FileInputStream(logo)) {
                     int got;
                     while (n < buf.length && (got = in.read(buf, n, buf.length - n)) > 0) n += got;
                 }
-                if (n > 0) {
+                if (n == buf.length) {
                     z.putNextEntry(new ZipEntry(ENTRY_LOGO));
                     z.write(buf, 0, n);
                     z.closeEntry();
@@ -85,7 +90,8 @@ public class StylePack {
                 + (fp.isEmpty() ? "" : "本机签名公钥指纹：" + fp + "\n")
                 + "\n包里有什么：\n"
                 + "  " + ENTRY_JSON + "  全部样式方案 + 当前这套水印设置\n"
-                + "  " + ENTRY_LOGO + "       本机设过自定义 logo 才有，没设过就没有这个文件\n"
+                + "  " + ENTRY_LOGO + "       本机设过自定义 logo 才有，没设过就没有这个文件"
+                + "（logo 文件超过 4MB 时也不带，避免发出半截坏图）\n"
                 + "  " + ENTRY_NOTE + "  就是这页说明\n"
                 + "\n怎么用（批量部署）：\n"
                 + "  1. 把这个 zip 发给同事、发到项目群里；\n"
@@ -107,16 +113,35 @@ public class StylePack {
         }
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(data))) {
             ZipEntry e;
+            String fallbackJson = null;
+            byte[] fallbackLogoBytes = null;
             while ((e = z.getNextEntry()) != null) {
                 String name = e.getName() == null ? "" : e.getName();
-                // 只认包内一层：有人把整个文件夹压进来时，名字里带路径，按结尾判断就够
-                if (r.json == null && name.endsWith(".json")) {
-                    r.json = readAll(z, 4 << 20);
-                } else if (r.logo == null && name.endsWith(".png")) {
-                    r.logo = readAllBytes(z, 4 << 20);
+                // 只认包内一层：有人把整个文件夹压进来时，名字里带路径，按结尾判断就够。
+                // 但包里可能不止一个 .json（别家工具打了 version.json 之类），
+                // 先认包里写的「水印样式.json」，认不到才退回「第一个像样的 json」
+                String base = name;
+                int sl = base.lastIndexOf('/');
+                if (sl >= 0) base = base.substring(sl + 1);
+                if (base.endsWith(".json")) {
+                    String txt = readAll(z, 4 << 20);
+                    if (ENTRY_JSON.equals(base)) {
+                        if (r.json == null) r.json = txt;
+                    } else if (fallbackJson == null && txt != null && txt.contains("\"styles\"")) {
+                        fallbackJson = txt;
+                    }
+                } else if (base.endsWith(".png")) {
+                    byte[] b = readAllBytes(z, 4 << 20);
+                    if (ENTRY_LOGO.equals(base)) {
+                        if (r.logo == null) r.logo = b;
+                    } else if (fallbackLogoBytes == null) {
+                        fallbackLogoBytes = b;
+                    }
                 }
                 z.closeEntry();
             }
+            if (r.json == null) r.json = fallbackJson;
+            if (r.logo == null) r.logo = fallbackLogoBytes;
         } catch (Throwable t) {
             if (r.json == null) {
                 r.err = t.getMessage() == null ? "这个 zip 打不开" : t.getMessage();
