@@ -1,15 +1,15 @@
 {
-  "versionCode": 511,
-  "versionName": "1.0.511",
-  "size": 1222062,
+  "versionCode": 512,
+  "versionName": "1.0.512",
+  "size": 1222058,
   "date": "2026-12-25",
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.511.apk",
-  "notes": "同名多区域项目不再误锁；歧义时给出明确提示",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.512.apk",
+  "notes": "老系统存图不再覆盖已有照片；空文件名不再崩",
   "changelog": [
-    "修复：项目表里有同名同单位、只差施工区域的多条项目时，用户手工改过区域后宽匹配会命中列表第一条，点「锁定」可能把另一个还在施工的工程锁掉（或解不开真正要解锁的那条）；现在宽匹配只在候选唯一时才认，有多条就一律不认，宁可「不认」也不锁错",
-    "修复：切换项目弹窗的同名多区域兜底也不再随便打 ✓，避免用户以为选中了这条、实际锁/归档的是别的工程",
-    "改进：锁定/归档失败时区分提示——歧义就给「项目表里有多条同名同单位、只是区域不同，先把当前区域存成那条项目」，不再笼统说「没对上任何项目」",
-    "新增单测：同名多区域歧义时 current 返回 null、stateOf 按正常、setState 拒绝、blockReason 不阻塞；唯一命中时照旧能锁",
+    "修复（Android 9 及以下）：同一秒撞名时按 _1.._999 找空位，序号全被占满的情况下 f 仍然是原来那个已存在文件，接着写会把相册里已有的老照片直接覆盖掉、永久丢失；现在满号改用毫秒时间戳岔开，保证绝不覆盖任何已有文件",
+    "修复：saveJpegUri 传入空文件名时，老系统 new File(dir, null) 直接抛 NullPointerException，调用方拿不到「保存失败」、照片静默丢失；现在补一个带时间的默认名",
+    "修复：老系统写 EXIF 用的是「请求的文件名」而不是真实落盘名，撞名加 _1 或走时间戳兜底时拍摄时刻会写错；改用实际文件名取时间",
+    "复查：API29+ 路径靠 MediaStore 插入+uniqueName 预查重，同名只会被系统改名不会覆盖，且调用方都用 actualName 回查真实名，无需改",
     "单测 31 项全过"
   ]
 }

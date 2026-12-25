@@ -35,6 +35,12 @@ public class ImageSaver {
     public static Uri saveJpegUri(Context ctx, Bitmap bmp, String fileName, int quality, String subDir)
             throws Exception {
         if (bmp == null || bmp.isRecycled()) return null;
+        // 名字为空在老系统上会直接崩：new File(dir, null) 抛 NullPointerException，
+        // 调用方拿不到「保存失败」，照片就静默丢了。这里补一个带时间的默认名。
+        if (fileName == null || fileName.trim().isEmpty()) {
+            fileName = "小羽水印_" + new java.text.SimpleDateFormat("yyyyMMdd_HHmmss",
+                    java.util.Locale.US).format(new java.util.Date()) + ".jpg";
+        }
         String folder = (subDir == null || subDir.trim().isEmpty()) ? ALBUM : ALBUM + "/" + subDir;
 
         if (Build.VERSION.SDK_INT >= 29) {
@@ -86,12 +92,25 @@ public class ImageSaver {
                     base = fileName.substring(0, dot);
                     ext = fileName.substring(dot);
                 }
+                boolean found = false;
                 for (int i = 1; i < 1000; i++) {
                     File t = new File(dir, base + "_" + i + ext);
                     if (!t.exists()) {
                         f = t;
+                        found = true;
                         break;
                     }
+                }
+                if (!found) {
+                    // 0~999 这些序号都被占了：以前 f 还是原来那个已有文件，
+                    // 接着 FileOutputStream 直接把用户相册里那张老照片覆盖掉、再写成新图，
+                    // 老照片就永久没了。这里改用毫秒时间戳岔开，保证一定不覆盖任何已有文件。
+                    long stamp = System.currentTimeMillis();
+                    int n = 0;
+                    do {
+                        f = new File(dir, base + "_" + stamp + (n == 0 ? "" : "_" + n) + ext);
+                        n++;
+                    } while (f.exists() && n < 100);
                 }
             }
             // 老系统这条以前没有 try-with-resources：存储满时 compress 抛异常，
@@ -109,7 +128,9 @@ public class ImageSaver {
             }
             try {
                 androidx.exifinterface.media.ExifInterface exif = new androidx.exifinterface.media.ExifInterface(f);
-                applyExif(exif, nameTimeMs(fileName));
+                // 用真实落盘的文件名取时间：撞名加了「_1」或走了时间戳兜底时，
+                // 请求的名字和最终名字不是一个，按请求名取时间就会写错拍摄时刻
+                applyExif(exif, nameTimeMs(f.getName()));
                 exif.saveAttributes();
             } catch (Throwable ignored) {
             }
