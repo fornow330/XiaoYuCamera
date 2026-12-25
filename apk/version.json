@@ -1,13 +1,12 @@
 {
-  "versionCode": 516,
-  "versionName": "1.0.516",
-  "notes": "样式包不再发出半截坏 logo，导入时只认水印样式.json",
+  "versionCode": 517,
+  "versionName": "1.0.517",
+  "notes": "视频加水印逐帧量排版改为命中缓存，省一半排版开销",
   "changelog": [
-    "水印样式包导出：自定义 logo 以前固定只读前 1MB，超过 1MB 的 png 会被截成半截写进包里，对方导入时这张图根本解不出来。现在整份读完（上限 4MB），超限就整份不带，在「导入说明.txt」里写明原因",
-    "水印样式包导入：包里混着别家工具打的 version.json 之类时，以前抓到第一个 .json 就当样式导入。现在先认包内写的「水印样式.json」，认不到才退回「第一个含 styles 键的 json」；logo 同样先认 logo.png",
-    "新增 4 项单测覆盖上述解包选择（含无样式 json、非 zip 两种异常包）"
+    "视频加水印是逐帧绘制：以前每一帧都把六个栏目文字整段重新折行量一遍（wrapLines 逐字符累加再整串量宽，字段一长是平方复杂度）。现在按「画面尺寸 + 全部影响排版的字段」做单条排版缓存，参数没变直接复用，改了尺寸/比例/栏目文字/校验码才重算",
+    "新增 4 项单测：同参复用同一份排版、尺寸变化重算、内容变化重算、宽度比例与校验码变化重算并确认校验码留白生效"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.516.apk",
-  "size": 1222058,
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.517.apk",
+  "size": 1222062,
   "date": "2026-12-25"
 }

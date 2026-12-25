@@ -119,6 +119,14 @@ public class Watermark {
                 && !WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
             return WatermarkTemplates.measure(W, H, cfg);
         }
+        // 视频加水印是逐帧画：以前每帧都把六个栏目文字整段重新折行量一遍
+        // （wrapLines 按字符攒字符串再全串量宽，字段一长就是平方复杂度），
+        // 1080p 30fps 下来一半时间花在量同一份排版上。这里按「尺寸 + 全部影响排版的字段」
+        // 做个单条缓存，参数没变就直接复用上一次的结果
+        synchronized (PEN) {
+            String key = measureKey(W, H, cfg);
+            if (key.equals(measureCacheKey) && measureCache != null) return measureCache;
+        }
         // 横拍时以画面短边为基准，避免水印被拉得过大
         float base = (W > H * 1.25f) ? H * 1.15f : W;
         float cs = Math.max(30f, base * cfg.widthRatio);
@@ -132,7 +140,34 @@ public class Watermark {
             cs = Math.max(12f, cs * f * 0.97f);
             m = measureAt(cs, cfg);
         }
+        synchronized (PEN) {
+            measureCacheKey = measureKey(W, H, cfg);
+            measureCache = m;
+        }
         return m;
+    }
+
+    /** 排版缓存：单条，命中就看参数有没有变；缓存对象只读，调用方都只取字段 */
+    private static String measureCacheKey;
+    private static Metrics measureCache;
+
+    /** 把所有会改变排版结果的输入串成一个键（时间行用与测量同一份占位时间） */
+    private static String measureKey(float W, float H, WmConfig cfg) {
+        StringBuilder sb = new StringBuilder(160);
+        sb.append(Math.round(W)).append('|').append(Math.round(H)).append('|')
+                .append(Math.round(cfg.widthRatio * 1000)).append('|')
+                .append(cfg.template).append('|')
+                .append(cfg.showProject ? 1 : 0).append(cfg.showLogo ? 1 : 0)
+                .append(cfg.showUnit ? 1 : 0).append('|')
+                .append(cfg.project).append('|').append(cfg.unit).append('|');
+        boolean hasCode = cfg.verifyCode != null && !cfg.verifyCode.isEmpty();
+        sb.append(hasCode ? 1 : 0).append('|');
+        java.util.List<WmConfig.Row> rows = cfg.visibleRows();
+        for (WmConfig.Row r : rows) {
+            sb.append(r.label).append('=').append(cfg.valueOf(r, TIME_SAMPLE))
+                    .append(';');
+        }
+        return sb.toString();
     }
 
     /** 按给定卡片宽度量一遍排版；cardRect/measure 算高度都走这里，收小时重算一次 */
