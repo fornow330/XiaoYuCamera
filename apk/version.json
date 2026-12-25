@@ -1,12 +1,11 @@
 {
-  "versionCode": 514,
-  "versionName": "1.0.514",
-  "notes": "台账不再把改名/老命名的照片误判为已删",
+  "versionCode": 515,
+  "versionName": "1.0.515",
+  "notes": "老系统视频同名满号不再覆盖旧成品",
   "changelog": [
-    "台账列表：文件名不以「小羽水印」开头的记录（用户改过名、老版本命名、从别处导入）以前会被当成「照片已删」直接从列表里藏起来，标题还挂「已删 N」，看着像台账被清空。现在这类记录先按完整文件名精确问一次相簿，还在就照常列出，真删了才算已删",
-    "这类核对超过 300 条时（例如整批导入老照片）不再逐条问，直接全部保留，避免后台线程被拖住"
+    "老系统（Android 7~9）视频加水印落盘：同目录同名文件多到 _1…_999 全占满时，以前循环结束仍指向已存在的文件，FileOutputStream 会把用户早先录好的成品直接覆盖、且没有任何提示。现在找不到空位就改用「原名_毫秒时间戳」，一定写进一个全新文件"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.514.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.515.apk",
   "size": 1222058,
   "date": "2026-12-25"
 }

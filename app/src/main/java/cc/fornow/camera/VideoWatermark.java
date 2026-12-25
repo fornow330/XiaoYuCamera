@@ -1050,9 +1050,15 @@ public class VideoWatermark {
                 int dot = name.lastIndexOf('.');
                 String base = dot > 0 ? name.substring(0, dot) : name;
                 String ext = dot > 0 ? name.substring(dot) : "";
-                for (int i = 1; i < 1000 && dst.exists(); i++) {
-                    dst = new File(dir, base + "_" + i + ext);
+                boolean found = false;
+                for (int i = 1; i < 1000; i++) {
+                    File cand = new File(dir, base + "_" + i + ext);
+                    if (!cand.exists()) { dst = cand; found = true; break; }
                 }
+                // 序号排到 999 还没空位（同目录同名极多）时，按毫秒时间戳另起一个名字。
+                // 以前循环结束时 dst 仍指着那个已存在的文件，FileOutputStream 会把用户
+                // 早先录的成品直接覆盖——录像白录，且没有任何提示
+                if (!found) dst = new File(dir, base + "_" + System.currentTimeMillis() + ext);
             }
             // 用 try-with-resources：以前读写抛异常时两个流都不会关，反复失败就漏 fd
             try (java.io.FileInputStream is = new java.io.FileInputStream(f);
