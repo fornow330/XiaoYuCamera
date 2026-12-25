@@ -1,12 +1,13 @@
 {
-  "versionCode": 517,
-  "versionName": "1.0.517",
-  "notes": "视频加水印逐帧量排版改为命中缓存，省一半排版开销",
+  "versionCode": 518,
+  "versionName": "1.0.518",
+  "notes": "相簿子目录命名收敛到一处，照片与视频不再可能分家",
   "changelog": [
-    "视频加水印是逐帧绘制：以前每一帧都把六个栏目文字整段重新折行量一遍（wrapLines 逐字符累加再整串量宽，字段一长是平方复杂度）。现在按「画面尺寸 + 全部影响排版的字段」做单条排版缓存，参数没变直接复用，改了尺寸/比例/栏目文字/校验码才重算",
-    "新增 4 项单测：同参复用同一份排版、尺寸变化重算、内容变化重算、宽度比例与校验码变化重算并确认校验码留白生效"
+    "相簿子目录名（项目简称）以前在 MainActivity 与 VideoWatermark 各写一份：括号截断、非法字符过滤、按码点截 14 字三处规则都得手工同步，任一处改动不一致就会出现照片进「项目A」、视频进「项目」两个目录。现在统一为 UiKit.albumDirName(project, 14)，两处都调它",
+    "MainActivity 侧保留按项目名缓存，避免每次保存重算；行为与旧实现逐条对齐（含「括号在开头时整串保留」这一细节）",
+    "新增 4 项单测：括号截断、非法字符与制表符过滤、emoji 按码点截断不劈半个字符、空值返回空串"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.517.apk",
-  "size": 1222062,
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.518.apk",
+  "size": 1222058,
   "date": "2026-12-25"
 }

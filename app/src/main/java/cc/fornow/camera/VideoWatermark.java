@@ -987,15 +987,9 @@ public class VideoWatermark {
 
     /** 视频也按项目分子目录存：照片在「小羽水印相机/项目名」里，视频得在同一个地方才找得到 */
     static String albumSubDir(WmConfig cfg) {
-        String p = cfg == null || cfg.project == null ? "" : cfg.project;
-        int cut = p.indexOf('（');
-        if (cut < 0) cut = p.indexOf('(');
-        String shortName = cut > 0 ? p.substring(0, cut) : p;
-        shortName = shortName.replaceAll("[\\/:*?\"<>|\r\n\t]", "").trim();
-        if (shortName.codePointCount(0, shortName.length()) > 14) {
-            shortName = shortName.substring(0, shortName.offsetByCodePoints(0, 14));
-        }
-        return shortName;
+        // 与相机的相簿子目录共用同一份规则（UiKit.albumDirName）：
+        // 照片进「项目A」而视频进「项目」，相簿里就分成两处，找素材时容易漏
+        return UiKit.albumDirName(cfg == null ? null : cfg.project, 14);
     }
 
     static Uri publishPublic(Context ctx, File f, String name) throws Exception {

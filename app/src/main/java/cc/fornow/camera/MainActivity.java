@@ -2996,17 +2996,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         String p = cfg.project == null ? "" : cfg.project;
         if (subDirCache != null && p.equals(subDirCacheKey)) return subDirCache;
         subDirCacheKey = p;
-        int cut = p.indexOf('（');
-        if (cut < 0) cut = p.indexOf('(');
-        String shortName = cut > 0 ? p.substring(0, cut) : p;
-        // 换行/制表符也得去掉：目录名里夹着换行，相册里那一条看着就是空白
-        shortName = shortName.replaceAll("[\\/:*?\"<>|\\r\\n\\t]", "").trim();
-        // 按码点截断：直接 substring 会把 emoji 这类代理对劈成半个字符，目录名变乱码
-        if (shortName.codePointCount(0, shortName.length()) > 14) {
-            shortName = shortName.substring(0, shortName.offsetByCodePoints(0, 14));
-        }
-        subDirCache = shortName;
-        return shortName;
+        // 生成规则统一放在 UiKit：照片和视频必须落进同一个子目录，别再各写一份
+        subDirCache = UiKit.albumDirName(p, 14);
+        return subDirCache;
     }
 
 

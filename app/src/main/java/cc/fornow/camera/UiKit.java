@@ -79,6 +79,26 @@ public class UiKit {
         return c.getTimeInMillis();
     }
 
+    /**
+     * 项目名 → 相簿子目录名。照片和视频都按这个名字分子目录，
+     * 以前这段逻辑在 MainActivity 和 VideoWatermark 各写了一份，两边的过滤正则、
+     * 括号截断和「按码点截 14 字」都得手工保持同步，改一处漏一处就会出现
+     * 照片进「A 项目」、视频进「A 项」两个目录的情况。现在只留这一处。
+     */
+    public static String albumDirName(String project, int maxCodePoints) {
+        String p = project == null ? "" : project;
+        int cut = p.indexOf('\uFF08');    // 全角左括号「（」
+        if (cut < 0) cut = p.indexOf('(');
+        String s = cut > 0 ? p.substring(0, cut) : p;
+        // 非法文件名字符与换行/制表符都要去掉：目录名里夹换行，相簿那一条看着就是空白
+        s = s.replaceAll("[\\/:*?\"<>|\\r\\n\\t]", "").trim();
+        // 按码点截断：直接 substring 会把 emoji 这类代理对劈成半个字符，目录名变乱码
+        if (s.codePointCount(0, s.length()) > maxCodePoints) {
+            s = s.substring(0, s.offsetByCodePoints(0, maxCodePoints));
+        }
+        return s;
+    }
+
     public static float dp(Context c, float v) {
         return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics());
     }
