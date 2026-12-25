@@ -230,6 +230,32 @@ public class RecordListActivity extends Activity {
         return set;
     }
 
+    /**
+     * 按完整文件名精确问一次相簿：这张还在不在。
+     * 上面的 queryLiveNames 为了速度只捞「小羽水印%」开头的文件，可台账里的名字不一定都长这样
+     * （用户在文件管理器里改过名、老版本命名的、从别处导入的）。那时「不在那个集合里」并不等于
+     * 「照片被删了」——以前这里直接当已删处理，整条记录就从台账列表里消失、标题上还挂「已删 N」，
+     * 看着像台账自己被清掉了。名字对不上时才多问这一次，正常情况一次都不会走到。
+     */
+    private boolean nameExistsInAlbum(String name) {
+        return nameExists(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                android.provider.MediaStore.Images.Media.DISPLAY_NAME, name);
+    }
+
+    private boolean nameExists(android.net.Uri base, String col, String name) {
+        android.database.Cursor c = null;
+        try {
+            c = getContentResolver().query(base, new String[]{col}, col + " = ?",
+                    new String[]{name}, null);
+            return c != null && c.moveToFirst();
+        } catch (Throwable ignored) {
+            // 查不动就按「在」处理：宁可多显示一条，也不要把真记录当成已删藏起来
+            return true;
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
     private void load() {
         load(false);
     }
@@ -256,10 +282,23 @@ public class RecordListActivity extends Activity {
             final java.util.List<RecordStore.Rec> gone = new java.util.ArrayList<>();
             // 相簿一张都没查到时多半是索引/权限异常，这时不做「已删」判断，免得把整本台账藏起来
             final boolean canJudge = liveOk && !live.isEmpty();
+            int askCount = 0;
             for (RecordStore.Rec r : RecordStore.list(this)) {
                 // 照片在相簿里已经删掉的，台账列表里不再列（导出和日报仍用全量，留痕不丢）
                 if (canJudge && !r.file.isEmpty() && !live.contains(r.file)) {
-                    gone.add(r);
+                    // 名字对不上的记录多到几百条（比如整批导入的老照片），一条条精确问会把
+                    // 后台线程拖很久，这时干脆不做「已删」判断，全部留着
+                    if (askCount > 300) {
+                        got.add(r);
+                        continue;
+                    }
+                    askCount++;
+                    // 名字不在「小羽水印%」这批里时先精确问一次，问到了就是还在
+                    if (nameExistsInAlbum(r.file)) {
+                        got.add(r);
+                    } else {
+                        gone.add(r);
+                    }
                     continue;
                 }
                 got.add(r);

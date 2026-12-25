@@ -1,12 +1,12 @@
 {
-  "versionCode": 513,
-  "versionName": "1.0.513",
-  "notes": "台账/报告册与照片不一致的记录会如实标注",
+  "versionCode": 514,
+  "versionName": "1.0.514",
+  "notes": "台账不再把改名/老命名的照片误判为已删",
   "changelog": [
-    "PDF 影像册：台账文字在拍完之后被改过的页，加一行红字注明「台账文字已改，与照片上印的不一致，校验码仍是原始码，核对以照片为准」，避免甲方照着册子对照片时以为印错了",
-    "日报（DailyReport）：这类记录的文件名/校验码单元前加 ⚠，页脚补一句说明；没改过的记录与以前完全一致，页面不变"
+    "台账列表：文件名不以「小羽水印」开头的记录（用户改过名、老版本命名、从别处导入）以前会被当成「照片已删」直接从列表里藏起来，标题还挂「已删 N」，看着像台账被清空。现在这类记录先按完整文件名精确问一次相簿，还在就照常列出，真删了才算已删",
+    "这类核对超过 300 条时（例如整批导入老照片）不再逐条问，直接全部保留，避免后台线程被拖住"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.513.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.514.apk",
   "size": 1222058,
   "date": "2026-12-25"
 }
