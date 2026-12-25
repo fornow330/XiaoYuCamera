@@ -128,4 +128,21 @@ public class LedgerTest {
         assertNull(bad.json);
         assertNotNull(bad.err);
     }
+
+    /** 项目列表带解析缓存后，返回的必须是独立副本：改了副本没 save，不能把缓存改脏 */
+    @Test
+    public void projectListReturnsIndependentCopies() {
+        Context c = ctx();
+        ProjectStore.P p = new ProjectStore.P();
+        p.name = "缓存测试";
+        p.project = "P";
+        p.unit = "U";
+        ProjectStore.save(c, java.util.Arrays.asList(p));
+        java.util.List<ProjectStore.P> first = ProjectStore.load(c);
+        first.get(0).state = ProjectStore.ST_LOCKED;
+        first.get(0).name = "被改过的名字";
+        java.util.List<ProjectStore.P> second = ProjectStore.load(c);
+        assertEquals("改了副本没 save，重新读必须还是原样", ProjectStore.ST_NORMAL, second.get(0).state);
+        assertEquals("缓存测试", second.get(0).name);
+    }
 }

@@ -29,11 +29,20 @@ public class ProjectStore {
         public int state = ST_NORMAL;
     }
 
-    public static List<P> load(Context c) {
-        SharedPreferences sp = c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+    /** 解析缓存：prefs 里那串没变就不重复解析。刷新相机提示条、快门守卫、项目下拉
+     *  都要问「当前是哪条项目、什么状态」，编辑页打字/连拍时每次都读盘+解 JSON 是白干活 */
+    private static String cacheRaw;
+    private static List<P> cacheList;
+
+    public static synchronized List<P> load(Context c) {
+        String raw = c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY, null);
+        if (raw == null) {
+            cacheRaw = null;
+            cacheList = null;
+            return new ArrayList<>();
+        }
+        if (cacheList != null && raw.equals(cacheRaw)) return copy(cacheList);
         List<P> out = new ArrayList<>();
-        String raw = sp.getString(KEY, null);
-        if (raw == null) return out;
         try {
             JSONArray arr = new JSONArray(raw);
             for (int i = 0; i < arr.length(); i++) {
@@ -51,10 +60,28 @@ public class ProjectStore {
             }
         } catch (Throwable ignored) {
         }
+        cacheRaw = raw;
+        cacheList = out;
+        return copy(out);
+    }
+
+    /** 每次给调用方一份独立的副本：外部改了 P 又忘了 save 时，不能把缓存里的那份悄悄改脏 */
+    private static List<P> copy(List<P> src) {
+        List<P> out = new ArrayList<>(src.size());
+        for (P p : src) {
+            P n = new P();
+            n.name = p.name;
+            n.project = p.project;
+            n.area = p.area;
+            n.unit = p.unit;
+            n.content = p.content;
+            n.state = p.state;
+            out.add(n);
+        }
         return out;
     }
 
-    public static void save(Context c, List<P> list) {
+    public static synchronized void save(Context c, List<P> list) {
         JSONArray arr = new JSONArray();
         for (P p : list) {
             JSONObject o = new JSONObject();
@@ -69,8 +96,13 @@ public class ProjectStore {
             }
             arr.put(o);
         }
+        String json = arr.toString();
         c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
-                .putString(KEY, arr.toString()).apply();
+                .putString(KEY, json).apply();
+        // 存完把缓存同步成刚写的内容：再读一次不必重新解析（apply 是异步落盘的，
+        // 这里缓存以「我们刚写的那份」为准，下次 load 读到的也是它）
+        cacheRaw = json;
+        cacheList = copy(list);
     }
 
     /** 把配置套到当前水印上 */

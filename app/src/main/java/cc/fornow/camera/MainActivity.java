@@ -2803,21 +2803,30 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private void importStyles(final Uri uri) {
         io.execute(() -> {
             byte[] data = null;
+            String readErr = null;
             try {
                 java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
                 try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
                     if (in == null) throw new java.io.IOException("导入文件打不开");
                     byte[] buf = new byte[4096];
                     int n;
-                    while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                    // 上限 8MB：选择器是「任意文件」，误选一部视频或整包工程资料会把
+                    // 整个文件读进内存，低端机直接 OOM 闪退。样式包正常只有几十 KB
+                    while ((n = in.read(buf)) > 0) {
+                        bo.write(buf, 0, n);
+                        if (bo.size() > 8 * 1024 * 1024) throw new java.io.IOException("文件太大，不是水印样式包");
+                    }
                 }
                 data = bo.toByteArray();
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                // 读失败的原因（文件太大、打不开）要带回主线程说给用户，
+                // 一律吞掉只会弹一句「不是水印设置备份」，用户不知道该换文件还是该给权限
+                readErr = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
             }
             // 两种都收：新的 zip 样式包，和以前导出的单个 .json（魔数判断，不看后缀）
             String text = null;
             byte[] logoBytes = null;
-            String packErr = null;
+            String packErr = data == null ? readErr : null;
             if (data != null && StylePack.isZip(data)) {
                 StylePack.R r = StylePack.unpack(data);
                 text = r.json;
@@ -3553,6 +3562,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
      * 读到的已经是 B 的文件，A 处理完把 B 正在写的那段删了——录到一半的片子直接废掉。
      */
     private void runVideoWatermark(final Uri uri, final File ownSrc) {
+        // 锁定/归档的工程不接收新素材：视频这条也一起挡，别只挡快门
+        String block = ProjectStore.blockReason(this, cfg);
+        if (!block.isEmpty()) {
+            toast(block);
+            return;
+        }
         final java.util.concurrent.atomic.AtomicBoolean cancel =
                 new java.util.concurrent.atomic.AtomicBoolean(false);
         final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
@@ -3650,6 +3665,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private void askBatchConfirm() {
         if (batchPicked.isEmpty()) {
             toast("没选到照片");
+            return;
+        }
+        String block = ProjectStore.blockReason(this, cfg);
+        if (!block.isEmpty()) {
+            // 选好的照片别偷偷丢掉，用户解锁后再点一次还能用
+            toast(block);
             return;
         }
         new android.app.AlertDialog.Builder(this)
@@ -3903,6 +3924,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
         final Bitmap src = photoView.bmp;
         if (src == null || src.isRecycled()) {
             toast("先选一张照片");
+            return;
+        }
+        String block = ProjectStore.blockReason(this, cfg);
+        if (!block.isEmpty()) {
+            // 放在 CAS 之前：被挡下来的这次不能把 addSaving 置上，否则之后每点都提示「上一张还在保存」
+            toast(block);
             return;
         }
         if (!addSaving.compareAndSet(false, true)) {
