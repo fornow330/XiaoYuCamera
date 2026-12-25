@@ -177,16 +177,43 @@ public class ProjectStore {
         for (P p : list) {
             if (eq(p.project, cfg.project) && eq(p.unit, cfg.unit) && eq(p.area, cfg.area)) return p;
         }
+        // 宽匹配只有在「候选唯一」时才认：同一个项目名+单位下常有多个区域条
+        //（一标段的一号楼/二号楼），用户在编辑页手工改过区域时，宽匹配会命中列表里第一条——
+        // 那可能是另一个还在施工的工程，点「锁定」就把它锁了、真正要解锁的那条反而解不开。
+        // 有多条候选就返回 null（stateOf 当作正常、setState 返回失败让用户先存成项目），
+        // 宁可「不认」也不能锁错。
+        P only = null;
+        int hits = 0;
         for (P p : list) {
-            if (eq(p.project, cfg.project) && eq(p.unit, cfg.unit)) return p;
+            if (eq(p.project, cfg.project) && eq(p.unit, cfg.unit)) {
+                if (only == null) only = p;
+                hits++;
+            }
         }
-        return null;
+        return hits == 1 ? only : null;
     }
 
     /** 当前项目的状态；配置对不上任何项目时算正常（临时改名/手工改字段不该把人锁在门外） */
     public static int stateOf(Context c, WmConfig cfg) {
         P p = current(c, cfg);
         return p == null ? ST_NORMAL : p.state;
+    }
+
+    /**
+     * 配置对不上具体哪一条，是因为项目表里有好几条同名同单位的（只差施工区域）。
+     * 给操作失败的提示用：这种情况让用户先在编辑页把区域存准，别让他以为是项目表丢了。
+     */
+    public static boolean ambiguous(Context c, WmConfig cfg) {
+        if (cfg == null) return false;
+        List<P> list = load(c);
+        for (P p : list) {
+            if (eq(p.project, cfg.project) && eq(p.unit, cfg.unit) && eq(p.area, cfg.area)) return false;
+        }
+        int hits = 0;
+        for (P p : list) {
+            if (eq(p.project, cfg.project) && eq(p.unit, cfg.unit)) hits++;
+        }
+        return hits > 1;
     }
 
     /** 改当前项目的状态，真改了才返回 true */

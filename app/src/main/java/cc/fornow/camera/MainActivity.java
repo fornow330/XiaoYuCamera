@@ -145,12 +145,19 @@ public class MainActivity extends Activity implements LifecycleOwner {
             if (curIdx < 0 && nzEq(p.area, cfg.area) && nzEq(p.unit, cfg.unit)
                     && nzEq(p.project, cfg.project)) curIdx = i;
         }
-        // 手工改过区域时精确匹配会落空，退回只比项目名+单位（与 ProjectStore.currentName 一致）
+        // 手工改过区域时精确匹配会落空，退回只比项目名+单位（与 ProjectStore.currentName 一致）；
+        // 但同名同单位下有多条区域条时不能随便挑第一条打 ✓：那可能是另一个工程，
+        // 用户以为选中的是这条、按「锁定/归档」却动到了别的工程
         if (curIdx < 0) {
+            int hit = 0;
             for (int i = 0; i < all.size(); i++) {
                 ProjectStore.P p = all.get(i);
-                if (nzEq(p.unit, cfg.unit) && nzEq(p.project, cfg.project)) { curIdx = i; break; }
+                if (nzEq(p.unit, cfg.unit) && nzEq(p.project, cfg.project)) {
+                    hit++;
+                    if (hit == 1) curIdx = i;
+                }
             }
+            if (hit != 1) curIdx = -1;   // 一条都没对上或对上多条：都不打 ✓
         }
         String[] names = new String[list.size()];
         for (int i = 0; i < list.size(); i++) {
@@ -207,7 +214,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 当前工程的锁定/归档切换：真正写进项目条，重进 App 也还在 */
     private void setProjectState(int st) {
         if (ProjectStore.current(this, cfg) == null) {
-            toast("当前配置没对上任何项目，先在编辑页把它存成一个项目再锁");
+            // 项目表里有多条同名同单位、只差区域的：现在对不上是哪一条，说清楚怎么补，
+            // 别让用户以为项目表丢了或者按钮坏了
+            toast(ProjectStore.ambiguous(this, cfg)
+                    ? "项目表里有多条同名同单位、只是施工区域不同的项目；先在「水印编辑」把当前区域存成那条项目，再来锁定/归档"
+                    : "当前配置没对上任何项目，先在编辑页把它存成一个项目再锁");
             return;
         }
         if (!ProjectStore.setState(this, cfg, st)) {

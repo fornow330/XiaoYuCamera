@@ -184,4 +184,37 @@ public class LedgerTest {
         dl.clearAll();
         assertEquals(1, snap.size());
     }
+
+    /**
+     * 同名同单位、区域不同的两个项目条：用户手工改过区域后，不能随便挑第一条去锁。
+     * 以前宽匹配会命中列表里第一条，点「锁定」可能把另一个还在施工的工程锁掉。
+     */
+    @Test
+    public void ambiguousProjectNeverLocksWrongOne() {
+        Context c = ctx();
+        ProjectStore.P a = new ProjectStore.P();
+        a.name = "一号楼"; a.project = "杨家湾"; a.unit = "长电"; a.area = "一号楼"; a.state = ProjectStore.ST_NORMAL;
+        ProjectStore.P b = new ProjectStore.P();
+        b.name = "二号楼"; b.project = "杨家湾"; b.unit = "长电"; b.area = "二号楼"; b.state = ProjectStore.ST_NORMAL;
+        ProjectStore.save(c, java.util.Arrays.asList(a, b));
+
+        // 配置区域手工写成了别的文本：两条都不精确匹配，宽匹配有两条候选
+        WmConfig cfg = new WmConfig();
+        cfg.project = "杨家湾";
+        cfg.unit = "长电";
+        cfg.area = "一号楼 东侧";
+        assertNull("有歧义时不能认成任何一条", ProjectStore.current(c, cfg));
+        assertEquals("歧义时按正常处理，不阻塞拍摄", ProjectStore.ST_NORMAL, ProjectStore.stateOf(c, cfg));
+        assertFalse("歧义时不许改状态，免得锁错工程",
+                ProjectStore.setState(c, cfg, ProjectStore.ST_LOCKED));
+        assertEquals("两条都必须保持原状态",
+                ProjectStore.ST_NORMAL, ProjectStore.load(c).get(0).state);
+        assertEquals(ProjectStore.ST_NORMAL, ProjectStore.load(c).get(1).state);
+        assertTrue("歧义时不该报「不能拍」", ProjectStore.blockReason(c, cfg).isEmpty());
+
+        // 唯一命中的情况照旧能锁
+        cfg.area = "二号楼";
+        assertTrue(ProjectStore.setState(c, cfg, ProjectStore.ST_LOCKED));
+        assertEquals(ProjectStore.ST_LOCKED, ProjectStore.load(c).get(1).state);
+    }
 }
