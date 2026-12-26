@@ -1,12 +1,13 @@
 {
-  "versionCode": 522,
-  "versionName": "1.0.522",
-  "notes": "视频加水印逐帧不再重建时间格式",
+  "versionCode": 523,
+  "versionName": "1.0.523",
+  "notes": "晴天不再被云量误判成阴",
   "changelog": [
-    "水印时间解析改用复用的 SimpleDateFormat：视频加水印是逐帧画，水印时间每秒都在变，每帧原本要新建 5 个 SimpleDateFormat，1080p/30fps 录一小时就是五十多万次对象创建，GC 反复打断渲染；现在一次建好复用，绘制结果不变",
-    "时间解析补上格式回退：点号格式解不出来时再按横杠格式试一次，解析失败按原有的 00:00 占位"
+    "天气以天气代码为准：代码 0/1/2/3 直接写 晴/晴间多云/多云/阴。open-meteo 的云量是模型整层覆盖百分比，晴天也常报 50~70%（薄云高云都算），按旧阈值会印成「阴」，跟现场看到的正好相反",
+    "云量只在天气代码缺失时兜底；降水/雪仍用于把「小雨」纠正成雨夹雪、避免没下的雪被写成小雪",
+    "代码 0 是有效值（晴），第一版改逻辑时漏掉这个分支，已修"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.522.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.523.apk",
   "size": 1222062,
   "date": "2026-12-26"
 }

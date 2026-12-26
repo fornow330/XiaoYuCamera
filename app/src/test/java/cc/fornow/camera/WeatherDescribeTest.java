@@ -7,8 +7,9 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 
 /**
- * 天气文字判定：雷暴不能被「此刻没在下雨」抹成晴/多云，
- * 真下雪的才说雪，云量缺失时退回天气代码。
+ * 天气文字判定：以天气代码为主（0/1/2/3 = 晴/晴间多云/多云/阴），
+ * 云量只在代码缺失时兜底——大晴天云量报到 60% 也不能印「阴」；
+ * 雷暴不能被「此刻没在下雨」抹掉；真下雪的才说雪。
  */
 @RunWith(RobolectricTestRunner.class)
 public class WeatherDescribeTest {
@@ -19,29 +20,36 @@ public class WeatherDescribeTest {
     }
 
     @Test
+    public void clearSkyStaysClearEvenWithHighCloudCover() {
+        // 现场眼睛看到是大晴天，云量字段却报到 60% 以上：以前会印成「阴」
+        assertTrue(WeatherFetcher.describe(d(12f, 0, 0f, 0f, 0f, 68f)).startsWith("晴"));
+        assertTrue(WeatherFetcher.describe(d(12f, 1, 0f, 0f, 0f, 90f)).startsWith("晴间多云"));
+        // 代码自己就是阴，就照代码印
+        assertTrue(WeatherFetcher.describe(d(12f, 3, 0f, 0f, 0f, 10f)).startsWith("阴"));
+    }
+
+    @Test
     public void thunderNotHiddenByZeroPrecip() {
-        // 雷阵雨、此刻无降水、云量低：以前会印成「晴 26℃」
         assertTrue(WeatherFetcher.describe(d(26f, 95, 0f, 0f, 0f, 8f)).startsWith("雷阵雨"));
         assertTrue(WeatherFetcher.describe(d(18f, 96, 0f, 0f, 0f, 90f)).startsWith("雷暴冰雹"));
         assertTrue(WeatherFetcher.describe(d(30f, 99, 0f, 0f, 0f, 60f)).startsWith("雷暴冰雹"));
     }
 
     @Test
-    public void rainStillWinsOverCloud() {
-        assertTrue(WeatherFetcher.describe(d(20f, 61, 4f, 4f, 0f, 90f)).startsWith("大雨"));
+    public void rainAndSnowFollowTheCode() {
+        assertTrue(WeatherFetcher.describe(d(20f, 65, 4f, 4f, 0f, 90f)).startsWith("大雨"));
         assertTrue(WeatherFetcher.describe(d(22f, 61, 0.2f, 0.2f, 0f, 10f)).startsWith("小雨"));
-    }
-
-    @Test
-    public void snowOnlyWhenSnowFalls() {
         assertTrue(WeatherFetcher.describe(d(-2f, 71, 0.4f, 0f, 0.4f, 99f)).startsWith("小雪"));
-        // 0.5℃ 下 4mm 的雨不能写成「中雪」
+        // 0.5℃ 下着 4mm 的雨：说「雨夹雪」，不能说「中雪」
         assertTrue(WeatherFetcher.describe(d(0.5f, 61, 4f, 4f, 0f, 99f)).startsWith("雨夹雪"));
+        // 代码说下雪，可零上、没降水没降雪：不能把晴天印成「小雪」
+        assertFalse(WeatherFetcher.describe(d(9f, 71, 0f, 0f, 0f, 5f)).startsWith("小雪"));
     }
 
     @Test
-    public void cloudCoverFallsBackToCodeWhenMissing() {
-        assertTrue(WeatherFetcher.describe(d(25f, 0, 0f, 0f, 0f, -1f)).startsWith("晴"));
+    public void cloudCoverOnlyWhenCodeMissing() {
+        assertTrue(WeatherFetcher.describe(d(25f, -1, 0f, 0f, 0f, 8f)).startsWith("晴"));
+        assertTrue(WeatherFetcher.describe(d(25f, -1, 0f, 0f, 0f, 80f)).startsWith("阴"));
         assertTrue(WeatherFetcher.describe(d(3f, 45, 0f, 0f, 0f, 20f)).startsWith("雾"));
     }
 }

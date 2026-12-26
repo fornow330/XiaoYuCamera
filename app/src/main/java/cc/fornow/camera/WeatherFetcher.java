@@ -187,7 +187,7 @@ public class WeatherFetcher {
         }
     }
 
-    /** 按温度 + 雨/雪/云量自己判天气，代码只当辅助 */
+    /** 以天气代码为主判天气（晴/多云/阴 就是代码 0/1/2/3），降水/雪只用于纠正雨夹雪，云量仅在代码缺失时兜底 */
     static String describe(float[] d) {
         float t = d[0];
         int code = (int) d[1];
@@ -196,36 +196,47 @@ public class WeatherFetcher {
         float snow = d.length > 4 ? d[4] : 0f;
         float cloud = d.length > 5 ? d[5] : -1f;
 
-        String word;
-        // 雷电优先：open-meteo 的 precipitation/rain 是「当前时段累计」，雷暴常常是
-        // 这一小时里下过一阵、此刻正好没在下，字段读到 0；以前会一路走到云量分支，
-        // 把「雷阵雨」印成「晴/多云/阴」——工地最该留痕的天气被抹掉，还容易误导停工判断
+        String word = null;
+        // 以天气代码为主：code 0/1/2/3 就是气象上的 晴/晴间多云/多云/阴，
+        // open-meteo 的云量是模型给的整层覆盖百分比，晴天常报到 50~70%（薄云、高云也算），
+        // 按云量自己划「晴≤15 / 多云≤55 / 阴」会把大晴天印成「阴」，跟现场眼睛看到的正好相反。
+        // 所以：代码有效就用它，云量只在代码缺失时兜底；降水/雪只用来纠正「雨 ↔ 雨夹雪 ↔ 雪」的写法
         if (code >= 95) {
+            // 雷电不用看降水：precipitation/rain 是当前时段累计，雷暴常常这一小时下过一阵、
+            // 此刻正好没在下，字段读到 0
             word = desc(code);
-            String temp0 = Math.round(t) + "℃";
-            return word.isEmpty() ? temp0 : word + " " + temp0;
-        }
-        if (snow >= 0.1f || (t <= 1.0f && (rain >= 0.1f || precip >= 0.1f))) {
-            // 温度在 0℃ 上下还报「雨」，落到地上多半是雨夹雪，按这个说法更贴近现场。
-            // 但只有真下雪（snowfall>0）才配说「小雪/中雪」：以前只要降水总量≥3mm 就写成「中雪」，
-            // 0.5℃ 下着 4mm 的雨，水印上印的却是「中雪 0℃」，跟眼前完全对不上
-            if (snow >= 0.1f) {
-                word = (snow >= 1.5f || precip >= 3f) ? "中雪" : "小雪";
-            } else {
+        } else if (code >= 0) {   // 0 也是有效代码（晴），缺失时才是 -1
+            word = desc(code);
+            boolean rainy = (rain >= 0.1f || precip >= 0.1f);
+            if (rainy && t <= 1.0f && isRainWord(word)) {
+                // 温度到 0℃ 上下还在下：落到地上多半是雨夹雪，比单说「小雨」更贴近现场
                 word = "雨夹雪";
+            } else if (!rainy && snow < 0.1f && t > 1.0f && isSnowWord(word)) {
+                // 代码说下雪，可这一时段既没降水也没降雪、气温还在零上（模型标签带偏），
+                // 别把晴天印成「小雪」，交给下面的兜底按实际数据判
+                word = null;
             }
-        } else if (rain >= 0.1f || precip >= 0.1f) {
-            if (precip >= 3f) word = "大雨";
-            else if (precip >= 1f) word = "中雨";
-            else word = "小雨";
-        } else if (code == 45 || code == 48) {
-            word = "雾";
-        } else if (cloud >= 0f) {
-            if (cloud <= 15f) word = "晴";
-            else if (cloud <= 55f) word = "多云";
-            else word = "阴";
-        } else {
-            word = desc(code);   // 拿不到云量就退回老办法
+        }
+        if (word == null || word.isEmpty()) {
+            // 兜底：代码缺失（或拿到没定义的代码）时才按降水、雪、云量自己判
+            if (snow >= 0.1f || (t <= 1.0f && (rain >= 0.1f || precip >= 0.1f))) {
+                if (snow >= 0.1f) {
+                    // 只有真下雪才配说「小雪/中雪」：0.5℃ 下着 4mm 的雨，印「中雪」跟眼前完全对不上
+                    word = (snow >= 1.5f || precip >= 3f) ? "中雪" : "小雪";
+                } else {
+                    word = "雨夹雪";
+                }
+            } else if (rain >= 0.1f || precip >= 0.1f) {
+                if (precip >= 3f) word = "大雨";
+                else if (precip >= 1f) word = "中雨";
+                else word = "小雨";
+            } else if (cloud >= 0f) {
+                if (cloud <= 15f) word = "晴";
+                else if (cloud <= 55f) word = "多云";
+                else word = "阴";
+            } else {
+                word = desc(code);
+            }
         }
         String temp = Math.round(t) + "℃";
         return word.isEmpty() ? temp : word + " " + temp;
@@ -253,6 +264,15 @@ public class WeatherFetcher {
         } finally {
             if (conn != null) conn.disconnect();
         }
+    }
+
+    private static boolean isRainWord(String w) {
+        return "小雨".equals(w) || "中雨".equals(w) || "大雨".equals(w)
+                || "阵雨".equals(w) || "强阵雨".equals(w) || "暴雨".equals(w);
+    }
+
+    private static boolean isSnowWord(String w) {
+        return "小雪".equals(w) || "中雪".equals(w) || "大雪".equals(w) || "雪粒".equals(w);
     }
 
     /** WMO 天气代码 -> 中文 */
