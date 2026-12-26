@@ -216,11 +216,15 @@ public class WatermarkTemplates {
         P.setColor(curPrim);
         c.drawRect(r.left, r.top + topH - cs * 0.02f, r.right, r.top + topH, P);
 
-        P.setColor(curAcc);
+        // 下半块也跟着「卡底浓度」走：只让上半块变淡、下半块仍是实心黄，
+        // 调浓度时看着像两块颜色没对上
+        int acc2 = curAcc & 0x00FFFFFF;
+        if (cfg.cardAlpha > 0) acc2 |= (cfg.cardAlpha & 0xFF) << 24;
+        P.setColor(acc2);
         RectF bot = R5;
         bot.set(r.left, r.top + topH, r.right, r.bottom);
         c.drawRoundRect(bot, cs * 0.012f, cs * 0.012f, P);
-        P.setColor(curAcc);
+        P.setColor(acc2);
         c.drawRect(r.left, r.top + topH, r.right, r.top + topH + cs * 0.02f, P);
 
         P.setTypeface(BOLD);

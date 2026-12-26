@@ -28,8 +28,12 @@ public class MiniPreview extends View {
         super(c);
         String tpl = template == null ? WmConfig.TPL_ENGINEERING : template;
         this.template = tpl;
-        this.prim = ink(cfg == null ? WmPalette.defaultPrimary(tpl) : WmPalette.primary(cfg));
-        this.acc = cfg == null ? WmPalette.defaultAccent(tpl) : WmPalette.accent(cfg);
+        // 小样一律按不透明画：主色带 alpha（工程蓝本来就是 0xF0），用户再调了「卡底浓度」
+        // 之后小样会越来越淡，在浅灰底上看着像样式被改坏了
+        int prim = cfg == null ? WmPalette.defaultPrimary(tpl) : WmPalette.primary(cfg);
+        int acc = cfg == null ? WmPalette.defaultAccent(tpl) : WmPalette.accent(cfg);
+        this.prim = ink(0xFF000000 | (prim & 0x00FFFFFF));
+        this.acc = 0xFF000000 | (acc & 0x00FFFFFF);
     }
 
     /** 主色太浅（比如极简的白）时换深灰，否则小样整块发白看不清 */

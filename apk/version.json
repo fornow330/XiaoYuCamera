@@ -1,14 +1,14 @@
 {
-  "versionCode": 535,
-  "versionName": "1.0.535",
-  "notes": "535：水印编辑页新增「卡底浓度」五档（默认/浓/中/淡/极淡），强光水泥地、浅色白墙可按需调；时间地点、执勤、秒表三套版式加角标图标（时钟/盾牌/秒表），纯 Path 绘制，不增加安装包体积。",
+  "versionCode": 536,
+  "versionName": "1.0.536",
+  "notes": "536：修 535 卡底浓度的覆盖缺口——双色块版式下半块也随浓度（原来只有上半块变淡，看着像两块颜色没对上）；「恢复默认」会把浓度清回默认；样式列表小样统一按不透明画，不再越调越淡；载入时把浓度夹在 0x22~0xFF。",
   "changelog": [
-    "新增：卡底浓度五档，写进样式（切样式回来不丢），banner 版白底也跟着调",
-    "新增：时间地点版右上角时钟角标，长日期限宽自动让位",
-    "新增：执勤版黄头右侧盾牌角标，标题限宽让位",
-    "新增：秒表版右上角秒表角标"
+    "修复：双色块（duo）下半黄块没跟随卡底浓度",
+    "修复：恢复默认水印没清卡底浓度，看着像没恢复干净",
+    "修复：样式小样跟随半透明主色，调浓后列表里小样越看越淡",
+    "修复：WmConfig 载入手改过的浓度值时夹到 0x22~0xFF"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.535.apk",
-  "size": 1226154,
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.536.apk",
+  "size": 1226158,
   "date": "2026-12-26"
 }

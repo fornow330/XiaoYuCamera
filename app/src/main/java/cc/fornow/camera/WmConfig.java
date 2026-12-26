@@ -351,6 +351,9 @@ public class WmConfig {
         opacity = DEF_OPACITY;
         posX = -1f;
         posY = -1f;
+        // 卡底浓度也是「外观默认」的一部分：不在这里清掉，点「恢复默认」之后
+        // 卡底还留着上次调的「极淡」，看着像没恢复干净
+        cardAlpha = 0;
     }
 
     /* ---------------- 读写 ---------------- */
@@ -452,7 +455,10 @@ public class WmConfig {
         c.verifyOnPhoto = sp.getBoolean("verifyOnPhoto", false);
         c.colorPrimary = sp.getInt("colorPrimary", 0);
         c.colorAccent = sp.getInt("colorAccent", 0);
+        // 0 = 跟配色默认；其余夹到 0x22~0xFF，手改 prefs 写出 0x1234 或 1 这种值时，
+        // 卡底会淡到几乎看不见（或色值溢出到别的通道）
         c.cardAlpha = sp.getInt("cardAlpha", 0);
+        if (c.cardAlpha != 0) c.cardAlpha = Math.max(0x22, Math.min(0xFF, c.cardAlpha));
 
         // 栏目表：老版本只有固定开关，升级时按老开关生成五行
         String rawRows = sp.getString("rows", null);
