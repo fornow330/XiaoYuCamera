@@ -486,7 +486,10 @@ public class WmStyleStore {
         // 导入/老样式里的宽度可能缺键或被手改成 0、超大：0 会让水印缩到只剩 30px 看不清，
         // 太大又会整块出画面，这里按和设置页一样的范围夹一次
         cfg.widthRatio = Math.max(WmConfig.MIN_RATIO, Math.min(WmConfig.MAX_RATIO, s.widthRatio));
-        cfg.opacity = s.opacity <= 0 ? WmConfig.DEF_OPACITY : s.opacity;
+        // 上限同样要夹：导入的样式/手改过的 JSON 里 opacity 可能写成 1.5，
+        // 存进 cfg 之后透明度滑杆（按 opacity 算 progress）就指在最右端却收不回来
+        cfg.opacity = s.opacity <= 0 ? WmConfig.DEF_OPACITY
+                : Math.min(WmConfig.MAX_OPACITY, s.opacity);
         cfg.colorPrimary = s.colorPrimary;
         cfg.colorAccent = s.colorAccent;
         cfg.posX = s.posX;
@@ -680,6 +683,9 @@ public class WmStyleStore {
         target.showLogo = s.showLogo;
         target.showProject = s.showProject;
         target.showUnit = s.showUnit;
+        // 「照片上印校验码」也是样式内容的一部分（sameContent 就在比这一项）：
+        // 这里漏掉的话，按内容覆盖时开关会留着目标那份旧值，跟刚覆盖进来的样式对不上
+        target.verifyOnPhoto = s.verifyOnPhoto;
         target.rowsJson = s.rowsJson;
         target.template = s.template;
         target.widthRatio = s.widthRatio;

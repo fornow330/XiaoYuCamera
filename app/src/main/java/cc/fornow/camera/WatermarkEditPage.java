@@ -58,6 +58,9 @@ public class WatermarkEditPage extends LinearLayout {
     private boolean styleOpen = false;
     private LinearLayout stylePanel;      // 样式方案折叠面板
     private String focusRowId;
+    /** 天气栏「空/非空」待写盘的值：见 persistWeatherFlags */
+    private boolean weatherBlankPending;
+    private Runnable weatherPersistRunnable;
     private WmConfig.Row draggingRow;
     private View draggingView;
     private boolean stylesOpen = false;
@@ -694,16 +697,37 @@ public class WatermarkEditPage extends LinearLayout {
         if (cfg != null) {
             // 刚改完栏目名就退出时，那条 500ms 去抖的写回还没跑，这里补上
             saveHandler.removeCallbacks(rowsPersistRunnable);
+            if (weatherPersistRunnable != null) {
+                saveHandler.removeCallbacks(weatherPersistRunnable);
+                weatherPersistRunnable.run();
+            }
             WmStyleStore.updateRows(ctx, cfg);
             cfg.save(getContext());
         }
         super.onDetachedFromWindow();
     }
 
+    /** 天气栏状态（空=不要天气）与「刚确定过天气」的时间戳攒一次写盘 */
+    private void persistWeatherFlags(String val) {
+        weatherBlankPending = val == null || val.trim().isEmpty();
+        if (weatherPersistRunnable == null) {
+            weatherPersistRunnable = () -> {
+                WeatherFetcher.setOff(ctx, weatherBlankPending);
+                WeatherFetcher.markFetched(ctx);
+            };
+        }
+        saveHandler.removeCallbacks(weatherPersistRunnable);
+        saveHandler.postDelayed(weatherPersistRunnable, 300);
+    }
+
     /** 离开页面前立刻落盘 */
     public void flush() {
         saveHandler.removeCallbacks(persistRunnable);
         saveHandler.removeCallbacks(rowsPersistRunnable);
+        if (weatherPersistRunnable != null) {
+            saveHandler.removeCallbacks(weatherPersistRunnable);
+            weatherPersistRunnable.run();
+        }
         if (cfg != null && ctx != null) {
             WmStyleStore.updateRows(ctx, cfg);
             cfg.save(ctx);
@@ -1487,10 +1511,10 @@ public class WatermarkEditPage extends LinearLayout {
                     String val = s == null ? "" : s.toString();
                     cfg.setValue(r, val);
                     if (r.isWeather()) {
-                        // 空 = 用户不要天气（别自动填回）；非空 = 用户手填或刚取的，30 分钟内别再动它
-                        boolean blank = val.trim().isEmpty();
-                        WeatherFetcher.setOff(ctx, blank);
-                        WeatherFetcher.markFetched(ctx);
+                        // 空 = 用户不要天气（别自动填回）；非空 = 用户手填或刚取的，30 分钟内别再动它。
+                        // 以前每个按键都写两次 SharedPreferences（敲「晴 8℃」就写十几次），
+                        // 这里攒成一个 300ms 的写入，离开页面前再补一次
+                        persistWeatherFlags(val);
                     }
                     // 别的栏目不再按每个按键去清「刚查过天气」的时间戳：那是 SharedPreferences
                     // 写盘，敲一句话就写十几次；而且时间戳一直是 0，等于把 30 分钟节流彻底废掉。

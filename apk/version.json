@@ -1,12 +1,13 @@
 {
-  "versionCode": 530,
-  "versionName": "1.0.530",
-  "notes": "编辑页按返回键（不点「完成」）离开时，先落盘改动，回相机页按最新天气取一次；系统回收界面后重建，从「加水印」页点进编辑的，点「完成」仍回加水印页（以前一律回拍照页）",
+  "versionCode": 531,
+  "versionName": "1.0.531",
+  "notes": "531：样式按内容覆盖补上「照片上印校验码」；天气栏写盘去抖；导入样式透明度上限夹到 100%。",
   "changelog": [
-    "编辑页按返回键（不点「完成」）离开时，先落盘改动，回相机页按最新天气取一次",
-    "系统回收界面后重建，从「加水印」页点进编辑的，点「完成」仍回加水印页（以前一律回拍照页）"
+    "修复：按内容覆盖样式时漏带「照片上印校验码」开关，覆盖后开关仍是目标样式旧值",
+    "优化：天气栏不再每敲一个字写两次 SharedPreferences，改为 300ms 攒一次，离开页面补写",
+    "修复：导入/手改样式里透明度超 100% 时，透明度滑杆指向最右端收不回来"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.530.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.531.apk",
   "size": 1222062,
   "date": "2026-12-26"
 }
