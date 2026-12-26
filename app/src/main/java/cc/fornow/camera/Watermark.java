@@ -327,10 +327,17 @@ public class Watermark {
 
         Paint p = PEN.body;
 
-        // 阴影
+        // 投影：两层叠出「近实远虚」，比原来单层 0x40 的硬影子立体得多
+        // （浅色墙面/水泥地上，硬影子看着像给卡片描了条灰边）。
+        // 不用 setShadowLayer：视频加水印是逐帧画，软件层模糊每帧都要重算，太贵
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0x40000000);
-        PEN.tmp.set(all.left, all.top + cs * 0.008f, all.right, all.bottom + cs * 0.008f);
+        p.setColor(0x1A000000);
+        PEN.tmp.set(all.left - cs * 0.012f, all.top + cs * 0.012f,
+                all.right + cs * 0.012f, all.bottom + cs * 0.030f);
+        canvas.drawRoundRect(PEN.tmp, radius * 1.5f, radius * 1.5f, p);
+        p.setColor(0x2E000000);
+        PEN.tmp.set(all.left + cs * 0.002f, all.top + cs * 0.006f,
+                all.right - cs * 0.002f, all.bottom + cs * 0.013f);
         canvas.drawRoundRect(PEN.tmp, radius, radius, p);
 
         float[] radiiTop = PEN.radiiTop;
@@ -509,6 +516,34 @@ public class Watermark {
         canvas.drawRoundRect(all, radius, radius, p);
         PEN.resetBody();
         if (layer >= 0) canvas.restoreToCount(layer);
+    }
+
+    /**
+     * 版式卡片的投影与描边：WatermarkTemplates 的九种版式共用同一套视觉语言。
+     * 用两层半透明圆角矩形模拟投影，不依赖 setShadowLayer（逐帧绘制下模糊开销太大）。
+     */
+    private static final Paint CARD_P = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final RectF CARD_R = new RectF();
+
+    static void cardShadow(Canvas c, RectF r, float cs) {
+        CARD_P.setStyle(Paint.Style.FILL);
+        CARD_P.setColor(0x1A000000);
+        CARD_R.set(r.left - cs * 0.012f, r.top + cs * 0.012f,
+                r.right + cs * 0.012f, r.bottom + cs * 0.030f);
+        c.drawRoundRect(CARD_R, cs * 0.021f, cs * 0.021f, CARD_P);
+        CARD_P.setColor(0x2E000000);
+        CARD_R.set(r.left + cs * 0.002f, r.top + cs * 0.006f,
+                r.right - cs * 0.002f, r.bottom + cs * 0.013f);
+        c.drawRoundRect(CARD_R, cs * 0.014f, cs * 0.014f, CARD_P);
+    }
+
+    /** 卡片一圈极淡的内亮边：深色卡压在浅墙上时，边缘不会糊成一团 */
+    static void cardStroke(Canvas c, RectF r, float cs) {
+        CARD_P.setStyle(Paint.Style.STROKE);
+        CARD_P.setStrokeWidth(Math.max(1f, cs * 0.0025f));
+        CARD_P.setColor(0x33FFFFFF);
+        CARD_R.set(r.left, r.top, r.right, r.bottom);
+        c.drawRoundRect(CARD_R, cs * 0.014f, cs * 0.014f, CARD_P);
     }
 
     private static void drawLineCentered(Canvas c, Paint p, String text, float x, float centerY) {

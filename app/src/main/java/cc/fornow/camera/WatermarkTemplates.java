@@ -418,6 +418,9 @@ public class WatermarkTemplates {
             layer = canvas.saveLayerAlpha(LAYER, (int) (255 * op), Canvas.ALL_SAVE_FLAG);
         }
         String tpl = cfg.template == null ? WmConfig.TPL_ENGINEERING : cfg.template;
+        // 「极简」版式本来就没有底框（白字直接压照片），给它加投影会凭空多出一块灰底
+        boolean flat = WmConfig.TPL_MINIMAL.equals(tpl);
+        if (!flat) Watermark.cardShadow(canvas, all, cs);
         switch (tpl) {
             case WmConfig.TPL_CLOCK:
                 clock(canvas, all, cs, cfg);
@@ -449,6 +452,7 @@ public class WatermarkTemplates {
             default:
                 break;
         }
+        if (!flat) Watermark.cardStroke(canvas, all, cs);
         // 执勤 / 考勤 / 自定义（用户自己开）在卡片右下角补一枚小校验码，
         // 尺寸跟前两种卡片一样小、半透明，不挡内容；其余版式这里根本不会执行
         if (!WmConfig.TPL_ENGINEERING.equals(tpl) && WmConfig.printsVerify(cfg)) {
@@ -469,13 +473,15 @@ public class WatermarkTemplates {
         R.set(r.left - pad * 0.5f, r.top, r.right + pad * 0.5f, r.bottom);
         c.drawRoundRect(R, cs * 0.02f, cs * 0.02f, P);
 
-        // 时间
+        // 时间：数字用等宽字体，秒数跳动时「1」和「7」宽度一样，卡片不会跟着一抖一抖
         P.setColor(Color.WHITE);
-        P.setTypeface(BOLD);
+        P.setTypeface(Typeface.MONOSPACE);
+        P.setFakeBoldText(true);
         P.setTextSize(cs * 0.15f);
         float h = (P.descent() - P.ascent());
         y += h;
         c.drawText(tTime, x, y, P);
+        P.setFakeBoldText(false);
 
         // 竖线：只跟大时间这一行等高。以前从卡顶一直画到卡底，正好把下面
         // 「日期 星期」「天气 地点」两行从中截断（「北纬30|69400」那种），像根划痕
@@ -512,12 +518,15 @@ public class WatermarkTemplates {
         float y = r.top + cs * 0.02f;
 
         P.setColor(Color.WHITE);
-        P.setTypeface(BOLD);
+        P.setTypeface(Typeface.MONOSPACE);
+        P.setFakeBoldText(true);
         P.setTextSize(cs * 0.10f);
         y += (P.descent() - P.ascent());
         c.drawText(tTimeSec, x, y, P);
+        P.setFakeBoldText(false);
 
-        // 右上角黄色标签
+        // 右上角黄色标签（时间那行把字体换成了等宽，这里要换回粗体，否则标签跟着变细）
+        P.setTypeface(BOLD);
         P.setTextSize(cs * 0.042f);
         String tag = "考勤打卡";
         float tw = P.measureText(tag);

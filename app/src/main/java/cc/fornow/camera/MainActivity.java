@@ -2325,9 +2325,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         public GridOverlay(android.content.Context c) {
             super(c);
             setWillNotDraw(false);
-            gp.setColor(0x55FFFFFF);
+            // 网格线压得更淡：0x55 压在亮场景上会抢构图，取景时看着像画面有污点
+            gp.setColor(0x3AFFFFFF);
             gp.setStrokeWidth(1f);
-            hp.setColor(0x99FFB020);
+            hp.setColor(0x80FFB020);
             hp.setStrokeWidth(2f);
         }
 
@@ -2339,8 +2340,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 c.drawLine(w * i / 3f, 0, w * i / 3f, h, gp);
                 c.drawLine(0, h * i / 3f, w, h * i / 3f, gp);
             }
-            // 中间一根水平准星
-            c.drawLine(w * 0.25f, h / 2f, w * 0.75f, h / 2f, hp);
+            // 中心准星：中间一段实线 + 两侧短刻线，比一根横贯的长线更像专业取景器
+            c.drawLine(w * 0.32f, h / 2f, w * 0.68f, h / 2f, hp);
+            float tick = Math.min(w, h) * 0.035f;
+            c.drawLine(w / 2f, h / 2f - tick, w / 2f, h / 2f + tick, hp);
         }
     }
 

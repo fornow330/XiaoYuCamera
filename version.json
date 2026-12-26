@@ -1,12 +1,14 @@
 {
-  "versionCode": 533,
-  "versionName": "1.0.533",
-  "notes": "533：水印文字折行加缓存。视频加水印是逐帧画，以前每帧对每个可见行都要把同一段文字重新折一遍（逐字拼接+整串量宽），长内容时明显；现在字号/宽度/内容不变就直接复用，录视频时帧间隔更稳。",
+  "versionCode": 534,
+  "versionName": "1.0.534",
+  "notes": "534 美术升级：工程卡与八种模板卡统一换成双层柔和投影（不再是原来单层硬影子），每种模板卡加一圈极淡内亮边；时间地点/考勤版的大时间改用等宽字体，秒数跳动时卡片不再一抖一抖；取景网格线压淡，中心准星改成短刻线十字。",
   "changelog": [
-    "性能：wrap/wrapLines 折行结果加 LRU 缓存（含字号、可用宽度、行数、原文），逐帧不再重复折行",
-    "性能：折行缓存返回的列表改为只读共享，空值分支另建本地列表，避免调用方就地修改污染缓存"
+    "美术：工程卡阴影改双层（0x1A 外扩 + 0x2E 贴边），浅色背景下不再像描了灰边",
+    "美术：WatermarkTemplates 八种版式统一加投影与内亮边（极简版式无底框，不加）",
+    "美术：时间地点与考勤版的大时间换等宽字体并假粗体，秒数变化时宽度稳定",
+    "美术：取景网格线 0x55→0x3A 更淡，中心准星由整条长线改为短十字刻线"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.533.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.534.apk",
   "size": 1222062,
   "date": "2026-12-26"
 }
