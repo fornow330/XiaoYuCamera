@@ -1,13 +1,12 @@
 {
-  "versionCode": 532,
-  "versionName": "1.0.532",
-  "notes": "532：时间地点/考勤/自定义/执勤四种版式的卡片高度改成按「实际要印几行」算，关掉天气或地点后不再在底部留一整行空白。",
+  "versionCode": 533,
+  "versionName": "1.0.533",
+  "notes": "533：水印文字折行加缓存。视频加水印是逐帧画，以前每帧对每个可见行都要把同一段文字重新折一遍（逐字拼接+整串量宽），长内容时明显；现在字号/宽度/内容不变就直接复用，录视频时帧间隔更稳。",
   "changelog": [
-    "修复：时间地点版式关掉天气与地点两栏后，卡片底部仍按三行留白，多出一整行空白",
-    "修复：考勤版式关掉「地点」栏后，「时间不可修改」与卡片底部之间多一条空白",
-    "修复：自定义/执勤版式地点为空时仍占一行行距，卡片底部空出一截"
+    "性能：wrap/wrapLines 折行结果加 LRU 缓存（含字号、可用宽度、行数、原文），逐帧不再重复折行",
+    "性能：折行缓存返回的列表改为只读共享，空值分支另建本地列表，避免调用方就地修改污染缓存"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.532.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.533.apk",
   "size": 1222062,
   "date": "2026-12-26"
 }

@@ -103,7 +103,7 @@ public class Watermark {
         float padX = cs * 0.030f;
         float textStart = padX + (withLogo ? cs * 0.210f + cs * 0.030f : 0f);
         float maxW = cs - padX - textStart;
-        List<String> out = wrap(title, project.trim(), Math.max(10f, maxW), 5);
+        List<String> out = wrapCached(title, project.trim(), Math.max(10f, maxW), 5);
         projKey = key;
         projLines = out;
         return out;
@@ -212,7 +212,7 @@ public class Watermark {
                 // 而实际印的是 "2026.12.18 08:31:05"（19 个字符）——窄卡片上时间要折成两行，
                 // 这里只算了一行，bodyH 就矮一行，照片上最后一行会溢出卡片、压住页脚单位
                 String val = cfg.valueOf(r, TIME_SAMPLE);
-                int n = wrapLines(vp0, val, valueMaxW0, MAX_VALUE_LINES).size();
+                int n = wrapLinesCached(vp0, val, valueMaxW0, MAX_VALUE_LINES).size();
                 bodySum += rowH * Math.max(1, n);
             }
         }
@@ -371,7 +371,7 @@ public class Watermark {
                 List<String> lines = linesOfProject(cs, tp, cfg.project, hasLogo);
                 if (lines.isEmpty()) {
                     // 缓存宽高不一致时兜底重算
-                    lines = wrap(tp, nz(cfg.project).trim(), Math.max(10f, maxW), 5);
+                    lines = wrapCached(tp, nz(cfg.project).trim(), Math.max(10f, maxW), 5);
                 }
                 float fmH = tp.descent() - tp.ascent();
                 float blockH = lines.size() * projLineH;
@@ -421,8 +421,9 @@ public class Watermark {
                 if (lp.measureText(label) > maxLabelW) label = ellipsize(lp, label, maxLabelW);
                 String val = cfg.valueOf(r, timeStr);
                 // 放不下就折成多行，别用「…」把内容吞掉：甲方要对照片上的字，少一个字都对不上
-                java.util.List<String> vlines = wrapLines(vp, val, valueMaxW, MAX_VALUE_LINES);
-                if (vlines.isEmpty()) vlines.add("");
+                java.util.List<String> vlines = wrapLinesCached(vp, val, valueMaxW, MAX_VALUE_LINES);
+                // 缓存里的列表是共享的，不能就地 add：空值时另建一个本地列表
+                if (vlines.isEmpty()) vlines = java.util.Collections.singletonList("");
                 float blockH = rowH * vlines.size();
                 drawLineCentered(canvas, lp, label, left + padX, rowTop + blockH / 2f);
                 for (int k = 0; k < vlines.size(); k++) {
@@ -535,6 +536,54 @@ public class Watermark {
     private static final int MAX_VALUE_LINES = 4;
 
     /** 按可用宽度把一段文字折成若干行；只有超过 maxLines 时最后一行才补省略号 */
+    /**
+     * 折行结果缓存。视频加水印是逐帧画，每帧对每个可见行都要把同一段文字重新折一遍
+     * （wrap() 是「逐字拼接 + 整串量宽」的平方复杂度，字段一长就明显）。内容、字号、
+     * 可用宽度三者都没变时直接复用上一次的折行结果。
+     * 缓存返回的列表是共享的，调用方只能读、不能往里加元素。
+     */
+    private static final Object WRAP_LOCK = new Object();
+    private static final java.util.LinkedHashMap<String, java.util.List<String>> WRAP_CACHE =
+            new java.util.LinkedHashMap<String, java.util.List<String>>(24, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(
+                        java.util.Map.Entry<String, java.util.List<String>> e) {
+                    return size() > 64;
+                }
+            };
+
+    private static String wrapKey(Paint p, String text, float maxW, int maxLines) {
+        return ((int) (p.getTextSize() * 100f)) + "|" + ((int) maxW) + "|" + maxLines + "|" + text;
+    }
+
+    private static java.util.List<String> wrapLinesCached(Paint p, String text, float maxW, int maxLines) {
+        if (text == null || text.isEmpty()) return java.util.Collections.emptyList();
+        String key = wrapKey(p, text, maxW, maxLines);
+        synchronized (WRAP_LOCK) {
+            java.util.List<String> hit = WRAP_CACHE.get(key);
+            if (hit != null) return hit;
+        }
+        java.util.List<String> out = wrapLines(p, text, maxW, maxLines);
+        synchronized (WRAP_LOCK) {
+            WRAP_CACHE.put(key, out);
+        }
+        return out;
+    }
+
+    private static java.util.List<String> wrapCached(Paint p, String text, float maxW, int maxLines) {
+        if (text == null || text.isEmpty()) return java.util.Collections.emptyList();
+        String key = "w" + wrapKey(p, text, maxW, maxLines);
+        synchronized (WRAP_LOCK) {
+            java.util.List<String> hit = WRAP_CACHE.get(key);
+            if (hit != null) return hit;
+        }
+        java.util.List<String> out = wrap(p, text, maxW, maxLines);
+        synchronized (WRAP_LOCK) {
+            WRAP_CACHE.put(key, out);
+        }
+        return out;
+    }
+
     private static java.util.List<String> wrapLines(Paint p, String text, float maxW, int maxLines) {
         java.util.List<String> out = new ArrayList<>();
         if (text == null || text.isEmpty()) return out;
