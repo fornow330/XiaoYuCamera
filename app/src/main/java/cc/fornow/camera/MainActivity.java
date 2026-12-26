@@ -1123,6 +1123,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt("page", currentPage);
+        // 编辑页是从哪一页进来的也要存：不存的话重建后点「完成」一律回相机页，
+        // 从「加水印」页点进编辑的用户会被踢到拍照页
+        out.putInt("editReturn", editReturn);
         if (lastPhotoUri != null) out.putString("photoUri", lastPhotoUri.toString());
     }
 
@@ -1143,7 +1146,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             } catch (Throwable ignore) { }
         }
         if (page == PAGE_EDIT) {
-            openEditor(PAGE_CAM);
+            openEditor(in.getInt("editReturn", PAGE_CAM));
         } else {
             showPage(page);
         }
@@ -1183,15 +1186,21 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private void navTo(int idx) {
         if (idx == currentPage) return;
         if (idx == PAGE_EDIT) {
-            openEditor(currentPage == PAGE_EDIT ? editReturn : currentPage);
+            openEditor(currentPage);
             return;
         }
-        if (currentPage == PAGE_EDIT && editPageView != null) {
-            editPageView.flush();
-            WeatherFetcher.markStale(this);
-        }
+        if (currentPage == PAGE_EDIT) leaveEditPage();
         showPage(idx);
         if (idx == PAGE_CAM) refreshWeather(true);
+    }
+
+    /**
+     * 没点「完成」就离开编辑页（点底部页签、按返回键）：先落盘，
+     * 再清掉「刚查过天气」的时间戳，让相机页按最新的取一次。
+     */
+    private void leaveEditPage() {
+        if (editPageView != null) editPageView.flush();
+        WeatherFetcher.markStale(this);
     }
 
     private void openEditor(int returnPage) {
@@ -4765,7 +4774,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
     @Override
     public void onBackPressed() {
         if (currentPage != PAGE_CAM) {
+            // 返回键以前直接 showPage：编辑页里改的东西停在 400/500ms 去抖里没写盘，
+            // 天气时间戳也没清，回到相机页还是旧天气。跟点底部页签一样先收尾
+            if (currentPage == PAGE_EDIT) leaveEditPage();
             showPage(PAGE_CAM);
+            refreshWeather(true);
         } else {
             super.onBackPressed();
         }
