@@ -1491,10 +1491,10 @@ public class WatermarkEditPage extends LinearLayout {
                         boolean blank = val.trim().isEmpty();
                         WeatherFetcher.setOff(ctx, blank);
                         WeatherFetcher.markFetched(ctx);
-                    } else {
-                        // 改了别的栏目（项目/区域/内容/单位…），下次回相机页天气按最新取
-                        WeatherFetcher.markStale(ctx);
                     }
+                    // 别的栏目不再按每个按键去清「刚查过天气」的时间戳：那是 SharedPreferences
+                    // 写盘，敲一句话就写十几次；而且时间戳一直是 0，等于把 30 分钟节流彻底废掉。
+                    // 改完统一在「完成」/切走页面时清一次，再由相机页强制取最新
                     save();
                 }
             });

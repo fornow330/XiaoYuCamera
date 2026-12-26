@@ -385,7 +385,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
             t.setGravity(Gravity.CENTER);
             t.setSingleLine(true);
             final int idx = i;
-            t.setOnClickListener(v -> showPage(idx));
+            t.setOnClickListener(v -> navTo(idx));
             bar.addView(t, new LinearLayout.LayoutParams(0, d(52), 1f));
             tabs[i] = t;
             rotTargets.add(t);
@@ -1171,6 +1171,27 @@ public class MainActivity extends Activity implements LifecycleOwner {
             uiLandscape = land;
             applyUiRotation(land, rotFromDeg());
         }
+    }
+
+    /**
+     * 底部三个页签的跳转。以前直接 showPage：
+     *  · 从编辑页点「拍照」时既不 flush（400/500ms 去抖里的改动还没写盘），
+     *    也不清天气时间戳，改了水印信息直接去拍，水印上还是旧天气；
+     *  · 点「水印编辑」时也没设 editReturn，点「完成」会回到上次那个页面（比如加水印页），
+     *    不是从哪来回哪去。
+     */
+    private void navTo(int idx) {
+        if (idx == currentPage) return;
+        if (idx == PAGE_EDIT) {
+            openEditor(currentPage == PAGE_EDIT ? editReturn : currentPage);
+            return;
+        }
+        if (currentPage == PAGE_EDIT && editPageView != null) {
+            editPageView.flush();
+            WeatherFetcher.markStale(this);
+        }
+        showPage(idx);
+        if (idx == PAGE_CAM) refreshWeather(true);
     }
 
     private void openEditor(int returnPage) {
