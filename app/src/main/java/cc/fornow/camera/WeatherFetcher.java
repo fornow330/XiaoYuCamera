@@ -197,6 +197,14 @@ public class WeatherFetcher {
         float cloud = d.length > 5 ? d[5] : -1f;
 
         String word;
+        // 雷电优先：open-meteo 的 precipitation/rain 是「当前时段累计」，雷暴常常是
+        // 这一小时里下过一阵、此刻正好没在下，字段读到 0；以前会一路走到云量分支，
+        // 把「雷阵雨」印成「晴/多云/阴」——工地最该留痕的天气被抹掉，还容易误导停工判断
+        if (code >= 95) {
+            word = desc(code);
+            String temp0 = Math.round(t) + "℃";
+            return word.isEmpty() ? temp0 : word + " " + temp0;
+        }
         if (snow >= 0.1f || (t <= 1.0f && (rain >= 0.1f || precip >= 0.1f))) {
             // 温度在 0℃ 上下还报「雨」，落到地上多半是雨夹雪，按这个说法更贴近现场。
             // 但只有真下雪（snowfall>0）才配说「小雪/中雪」：以前只要降水总量≥3mm 就写成「中雪」，

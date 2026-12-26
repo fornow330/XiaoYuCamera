@@ -1,12 +1,12 @@
 {
-  "versionCode": 520,
-  "versionName": "1.0.520",
-  "notes": "影像记录报告页序按拍摄时间正序",
+  "versionCode": 521,
+  "versionName": "1.0.521",
+  "notes": "雷暴天气不再被误判成晴/多云",
   "changelog": [
-    "影像记录报告（A4 影像册）的照片页改为按拍摄时间从早到晚排；以前按相册列表顺序（最新在前）直接排版，整本册子时间倒着走，封面却写着「记录区间 A 至 B」，翻起来对不上",
-    "排序取台账拍摄时间，没有台账记录时退用相册拍摄时间，两者都没有的排最后；封面张数、区间不受影响"
+    "自动天气：天气代码是雷电（雷阵雨/雷暴冰雹）时直接按代码写，不再走温度+降水+云量判定。以前雷暴当前时段降水读到 0，会被印成「晴」「多云」，把最该留痕的天气抹掉",
+    "其它：LogoStore.saveCustom 里被压成一行的两行语句拆回正常缩进，行为不变"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.520.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.521.apk",
   "size": 1222062,
-  "date": "2026-12-25"
+  "date": "2026-12-26"
 }

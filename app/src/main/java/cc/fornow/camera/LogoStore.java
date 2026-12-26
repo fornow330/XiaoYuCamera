@@ -78,7 +78,8 @@ public class LogoStore {
         }
     }
 
-    public static boolean saveCustom(Context c, Bitmap bmp) {        if (bmp == null || bmp.isRecycled()) return false;
+    public static boolean saveCustom(Context c, Bitmap bmp) {
+        if (bmp == null || bmp.isRecycled()) return false;
         Bitmap scaled = null;      // 只有我们自己缩出来的那张才归我们回收
         try {
             // 存盘前先缩到 512 长边：原图几 MB 的 PNG 写进去，读的时候又得缩，白白占空间
