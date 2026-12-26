@@ -117,6 +117,18 @@ public class VideoWatermarkGlCpu {
                         break;
                     }
                 }
+                // 有些文件的音轨是空的（录制被打断、封装损坏）：轨道能读出格式，
+                // 但一个样本都没有。这种音轨照样 addTrack 进去，最后「搬运音频」发现
+                // 一条样本都没读到就抛异常，明明画面是好的整条视频却报处理失败。
+                // 先探一下第一个样本在不在（getSampleTime 不消耗样本），空音轨直接不认
+                if (aFmt != null) {
+                    long firstT = -1;
+                    try {
+                        firstT = aEx.getSampleTime();
+                    } catch (Throwable ignored) {
+                    }
+                    if (firstT < 0) aFmt = null;
+                }
                 if (aFmt != null) aOut = mux.addTrack(aFmt);
             } catch (Throwable ae) {
                 aFmt = null;

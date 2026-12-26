@@ -232,7 +232,11 @@ public class VideoWatermarkGl {
                 int idx = dec.dequeueOutputBuffer(info, TIMEOUT);
                 if (idx >= 0) {
                     boolean isEnd = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
-                    boolean hasPic = info.size != 0;
+                    // 输出到 Surface 的解码器里，不少机型把 BufferInfo.size 报成 0（像素其实已经进
+                    // surface 了）。以前按 size 判「这一帧有没有画面」，这些机器就成了帧帧都判无图：
+                    // 出来是一条纯黑视频，还不报错。dequeueOutputBuffer 返回 >=0 本身就代表有一帧可用，
+                    // 只有「EOS 且没数据」才真的不用渲染
+                    boolean hasPic = !isEnd || info.size != 0;
                     dec.releaseOutputBuffer(idx, hasPic);
                     if (hasPic) {
                         boolean got;
