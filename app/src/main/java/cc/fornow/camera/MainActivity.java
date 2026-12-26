@@ -203,9 +203,18 @@ public class MainActivity extends Activity implements LifecycleOwner {
                             ? "已切到「" + p.name + "」，之后拍的照片存到它的文件夹"
                             : "已切到「" + p.name + "」：" + block) + cleared);
                 })
-                .setPositiveButton(curState == ProjectStore.ST_LOCKED ? "解锁" : "锁定",
-                        (d, w) -> setProjectState(curState == ProjectStore.ST_LOCKED
-                                ? ProjectStore.ST_NORMAL : ProjectStore.ST_LOCKED))
+                // 已归档的工程不能从这里「锁定」：那等于把归档降成锁定（再解一次锁就能接着拍），
+                // 归档本来是「整包封存、不再接收新照片」，只能走下面的「取消归档」退出来
+                .setPositiveButton(curState == ProjectStore.ST_LOCKED ? "解锁"
+                                : curState == ProjectStore.ST_ARCHIVED ? "已归档" : "锁定",
+                        (d, w) -> {
+                            if (curState == ProjectStore.ST_ARCHIVED) {
+                                toast("这条工程已归档：要接着拍请点「取消归档」");
+                                return;
+                            }
+                            setProjectState(curState == ProjectStore.ST_LOCKED
+                                    ? ProjectStore.ST_NORMAL : ProjectStore.ST_LOCKED);
+                        })
                 .setNegativeButton(curState == ProjectStore.ST_ARCHIVED ? "取消归档" : "归档",
                         (d, w) -> setProjectState(curState == ProjectStore.ST_ARCHIVED
                                 ? ProjectStore.ST_NORMAL : ProjectStore.ST_ARCHIVED))

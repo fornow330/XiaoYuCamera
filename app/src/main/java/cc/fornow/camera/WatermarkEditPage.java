@@ -1073,14 +1073,21 @@ public class WatermarkEditPage extends LinearLayout {
                     }
                 })
                 .setPositiveButton(curIdx < 0 ? "锁定当前"
-                        : (list.get(curIdx).state == ProjectStore.ST_LOCKED ? "解锁当前" : "锁定当前"),
+                        : (list.get(curIdx).state == ProjectStore.ST_LOCKED ? "解锁当前"
+                        : (list.get(curIdx).state == ProjectStore.ST_ARCHIVED ? "取消归档当前" : "锁定当前")),
                         (dg, w) -> {
+                            // 归档比锁定更强：对它点「锁定」等于把归档降级（之后一解锁就能接着拍），
+                            // 所以这一条上的按钮直接变成「取消归档」
                             boolean unlock = curIdx >= 0
                                     && list.get(curIdx).state == ProjectStore.ST_LOCKED;
+                            boolean archived = curIdx >= 0
+                                    && list.get(curIdx).state == ProjectStore.ST_ARCHIVED;
                             if (ProjectStore.setState(ctx, cfg,
-                                    unlock ? ProjectStore.ST_NORMAL : ProjectStore.ST_LOCKED)) {
+                                    (unlock || archived) ? ProjectStore.ST_NORMAL
+                                            : ProjectStore.ST_LOCKED)) {
                                 rebuildList();
-                                UiKit.hint(ctx, unlock ? "已解锁这个工程，可以接着拍" : "已锁定：只能查不能拍");
+                                UiKit.hint(ctx, unlock ? "已解锁这个工程，可以接着拍"
+                                        : archived ? "已取消归档，可以接着拍" : "已锁定：只能查不能拍");
                             } else {
                                 UiKit.hint(ctx, "当前配置没对上任何项目，先在项目里存一条");
                             }
