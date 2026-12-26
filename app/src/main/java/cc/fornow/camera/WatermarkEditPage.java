@@ -173,8 +173,9 @@ public class WatermarkEditPage extends LinearLayout {
                     cfg.unit = WmConfig.DEF_UNIT;
                     cfg.problem = "";
                     cfg.weather = "";
-                    // 恢复默认把天气也清空了，这里顺手把「30 分钟内不再取天气」的时间戳更新，
-                    // 否则一返回相机页，自动天气立刻又把「毛毛雨 5℃」填回来，等于没恢复
+                    // 恢复默认把天气也清空了，这里记成「用户不要天气」，否则一返回相机页，
+                    // 自动天气立刻又把「毛毛雨 5℃」填回来，等于没恢复
+                    WeatherFetcher.setOff(ctx, true);
                     WeatherFetcher.markFetched(ctx);
                     cfg.showLogo = true; cfg.showProject = true; cfg.showUnit = true;
                     cfg.rows = WmConfig.defaultRows();
@@ -917,6 +918,7 @@ public class WatermarkEditPage extends LinearLayout {
                     if (ok && text != null) {
                         et.setText(text);
                         et.setSelection(text.length());
+                        WeatherFetcher.setOff(ctx, false);
                         WeatherFetcher.markFetched(ctx);
                         // 记成「自动值」：之后自动刷新可以更新它，但用户手改过的就不算
                         WeatherFetcher.markAuto(ctx, text);
@@ -1435,8 +1437,17 @@ public class WatermarkEditPage extends LinearLayout {
                 @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
                 @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
                 @Override public void afterTextChanged(Editable s) {
-                    cfg.setValue(r, s == null ? "" : s.toString());
-                    if (r.isWeather()) WeatherFetcher.markFetched(ctx);
+                    String val = s == null ? "" : s.toString();
+                    cfg.setValue(r, val);
+                    if (r.isWeather()) {
+                        // 空 = 用户不要天气（别自动填回）；非空 = 用户手填或刚取的，30 分钟内别再动它
+                        boolean blank = val.trim().isEmpty();
+                        WeatherFetcher.setOff(ctx, blank);
+                        WeatherFetcher.markFetched(ctx);
+                    } else {
+                        // 改了别的栏目（项目/区域/内容/单位…），下次回相机页天气按最新取
+                        WeatherFetcher.markStale(ctx);
+                    }
                     save();
                 }
             });
@@ -1482,6 +1493,7 @@ public class WatermarkEditPage extends LinearLayout {
                         if (ok && text != null && !text.trim().isEmpty()) {
                             et.setText(text);
                             et.setSelection(text.length());
+                            WeatherFetcher.setOff(ctx, false);
                             WeatherFetcher.markFetched(ctx);
                             WeatherFetcher.markAuto(ctx, text);
                         } else if (et.getText().length() > 0) {

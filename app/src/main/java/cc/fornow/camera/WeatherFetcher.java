@@ -307,6 +307,26 @@ public class WeatherFetcher {
         return System.currentTimeMillis() - t < 30L * 60 * 1000;
     }
 
+    /**
+     * 把「刚查过天气」的时间戳清掉：下次回到相机页就立刻重新取一次。
+     * 用在「用户改了水印信息」这种场景——天气跟版式/项目/文字无关，改完还挂着半小时前的旧
+     * 天气，现场温度早变了，印上去就是错的。
+     */
+    public static void markStale(Context c) {
+        c.getSharedPreferences("wm", Context.MODE_PRIVATE).edit()
+                .putLong("weatherAt", 0).apply();
+    }
+
+    /** 用户把天气栏清空了：这是「我不要天气」，不是「还没取到」，别自动填回来 */
+    public static boolean isOff(Context c) {
+        return c.getSharedPreferences("wm", Context.MODE_PRIVATE).getBoolean("weatherOff", false);
+    }
+
+    public static void setOff(Context c, boolean off) {
+        c.getSharedPreferences("wm", Context.MODE_PRIVATE).edit()
+                .putBoolean("weatherOff", off).apply();
+    }
+
     public static void markFetched(Context c) {
         c.getSharedPreferences("wm", Context.MODE_PRIVATE).edit()
                 .putLong("weatherAt", System.currentTimeMillis()).apply();

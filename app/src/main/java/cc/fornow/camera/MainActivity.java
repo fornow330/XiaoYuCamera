@@ -192,8 +192,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     if (photoView != null && photoView.bmp != null) photoView.invalidate();
                     if (editPageView != null) editPageView.rebuildList();
                     // 换项目等于换工地：天气已清空，但自动天气只在进出页面时才补，
-                    // 停在这一页接着拍就会印着空天气栏。这里立刻按新工地取一次
-                    refreshWeatherIfNeeded();
+                    // 停在这一页接着拍就会印着空天气栏。这里立刻按新工地取一次（强制，不等节流）；
+                    // 之前若把天气清空过（weatherOff），换工地要重新取，别一直空着
+                    WeatherFetcher.setOff(this, false);
+                    refreshWeather(true);
                     refreshCamHint();
                     // 切到锁定/归档的工程也要说清楚：能进去查历史，但快门是拍不出东西的
                     String block = ProjectStore.blockReason(this, cfg);
@@ -877,6 +879,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     photoView.invalidate();
                 }
                 showPage(editReturn);
+                // 用户刚改过水印（项目/区域/文字/版式/配色…）：回到相机页立刻取一次最新天气，
+                // 手填或主动清空的仍由 refreshWeather 里的判断保护
+                WeatherFetcher.markStale(MainActivity.this);
+                if (currentPage == PAGE_CAM) refreshWeather(true);
             }
 
             @Override
@@ -1190,7 +1196,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         main.postDelayed(this::checkPendingDone, 60);
         if (orientListener != null) orientListener.enable();
         startAccelTracking();
-        if (currentPage == PAGE_CAM) refreshWeatherIfNeeded();
+        // 每次回到前台（重新打开 App、从别的应用/锁屏回来）都强制取一次天气：
+        // 半小时节流会让水印一直挂着很早以前的温度
+        if (currentPage == PAGE_CAM) refreshWeather(true);
         if (currentPage == PAGE_CAM) loadLatestThumb();
         // onPause 会把相机解绑（免得后台占着摄像头），但回到前台没人重新绑：
         // 从别的 App / 锁屏回到本应用，取景框一直黑着，按快门只提示「相机还没准备好」，
@@ -1449,7 +1457,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
         startCamera();
         maybeAskLocation();
-        refreshWeatherIfNeeded();
+        // 冷启动进来就强制刷一次，别沿用上次退出时存下的旧天气
+        refreshWeather(true);
     }
 
     private Preview previewUseCase;
@@ -2733,17 +2742,31 @@ public class MainActivity extends Activity implements LifecycleOwner {
     /** 同一次打开 App 里「没取到天气」的原因只说一次，别每次回到相机页都念一遍 */
     private boolean weatherErrTipped = false;
 
+    /** 上次真的发起天气请求的时刻：强制刷新也至少隔 5 秒，免得切页/回前台连打好几次 */
+    private long weatherAskMs = 0;
+
     private void refreshWeatherIfNeeded() {
+        refreshWeather(false);
+    }
+
+    /**
+     * force=true：不看「30 分钟内查过」的节流，直接用最新的。
+     * 重新打开 App、从别的应用回到前台、以及用户改完水印点「完成」走的都是强制刷新——
+     * 现场温度一上午能差好几度，按半小时的节流挂着一个旧天气，印到照片上就是错的。
+     * 用户自己手填的天气仍然不覆盖（和上次自动值不一样就不动）。
+     */
+    private void refreshWeather(boolean force) {
         if (weatherBusy) return;
         if (!WeatherFetcher.hasPermission(this)) return;
-        // 只按「30 分钟内查过了」判断：以前还要求天气栏非空，于是用户手动把天气删空后，
-        // 一回到相机页就被自动天气重新填上，看着像删不掉。改版式/手填天气时都会 markFetched，
-        // 这个时间戳本来就已经表达了「刚确定过天气」，不需要再看内容是否为空
-        if (WeatherFetcher.fresh(this)) return;
-        // 天气栏里是用户自己敲的字（和上次自动取回的不一样），就别用自动值把它冲掉；
-        // 空栏或内容就是上次自动值时才继续自动填
+        if (!force && WeatherFetcher.fresh(this)) return;
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - weatherAskMs < 5000) return;
         String cur = cfg.weather == null ? "" : cfg.weather;
+        // 用户自己敲的天气不覆盖；用户主动清空的（编辑页把天气删成空、或「恢复默认」）
+        // 也不自动填回来——不然改个别的水印信息，天气栏又被塞满，等于删不掉
         if (!cur.isEmpty() && !cur.equals(WeatherFetcher.lastAuto(this))) return;
+        if (cur.isEmpty() && WeatherFetcher.isOff(this)) return;
+        weatherAskMs = nowMs;
         weatherBusy = true;
         WeatherFetcher.fetch(this, (text, ok) -> {
             weatherBusy = false;
