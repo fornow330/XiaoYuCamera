@@ -41,6 +41,23 @@ public class WatermarkTemplates {
     private static String tKey;
     private static String tTime, tTimeSec, tDate, tWeek, tWeather;
 
+    /**
+     * 时间格式一次建好复用：视频加水印是逐帧画，水印时间每秒都在变，
+     * 进度条那一行每帧都要重新解析一次时间。以前每帧新建 5 个 SimpleDateFormat
+     * （解析 2 个 + 格式化 3 个 + 星期 1 个），1080p/30fps 录一小时就是十万帧、
+     * 五十多万次对象创建，GC 一直打断渲染，成片偶尔掉帧。
+     * 这些实例只在 parseTime 里用，而 parseTime 只由 drawInner 调用，
+     * drawInner 整段在 synchronized (P) 里，单线程使用，线程安全性不变。
+     */
+    private static final SimpleDateFormat SDF_IN1 = new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA);
+    private static final SimpleDateFormat SDF_IN2 = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA);
+    private static final SimpleDateFormat SDF_HM = new SimpleDateFormat("HH:mm", Locale.CHINA);
+    private static final SimpleDateFormat SDF_HMS = new SimpleDateFormat("HH:mm:ss", Locale.CHINA);
+    private static final SimpleDateFormat SDF_DATE = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
+    private static final SimpleDateFormat SDF_U = new SimpleDateFormat("u", Locale.US);
+    private static final String[] WEEK_NAMES =
+            {"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"};
+
     private static void parseTime(String timeStr) {
         String k = timeStr == null ? "" : timeStr;
         if (k.equals(tKey)) return;
@@ -50,25 +67,34 @@ public class WatermarkTemplates {
         tDate = "";
         tWeek = "";
         try {
-            SimpleDateFormat in = new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA);
-            Date d = in.parse(k);
+            // parse 会改写 SDF 内部状态，用完必须清掉 lenient/位置，否则下一次换个格式仍按上一次的规矩解析
+            Date d = null;
+            try {
+                d = SDF_IN1.parse(k);
+            } catch (Throwable ignored) {
+            }
             if (d == null) {
-                in = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA);
-                d = in.parse(k);
+                try {
+                    d = SDF_IN2.parse(k);
+                } catch (Throwable ignored) {
+                }
             }
             if (d != null) {
-                tTime = new SimpleDateFormat("HH:mm", Locale.CHINA).format(d);
-                tTimeSec = new SimpleDateFormat("HH:mm:ss", Locale.CHINA).format(d);
-                tDate = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(d);
-                String[] wk = {"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"};
+                tTime = SDF_HM.format(d);
+                tTimeSec = SDF_HMS.format(d);
+                tDate = SDF_DATE.format(d);
                 String w = "";
                 try {
-                    w = wk[Integer.parseInt(new SimpleDateFormat("u", Locale.US).format(d)) % 7];
+                    int u = Integer.parseInt(SDF_U.format(d));
+                    if (u >= 1 && u <= 7) w = WEEK_NAMES[u - 1];
                 } catch (Throwable ignored) {
                 }
                 tWeek = w;
             }
         } catch (Throwable ignored) {
+        } finally {
+            SDF_IN1.setLenient(true);
+            SDF_IN2.setLenient(true);
         }
     }
 

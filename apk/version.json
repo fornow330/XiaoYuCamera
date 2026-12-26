@@ -1,12 +1,12 @@
 {
-  "versionCode": 521,
-  "versionName": "1.0.521",
-  "notes": "雷暴天气不再被误判成晴/多云",
+  "versionCode": 522,
+  "versionName": "1.0.522",
+  "notes": "视频加水印逐帧不再重建时间格式",
   "changelog": [
-    "自动天气：天气代码是雷电（雷阵雨/雷暴冰雹）时直接按代码写，不再走温度+降水+云量判定。以前雷暴当前时段降水读到 0，会被印成「晴」「多云」，把最该留痕的天气抹掉",
-    "其它：LogoStore.saveCustom 里被压成一行的两行语句拆回正常缩进，行为不变"
+    "水印时间解析改用复用的 SimpleDateFormat：视频加水印是逐帧画，水印时间每秒都在变，每帧原本要新建 5 个 SimpleDateFormat，1080p/30fps 录一小时就是五十多万次对象创建，GC 反复打断渲染；现在一次建好复用，绘制结果不变",
+    "时间解析补上格式回退：点号格式解不出来时再按横杠格式试一次，解析失败按原有的 00:00 占位"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.521.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.522.apk",
   "size": 1222062,
   "date": "2026-12-26"
 }
