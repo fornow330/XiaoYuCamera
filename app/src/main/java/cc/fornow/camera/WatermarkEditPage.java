@@ -235,7 +235,7 @@ public class WatermarkEditPage extends LinearLayout {
         if (WmConfig.TPL_CUSTOM.equals(cfg.template)) addRow(rowVerifyToggle());
 
 
-        // 底部一排：检查更新 / 开源地址，各占一半宽
+        // 底部一排：检查更新 / 云盘 / 开源地址，三等分
         LinearLayout bottomRow = new LinearLayout(ctx);
         bottomRow.setOrientation(HORIZONTAL);
         bottomRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -246,6 +246,24 @@ public class WatermarkEditPage extends LinearLayout {
         upd.setPadding(d(4), d(12), d(4), d(12));
         upd.setOnClickListener(v -> host.onCheckUpdate());
         bottomRow.addView(upd, new LayoutParams(0, UiKit.WRAP, 1f));
+
+        // 更新占位是 GitHub，国内经常打不开；这里给一个「云盘」直达，装包不用再记链接
+        TextView cloud = UiKit.text(ctx, "云盘", 14, UiKit.link(), false);
+        cloud.setGravity(Gravity.CENTER);
+        cloud.setPadding(d(4), d(12), d(4), d(12));
+        cloud.setOnClickListener(v -> {
+            try {
+                android.content.Intent i = new android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse(UpdateChecker.FOLDER_URL));
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+            } catch (Throwable e) {
+                // 没浏览器就把文件夹地址念出来，别点了没反应
+                UiKit.hint(ctx, "打不开浏览器，云盘文件夹：" + UpdateChecker.FOLDER_URL);
+            }
+        });
+        bottomRow.addView(cloud, new LayoutParams(0, UiKit.WRAP, 1f));
 
         TextView repo = UiKit.text(ctx, "开源地址", 14, UiKit.link(), false);
         repo.setGravity(Gravity.CENTER);
@@ -1112,6 +1130,10 @@ public class WatermarkEditPage extends LinearLayout {
     /* ---------------- 输入历史候选 ---------------- */
 
     private android.widget.PopupWindow histPop;
+    /** 刚被叉掉的历史：字段记下来，免得输入框失焦时又把它自动记回去 */
+    private String histDelKey;
+    private String histDelVal;
+    private long histDelMs;
 
     /** 绑定一个值输入框：聚焦出历史候选，输入即筛选，失焦落记录 */
     private void bindValueField(final EditText et, final WmConfig.Row row) {
@@ -1125,7 +1147,12 @@ public class WatermarkEditPage extends LinearLayout {
             } else {
                 UiKit.hideIme(et);
                 String t = et.getText() == null ? "" : et.getText().toString().trim();
-                if (!t.isEmpty()) ValueHistoryStore.record(ctx, key, t);
+                // 刚点叉删掉的那条，如果正好还是输入框里的文字，失焦时别再记回去，
+                // 否则「删了又自动加回来」，用户永远删不干净
+                boolean justDeleted = histDelKey != null && histDelKey.equals(key)
+                        && histDelVal != null && histDelVal.equals(t)
+                        && System.currentTimeMillis() - histDelMs < 4000;
+                if (!t.isEmpty() && !justDeleted) ValueHistoryStore.record(ctx, key, t);
                 hideHistory();
             }
         });
@@ -1191,16 +1218,36 @@ public class WatermarkEditPage extends LinearLayout {
             tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             r1.addView(tv, new LayoutParams(0, UiKit.WRAP, 1f));
 
+            // 叉号做成 40dp 的独立点击区：以前只有 13sp 的字加几个 dp 内边距，
+            // 手指点不准就落到整行的「填入」上，看着像删除按钮失灵
             TextView x = UiKit.text(ctx, "✕", 13, UiKit.fgSub(), false);
-            x.setPadding(d(10), d(2), d(8), d(2));
+            x.setGravity(Gravity.CENTER);
+            x.setPadding(d(6), 0, d(6), 0);
             x.setOnClickListener(vv -> {
+                // 先确认真的写进去了，再给一句反馈：以前删完悄悄重建，面板一瞬消失，
+                // 到底删没删用户完全看不出来
                 ValueHistoryStore.remove(ctx, key, v);
-                // 删掉一条要重排，否则会被「同内容不重建」拦住
+                histDelKey = key;
+                histDelVal = v;
+                histDelMs = System.currentTimeMillis();
+                if (ValueHistoryStore.size(ctx, key) == 0) {
+                    hideHistory();
+                    UiKit.hint(ctx, "已清空「" + label + "」的历史");
+                    return;
+                }
+                UiKit.hint(ctx, "已删除「" + v + "」");
+                // 不在同一帧 dismiss+show：popup 重建会被这一次抬手的 ACTION_UP
+                // 当成「点了外面」直接关掉，面板闪一下就没了，看着像没删掉。
+                // 先收起，等这一帧过去再按新内容弹回来
                 histKey = null;
                 histQuery = null;
-                showHistory(et, key, label);
+                hideHistory();
+                if (histHandler == null) histHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+                histHandler.postDelayed(() -> {
+                    if (et.getParent() != null && et.hasFocus()) showHistory(et, key, label);
+                }, 140);
             });
-            r1.addView(x);
+            r1.addView(x, new LayoutParams(d(40), UiKit.MATCH));
 
             r1.setOnClickListener(vv -> {
                 et.setText(v);
