@@ -4545,7 +4545,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
         String msg = "最新版本：" + verName + "\n"
                 + "当前版本：" + BuildConfig.VERSION_NAME + "\n"
-                + (info.notes.trim().isEmpty() ? "" : "\n更新内容：\n" + info.notes);
+                + (info.notes.trim().isEmpty() ? "" : "\n更新内容：\n" + foldNotes(info.notes));
         // 清单里的 downloadUrl 一直解析出来没人用：弹窗只会把人往云盘推，
         // 而「检查更新」明明已经拿到了 APK 直链。这里给全四个出口：
         // 直链下载 / 云盘兜底 / 忽略此版本 / 稍后
@@ -4570,6 +4570,30 @@ public class MainActivity extends Activity implements LifecycleOwner {
             toast("以后不再提示 " + verName);
         });
         b.show();
+    }
+
+    /**
+     * 更新说明太长时，弹窗在小屏上会被撑得比屏幕还高（1.0.523 那张截图上说明占了半屏，
+     * 底部的按钮区直接被挤出可视范围，看着就像「没有按钮」）。这里最多留 8 行、240 字，
+     * 多出来的收成一句「还有 N 条，装完可在云盘 changelog 里看」。
+     */
+    private static String foldNotes(String notes) {
+        if (notes == null || notes.isEmpty()) return "";
+        String[] lines = notes.split("\n");
+        StringBuilder sb = new StringBuilder();
+        int kept = 0;
+        for (String line : lines) {
+            String one = line.trim();
+            if (one.isEmpty()) continue;
+            if (kept >= 8 || sb.length() + one.length() > 240) break;
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(one.length() > 80 ? one.substring(0, 80) + "…" : one);
+            kept++;
+        }
+        int rest = 0;
+        for (String line : lines) if (!line.trim().isEmpty()) rest++;
+        if (rest > kept) sb.append("\n（还有 ").append(rest - kept).append(" 条说明，装完可在更新记录里看）");
+        return sb.toString();
     }
 
     private void openFolder() {
