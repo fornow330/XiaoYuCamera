@@ -1,13 +1,12 @@
 {
-  "versionCode": 523,
-  "versionName": "1.0.523",
-  "notes": "晴天不再被云量误判成阴",
+  "versionCode": 524,
+  "versionName": "1.0.524",
+  "notes": "更新弹窗补回按钮",
   "changelog": [
-    "天气以天气代码为准：代码 0/1/2/3 直接写 晴/晴间多云/多云/阴。open-meteo 的云量是模型整层覆盖百分比，晴天也常报 50~70%（薄云高云都算），按旧阈值会印成「阴」，跟现场看到的正好相反",
-    "云量只在天气代码缺失时兜底；降水/雪仍用于把「小雨」纠正成雨夹雪、避免没下的雪被写成小雪",
-    "代码 0 是有效值（晴），第一版改逻辑时漏掉这个分支，已修"
+    "发现新版本弹窗原来把说明文字和选项列表挂在同一个对话框上，列表那几行被挤没了，只有文字没法点。现在改成标准按钮：「下载安装」直接下 APK、「去云盘」兜底、「忽略此版本」不再提示",
+    "天气判定同 1.0.523：以天气代码为准，晴天不再被云量误判成阴"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.523.apk",
-  "size": 1222062,
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.524.apk",
+  "size": 1222058,
   "date": "2026-12-26"
 }

@@ -4527,26 +4527,26 @@ public class MainActivity extends Activity implements LifecycleOwner {
         // 而「检查更新」明明已经拿到了 APK 直链。这里给全四个出口：
         // 直链下载 / 云盘兜底 / 忽略此版本 / 稍后
         final String apkUrl = info.downloadUrl == null ? "" : info.downloadUrl.trim();
-        final String[] acts = apkUrl.isEmpty()
-                ? new String[]{"去云盘文件夹", "忽略此版本", "稍后再说"}
-                : new String[]{"直接下载 APK", "去云盘文件夹", "忽略此版本", "稍后再说"};
-        new android.app.AlertDialog.Builder(this)
+        // 以前这里把 setMessage 和 setItems 一起挂在同一个 Builder 上：消息和列表共用同一个
+        // content 区，列表那几行（直接下载 / 去云盘 / 忽略 / 稍后）被挤没了，弹窗上只剩说明文字，
+        // 用户找不到能点的东西，只能干看着（1.0.522 的实机截图就是这样）。
+        // 改成标准按钮：出口一个不少，也不会再被 message 长度挤掉
+        final boolean hasApk = !apkUrl.isEmpty();
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this)
                 .setTitle("发现新版本 " + verName)
-                .setMessage(msg + (apkUrl.isEmpty() ? "" : "\n\n可以直接下载安装，也可以去云盘文件夹拿。"))
-                .setItems(acts, (d, which) -> {
-                    int dl = apkUrl.isEmpty() ? -1 : 0;
-                    int folder = apkUrl.isEmpty() ? 0 : 1;
-                    int skip2 = apkUrl.isEmpty() ? 1 : 2;
-                    if (which == dl) {
-                        openUrl(apkUrl);
-                    } else if (which == folder) {
-                        openFolder();
-                    } else if (which == skip2) {
-                        up.edit().putInt("skipCode", info.versionCode).apply();
-                        toast("以后不再提示 " + info.versionName);
-                    }
-                })
-                .show();
+                .setMessage(msg + (hasApk
+                        ? "\n\n点「下载安装」直接用浏览器下 APK；下不动就用「去云盘」。"
+                        : "\n\n网络拿不到直链，点「去云盘」手动下载最新包。"));
+        b.setPositiveButton(hasApk ? "下载安装" : "去云盘", (d, w) -> {
+            if (hasApk) openUrl(apkUrl);
+            else openFolder();
+        });
+        if (hasApk) b.setNeutralButton("去云盘", (d, w) -> openFolder());
+        b.setNegativeButton("忽略此版本", (d, w) -> {
+            up.edit().putInt("skipCode", info.versionCode).apply();
+            toast("以后不再提示 " + verName);
+        });
+        b.show();
     }
 
     private void openFolder() {
