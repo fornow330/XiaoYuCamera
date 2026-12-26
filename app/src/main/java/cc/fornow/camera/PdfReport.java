@@ -177,23 +177,45 @@ public class PdfReport {
         // 封面又写着「记录区间 A 至 B」，甲方翻起来对不上时间轴。这里统一按拍摄时间正序重排，
         // 拍摄时间取台账 ts（最准），没有台账记录再用相册里的拍摄时间，两样都没有的排最后
         java.util.List<Integer> order = new java.util.ArrayList<>();
-        java.util.List<String> sortKey = new java.util.ArrayList<>();
+        // 排序键统一成毫秒数。以前是拼字符串比：有台账的按「yyyy-MM-dd HH:mm:ss」，
+        // 没台账的（相册导入的、老照片）按「yyyy.MM.dd HH:mm:ss」，两个分隔符不一样
+        // （'-' 的 ASCII 比 '.' 小），一串里混着就变成「所有带台账的一律排在所有不带的前面」，
+        // 跟实际拍摄时间无关——甲方翻册子看到第 2 页是下午、第 5 页是上午
+        java.util.List<Long> sortKey = new java.util.ArrayList<>();
+        SimpleDateFormat takenFmt = new SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.CHINA);
         for (int i = 0; i < uris.size(); i++) {
             RecordStore.Rec rr = recMap.get(names.get(i) == null ? "" : names.get(i));
-            String k;
-            if (rr != null && rr.ts > 0) k = stamp.format(new Date(rr.ts));
-            else {
+            long k;
+            if (rr != null && rr.ts > 0) {
+                k = rr.ts;
+            } else {
                 String t = takenAt.get(i);
-                k = (t == null || t.isEmpty()) ? "9999.99.99 99:99:99" : t;
+                k = Long.MAX_VALUE;
+                if (t != null && !t.isEmpty()) {
+                    try {
+                        k = takenFmt.parse(t).getTime();
+                    } catch (Throwable ignored) {
+                        k = Long.MAX_VALUE;
+                    }
+                }
             }
             order.add(i);
             sortKey.add(k);
         }
         order.sort((a, b) -> {
-            int c = sortKey.get(a).compareTo(sortKey.get(b));
+            int c = Long.compare(sortKey.get(a), sortKey.get(b));
             return c != 0 ? c : (a < b ? -1 : (a == b ? 0 : 1));
         });
-        if (order.size() > 1 && order.get(0) != 0) {
+        // 以前只在「第一张不是原来第一张」时才重排：万一第一张恰好排在原位
+        // （比如顺序是 0、2、1），后面两张明明是倒的也不动，册页照样错序
+        boolean reorder = false;
+        for (int i = 0; i < order.size(); i++) {
+            if (order.get(i) != i) {
+                reorder = true;
+                break;
+            }
+        }
+        if (order.size() > 1 && reorder) {
             java.util.List<Uri> u2 = new java.util.ArrayList<>();
             java.util.List<String> n2 = new java.util.ArrayList<>();
             java.util.List<String> t2 = new java.util.ArrayList<>();
