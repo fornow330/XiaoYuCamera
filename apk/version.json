@@ -1,13 +1,13 @@
 {
-  "versionCode": 531,
-  "versionName": "1.0.531",
-  "notes": "531：样式按内容覆盖补上「照片上印校验码」；天气栏写盘去抖；导入样式透明度上限夹到 100%。",
+  "versionCode": 532,
+  "versionName": "1.0.532",
+  "notes": "532：时间地点/考勤/自定义/执勤四种版式的卡片高度改成按「实际要印几行」算，关掉天气或地点后不再在底部留一整行空白。",
   "changelog": [
-    "修复：按内容覆盖样式时漏带「照片上印校验码」开关，覆盖后开关仍是目标样式旧值",
-    "优化：天气栏不再每敲一个字写两次 SharedPreferences，改为 300ms 攒一次，离开页面补写",
-    "修复：导入/手改样式里透明度超 100% 时，透明度滑杆指向最右端收不回来"
+    "修复：时间地点版式关掉天气与地点两栏后，卡片底部仍按三行留白，多出一整行空白",
+    "修复：考勤版式关掉「地点」栏后，「时间不可修改」与卡片底部之间多一条空白",
+    "修复：自定义/执勤版式地点为空时仍占一行行距，卡片底部空出一截"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.531.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.532.apk",
   "size": 1222062,
   "date": "2026-12-26"
 }

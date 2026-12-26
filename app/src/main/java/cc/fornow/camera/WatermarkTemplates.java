@@ -273,6 +273,28 @@ public class WatermarkTemplates {
         return s == null ? "" : s;
     }
 
+    /**
+     * 时间地点版式最后一行（天气 + 地点）是否真有内容要印。
+     * measure 与 draw 必须用同一个判断：以前高度一律按「三行」算，
+     * 用户把天气和地点两栏都关掉（或都没填）时，卡片底部就白空一整行高。
+     */
+    private static boolean clockHasLine3(WmConfig cfg) {
+        if (cfg == null) return true;
+        String w = cfg.rowShown(WmConfig.ID_WEATHER) ? nz(cfg.weather).trim() : "";
+        String l = cfg.rowShown(WmConfig.ID_LOC) ? nz(cfg.loc).trim() : "";
+        return !w.isEmpty() || !l.isEmpty();
+    }
+
+    /** 考勤版的「地点」行：开关开着就占一行（地点空时那行印「现场拍摄」占位） */
+    private static boolean attendLocRow(WmConfig cfg) {
+        return cfg != null && cfg.rowShown(WmConfig.ID_LOC);
+    }
+
+    /** 「地点」这一行是否真要印文字：开关开着且填了内容（空的就别留一行白） */
+    private static boolean hasLocLine(WmConfig cfg) {
+        return cfg != null && cfg.rowShown(WmConfig.ID_LOC) && !nz(cfg.loc).trim().isEmpty();
+    }
+
     private static float baseOf(float W, float H) {
         return (W > H * 1.25f) ? H * 1.15f : W;
     }
@@ -298,20 +320,29 @@ public class WatermarkTemplates {
         switch (tpl) {
             // 高度按绘制里真实的起始偏移 + 行距累加（原来的 1.75×3 行算法比实际画的多出 0.1cs，
             // 卡片底下会白空一大截，看着像字体没对齐）
-            case WmConfig.TPL_CLOCK:
-                m.totalH = cs * (0.02f + 0.15f + 0.055f * 0.6f + 0.055f * 1.6f + 0.055f * 1.1f + 0.02f);
+            case WmConfig.TPL_CLOCK: {
+                // 第三行不印时不留那一行高（否则卡片底部白空，像字体没对齐）
+                float h3 = clockHasLine3(cfg) ? 0.055f * 1.6f : 0f;
+                m.totalH = cs * (0.02f + 0.15f + 0.055f * 0.6f + h3 + 0.055f * 1.1f + 0.02f);
                 break;
-            case WmConfig.TPL_ATTENDANCE:
-                m.totalH = cs * (0.02f + 0.10f + 0.055f * 0.55f + 0.055f * 1.7f
+            }
+            case WmConfig.TPL_ATTENDANCE: {
+                float hl = attendLocRow(cfg) ? 0.055f * 1.7f : 0f;
+                m.totalH = cs * (0.02f + 0.10f + 0.055f * 0.55f + hl
                         + 0.055f * 1.7f + 0.042f * 1.1f + 0.022f);
                 break;
-            case WmConfig.TPL_CUSTOM:
-                m.totalH = cs * (0.02f + 0.075f + 0.052f * 0.75f + 0.050f * 1.7f + 0.050f * 1.1f + 0.02f);
+            }
+            case WmConfig.TPL_CUSTOM: {
+                float hl = hasLocLine(cfg) ? 0.050f * 1.7f : 0f;
+                m.totalH = cs * (0.02f + 0.075f + 0.052f * 0.75f + hl + 0.050f * 1.1f + 0.02f);
                 break;
-            case WmConfig.TPL_DUTY:
+            }
+            case WmConfig.TPL_DUTY: {
+                float hl = hasLocLine(cfg) ? 0.052f * 1.75f : 0f;
                 m.totalH = cs * (0.105f + 0.012f + 0.052f + 0.052f * 0.75f
-                        + 0.052f * 1.75f + 0.052f * 1.1f + 0.018f);
+                        + hl + 0.052f * 1.1f + 0.018f);
                 break;
+            }
             case WmConfig.TPL_STOPWATCH:
                 m.totalH = cs * (0.018f + 0.10f + 0.05f * 0.7f + 0.05f * 1.8f + 0.048f * 1.1f + 0.02f);
                 break;
@@ -460,12 +491,13 @@ public class WatermarkTemplates {
         String line2 = (tDate + " " + tWeek).trim();
         c.drawText(ell(P, line2, r.width() - pad * 2), x, y + P.descent() * 1.1f, P);
 
-        y += cs * 0.055f * 1.6f;
-        // 天气、地点两栏各受编辑页开关控制；两栏都关掉时这一行整行不印
+        // 天气、地点两栏各受编辑页开关控制；两栏都关掉（或都没填）时整行不印，
+        // 也不往下走进一行（measure 里同一判断少算这一行高）
         String w = cfg.rowShown(WmConfig.ID_WEATHER) ? nz(cfg.weather) : "";
         String ll = cfg.rowShown(WmConfig.ID_LOC) ? nz(cfg.loc) : "";
-        String line3 = w.isEmpty() ? ll : (ll.isEmpty() ? w : w + "  " + ll);
-        if (!line3.isEmpty()) {
+        if (clockHasLine3(cfg)) {
+            y += cs * 0.055f * 1.6f;
+            String line3 = w.isEmpty() ? ll : (ll.isEmpty() ? w : w + "  " + ll);
             c.drawText(ell(P, line3, r.width() - pad * 2), x, y + P.descent() * 1.1f, P);
         }
     }
@@ -507,7 +539,8 @@ public class WatermarkTemplates {
         // 中间空一行看着像文字被裁了，底下还写「时间地点不可修改」，可地点根本没印出来
         boolean showLoc = cfg.rowShown(WmConfig.ID_LOC);
         String loc = showLoc ? nz(cfg.loc).trim() : "";
-        y += cs * 0.055f * 1.7f;
+        // 地点那行不印时别再往下走一整行，否则「时间不可修改」会和卡底隔一条空白
+        if (showLoc) y += cs * 0.055f * 1.7f;
         P.setColor(Color.WHITE);
         // 用户把「地点」那一栏关掉就是不想印地点，这时不能拿「现场拍摄」占位——
         // 那等于替人写了个不是地点的地点
@@ -516,7 +549,8 @@ public class WatermarkTemplates {
                     y + P.descent() * 1.1f, P);
         }
 
-        y += cs * 0.055f * 1.7f;
+        // 地点整行不印时提示语紧跟上一行，不然卡底会多出一条空白
+        if (showLoc) y += cs * 0.055f * 1.7f;
         P.setColor(0xFF9AA1AC);
         P.setTextSize(cs * 0.042f);
         c.drawText(showLoc && !loc.isEmpty() ? "时间地点不可修改" : "时间不可修改",
@@ -552,8 +586,8 @@ public class WatermarkTemplates {
         c.drawText(ell(P, (tDate + " " + tTime).trim(), r.width() - cs * 0.07f), x,
                 y + P.descent() * 1.1f, P);
 
-        y += cs * 0.052f * 1.7f;
-        if (cfg.rowShown(WmConfig.ID_LOC)) {
+        if (hasLocLine(cfg)) {
+            y += cs * 0.052f * 1.7f;
             c.drawText(ell(P, nz(cfg.loc), r.width() - cs * 0.07f), x,
                     y + P.descent() * 1.1f, P);
         }
@@ -598,8 +632,8 @@ public class WatermarkTemplates {
         // 这一行以前没做省略：卡片拉窄（宽度比 0.10 左右）时日期时间会直接画到卡片外面
         c.drawText(ell(P, (tDate + " " + tTime).trim(), r.width() - cs * 0.06f), x,
                 y + P.descent() * 1.1f, P);
-        y += cs * 0.052f * 1.75f;
-        if (cfg.rowShown(WmConfig.ID_LOC)) {
+        if (hasLocLine(cfg)) {
+            y += cs * 0.052f * 1.75f;
             c.drawText(ell(P, nz(cfg.loc), r.width() - cs * 0.06f), x,
                     y + P.descent() * 1.1f, P);
         }
