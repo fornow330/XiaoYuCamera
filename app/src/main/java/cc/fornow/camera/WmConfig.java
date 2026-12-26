@@ -136,6 +136,11 @@ public class WmConfig {
 
     /** 自定义版式：照片右下角要不要印校验码（只对「自定义」版式生效，其它版式按版式本身的规定） */
     public boolean verifyOnPhoto = false;
+    /**
+     * 卡底浓度：0 = 跟配色自带的半透明走；0x22~0xFF 之间则用它当卡底 alpha。
+     * 强光下的水泥地、浅色白墙，用户常嫌卡底太浓或太透，给一档能自己调的。
+     */
+    public int cardAlpha = 0;
 
     /** 版式配色，0 表示跟当前模板的默认配色走 */
     public int colorPrimary = 0;
@@ -331,6 +336,7 @@ public class WmConfig {
         c.widthRatio = widthRatio; c.posX = posX; c.posY = posY; c.opacity = opacity;
         c.loc = loc; c.gridOn = gridOn; c.verifyOnPhoto = verifyOnPhoto;
         c.colorPrimary = colorPrimary; c.colorAccent = colorAccent;
+        c.cardAlpha = cardAlpha;
         c.styleName = styleName;
         c.template = template;
         return c;
@@ -446,6 +452,7 @@ public class WmConfig {
         c.verifyOnPhoto = sp.getBoolean("verifyOnPhoto", false);
         c.colorPrimary = sp.getInt("colorPrimary", 0);
         c.colorAccent = sp.getInt("colorAccent", 0);
+        c.cardAlpha = sp.getInt("cardAlpha", 0);
 
         // 栏目表：老版本只有固定开关，升级时按老开关生成五行
         String rawRows = sp.getString("rows", null);
@@ -505,6 +512,7 @@ public class WmConfig {
                 .putBoolean("verifyOnPhoto", verifyOnPhoto)
                 .putInt("colorPrimary", colorPrimary)
                 .putInt("colorAccent", colorAccent)
+                .putInt("cardAlpha", cardAlpha)
                 .putFloat("widthRatio", widthRatio)
                 .putFloat("opacity", opacity)
                 .putFloat("posX", posX)

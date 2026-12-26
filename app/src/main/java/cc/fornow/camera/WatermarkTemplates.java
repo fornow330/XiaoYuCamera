@@ -32,6 +32,8 @@ public class WatermarkTemplates {
     private static final RectF R5 = new RectF();
     /** 复用路径对象：执勤卡顶部的单侧圆角每帧都要重建 */
     private static final android.graphics.Path PATH = new android.graphics.Path();
+    /** 角标图标用的另一条路径（和 PATH 分开，别互相冲掉） */
+    private static final android.graphics.Path ICON = new android.graphics.Path();
 
     private static int curPrim = 0xFF3C79D6;
     private static int curAcc = 0xFFFFC83D;
@@ -103,7 +105,9 @@ public class WatermarkTemplates {
     private static void banner(Canvas c, RectF r, float cs, WmConfig cfg) {
         float leftW = r.width() * 0.30f;
         P.setStyle(Paint.Style.FILL);
-        P.setColor(Color.WHITE);
+        // 白底也吃「卡底浓度」：这一套是白卡+色块，不跟着调的话，用户在这套版式上
+        // 调浓度会一点反应都没有，以为滑杆坏了
+        P.setColor(0xFFFFFF | (((cfg.cardAlpha > 0 ? cfg.cardAlpha : 0xFF) & 0xFF) << 24));
         c.drawRoundRect(r, cs * 0.012f, cs * 0.012f, P);
         P.setColor(curPrim);
         RectF lf = R2;
@@ -271,6 +275,48 @@ public class WatermarkTemplates {
 
     private static String nz(String s) {
         return s == null ? "" : s;
+    }
+
+    /* ---------------- 角标图标（纯 Path 绘制，不引入图片资源） ---------------- */
+
+    /** 时钟：圆环 + 时针分针 + 顶部小柄 */
+    private static void glyphClock(Canvas c, float cx, float cy, float rad, int col) {
+        P.setStyle(Paint.Style.STROKE);
+        P.setStrokeWidth(Math.max(1f, rad * 0.16f));
+        P.setColor(col);
+        c.drawCircle(cx, cy, rad, P);
+        c.drawLine(cx, cy, cx, cy - rad * 0.55f, P);
+        c.drawLine(cx, cy, cx + rad * 0.48f, cy + rad * 0.28f, P);
+        P.setStyle(Paint.Style.FILL);
+        c.drawRect(cx - rad * 0.18f, cy - rad * 1.28f, cx + rad * 0.18f, cy - rad * 1.02f, P);
+    }
+
+    /** 盾牌：上宽下尖，里面一条竖纹 */
+    private static void glyphShield(Canvas c, float cx, float cy, float rad, int col) {
+        ICON.reset();
+        ICON.moveTo(cx - rad * 0.85f, cy - rad * 0.85f);
+        ICON.lineTo(cx + rad * 0.85f, cy - rad * 0.85f);
+        ICON.lineTo(cx + rad * 0.62f, cy + rad * 0.42f);
+        ICON.lineTo(cx, cy + rad * 1.05f);
+        ICON.lineTo(cx - rad * 0.62f, cy + rad * 0.42f);
+        ICON.close();
+        P.setStyle(Paint.Style.STROKE);
+        P.setStrokeWidth(Math.max(1f, rad * 0.2f));
+        P.setColor(col);
+        c.drawPath(ICON, P);
+        P.setStyle(Paint.Style.FILL);
+    }
+
+    /** 秒表：表盘 + 顶部按钮 + 指针 */
+    private static void glyphStopwatch(Canvas c, float cx, float cy, float rad, int col) {
+        P.setStyle(Paint.Style.STROKE);
+        P.setStrokeWidth(Math.max(1f, rad * 0.16f));
+        P.setColor(col);
+        c.drawCircle(cx, cy + rad * 0.12f, rad * 0.82f, P);
+        c.drawLine(cx, cy + rad * 0.12f, cx, cy - rad * 0.42f, P);
+        c.drawLine(cx, cy + rad * 0.12f, cx + rad * 0.38f, cy + rad * 0.34f, P);
+        P.setStyle(Paint.Style.FILL);
+        c.drawRect(cx - rad * 0.22f, cy - rad * 1.05f, cx + rad * 0.22f, cy - rad * 0.78f, P);
     }
 
     /**
@@ -490,12 +536,16 @@ public class WatermarkTemplates {
         R.set(dx, r.top + cs * 0.045f, dx + cs * 0.006f, y - cs * 0.006f);
         c.drawRect(R, P);
 
+        // 右上角一枚时钟角标：这一套的右上一直空着，加个语义图形比纯色块更像专业水印
+        glyphClock(c, r.right - cs * 0.052f, r.top + cs * 0.052f, cs * 0.030f, curAcc);
+        // 文字限宽跟着角标让出一截，长日期不会被图标压掉
+        float lineMaxW = r.width() - pad * 2 - cs * 0.075f;
         y += cs * 0.055f * 0.6f;
         P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.055f);
         P.setColor(Color.WHITE);
         String line2 = (tDate + " " + tWeek).trim();
-        c.drawText(ell(P, line2, r.width() - pad * 2), x, y + P.descent() * 1.1f, P);
+        c.drawText(ell(P, line2, lineMaxW), x, y + P.descent() * 1.1f, P);
 
         // 天气、地点两栏各受编辑页开关控制；两栏都关掉（或都没填）时整行不印，
         // 也不往下走进一行（measure 里同一判断少算这一行高）
@@ -504,7 +554,7 @@ public class WatermarkTemplates {
         if (clockHasLine3(cfg)) {
             y += cs * 0.055f * 1.6f;
             String line3 = w.isEmpty() ? ll : (ll.isEmpty() ? w : w + "  " + ll);
-            c.drawText(ell(P, line3, r.width() - pad * 2), x, y + P.descent() * 1.1f, P);
+            c.drawText(ell(P, line3, lineMaxW), x, y + P.descent() * 1.1f, P);
         }
     }
 
@@ -625,7 +675,9 @@ public class WatermarkTemplates {
         P.setColor(0xFF17181A);
         String title = nz(cfg.project).trim();
         if (title.isEmpty()) title = "执勤记录";
-        c.drawText(ell(P, title, r.width() - cs * 0.06f), r.left + cs * 0.03f,
+        // 黄头右侧一枚盾牌：执勤的语义一眼就出来，标题限宽给它让位
+        glyphShield(c, r.right - cs * 0.048f, r.top + headH / 2f, cs * 0.026f, 0xFF17181A);
+        c.drawText(ell(P, title, r.width() - cs * 0.12f), r.left + cs * 0.03f,
                 r.top + headH / 2f + cs * 0.021f, P);
 
         float x = r.left + cs * 0.03f;
@@ -662,6 +714,8 @@ public class WatermarkTemplates {
         y += (P.descent() - P.ascent());
         c.drawText(tTimeSec, x, y, P);
 
+        // 右上角一枚秒表角标，跟左侧大时间呼应
+        glyphStopwatch(c, r.right - cs * 0.048f, r.top + cs * 0.052f, cs * 0.028f, curAcc);
         // 同样只陪大时间这一行：整卡高的竖线会把下面的内容和时间地点劈成两半
         P.setColor(curAcc);
         float dx2 = x + P.measureText(tTimeSec) + cs * 0.014f;

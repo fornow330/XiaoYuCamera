@@ -415,6 +415,30 @@ public class WatermarkEditPage extends LinearLayout {
         });
         styleBox.addView(opSb, new LayoutParams(UiKit.MATCH, d(40)));
 
+        // 卡底浓度：配色自带的半透明固定不变，但强光下的水泥地、浅色白墙常常要另调一档
+        LinearLayout capRow = baseRow();
+        capRow.addView(UiKit.text(ctx, "卡底浓度", 16, UiKit.fg(), false),
+                new LayoutParams(0, UiKit.WRAP, 1f));
+        final int[] capVals = {0, 0xFF, 0xD9, 0xB3, 0x8C};
+        final String[] capNames = {"默认", "浓", "中", "淡", "极淡"};
+        for (int i = 0; i < capVals.length; i++) {
+            final int v = capVals[i];
+            final boolean on = cfg.cardAlpha == v;
+            TextView chip = UiKit.text(ctx, capNames[i], 13,
+                    on ? UiKit.link() : UiKit.fgSub(), on);
+            chip.setPadding(d(8), d(6), d(8), d(6));
+            chip.setOnClickListener(x -> {
+                cfg.cardAlpha = v;
+                // 卡底浓度跟配色一样属于外观：写回样式，否则切一趟样式回来又变回默认
+                WmStyleStore.updateLook(ctx, cfg);
+                cfg.save(ctx);
+                host.onCfgChanged();
+                rebuildList();
+            });
+            capRow.addView(chip);
+        }
+        styleBox.addView(capRow);
+
         TextView tipDrag = UiKit.text(ctx, "照片上可拖动水印改位置、拖四角改大小，长按水印可快速摆到四角或居中。",
                 13, UiKit.fgSub(), false);
         tipDrag.setPadding(0, d(2), 0, d(10));

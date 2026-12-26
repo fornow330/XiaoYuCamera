@@ -29,6 +29,8 @@ public class WmStyleStore {
         public boolean showUnit = true;
         /** 自定义版式：照片右下角要不要印校验码（其它版式是固定行为，不看这个开关） */
         public boolean verifyOnPhoto = false;
+        /** 卡底浓度（0 = 跟配色自带 alpha）；跟样式一起存，切样式回来不会丢 */
+        public int cardAlpha = 0;
         /** 栏目表（含顺序、显示开关、名称） */
         public String rowsJson = "";
         /** 版式：engineering 工程卡 / clock 时间地点 / attendance 考勤 / custom 自定义 / duty 执勤 / stopwatch 秒表 */
@@ -52,6 +54,7 @@ public class WmStyleStore {
                         .put("showProject", showProject)
                         .put("showUnit", showUnit)
                         .put("verifyOnPhoto", verifyOnPhoto)
+                        .put("cardAlpha", cardAlpha)
                         .put("rows", rowsJson)
                         .put("template", template)
                         .put("widthRatio", widthRatio)
@@ -78,6 +81,7 @@ public class WmStyleStore {
             s.showProject = o.optBoolean("showProject", true);
             s.showUnit = o.optBoolean("showUnit", true);
             s.verifyOnPhoto = o.optBoolean("verifyOnPhoto", false);
+            s.cardAlpha = o.optInt("cardAlpha", 0);
             s.rowsJson = o.optString("rows", "");
             s.template = o.optString("template", WmConfig.TPL_ENGINEERING);
             if (s.rowsJson.isEmpty()) {
@@ -115,6 +119,7 @@ public class WmStyleStore {
             s.showProject = showProject;
             s.showUnit = showUnit;
             s.verifyOnPhoto = verifyOnPhoto;
+            s.cardAlpha = cardAlpha;
             s.rowsJson = rowsJson;
             s.template = template;
             s.widthRatio = widthRatio;
@@ -460,11 +465,14 @@ public class WmStyleStore {
         s.showProject = cfg.showProject;
         s.showUnit = cfg.showUnit;
         s.verifyOnPhoto = cfg.verifyOnPhoto;
+        s.cardAlpha = cfg.cardAlpha;
         s.rowsJson = cfg.rowsJson();
         s.widthRatio = cfg.widthRatio;
         s.opacity = cfg.opacity;
         s.colorPrimary = cfg.colorPrimary;
         s.colorAccent = cfg.colorAccent;
+        // 卡底浓度也属于外观：不写回样式，切一趟样式回来刚调的浓度又被盖回去
+        s.cardAlpha = cfg.cardAlpha;
         s.posX = cfg.posX;
         s.posY = cfg.posY;
         s.template = cfg.template == null ? WmConfig.TPL_ENGINEERING : cfg.template;
@@ -483,6 +491,7 @@ public class WmStyleStore {
         // 「自定义版式印不印校验码」以前不跟着样式走：切到另一套自定义样式时状态是上一套留下的，
         // 用户看不出为什么这次印/不印，导出的样式也丢了这个开关
         cfg.verifyOnPhoto = s.verifyOnPhoto;
+        cfg.cardAlpha = s.cardAlpha;
         // 导入/老样式里的宽度可能缺键或被手改成 0、超大：0 会让水印缩到只剩 30px 看不清，
         // 太大又会整块出画面，这里按和设置页一样的范围夹一次
         cfg.widthRatio = Math.max(WmConfig.MIN_RATIO, Math.min(WmConfig.MAX_RATIO, s.widthRatio));
@@ -639,6 +648,7 @@ public class WmStyleStore {
                 && Math.abs(a.widthRatio - b.widthRatio) < 0.0005f
                 && Math.abs(a.opacity - b.opacity) < 0.0005f
                 && a.colorPrimary == b.colorPrimary && a.colorAccent == b.colorAccent
+                && a.cardAlpha == b.cardAlpha
                 && Math.abs(a.posX - b.posX) < 0.0005f && Math.abs(a.posY - b.posY) < 0.0005f
                 && rowsKey(a).equals(rowsKey(b));
     }
@@ -686,6 +696,7 @@ public class WmStyleStore {
         // 「照片上印校验码」也是样式内容的一部分（sameContent 就在比这一项）：
         // 这里漏掉的话，按内容覆盖时开关会留着目标那份旧值，跟刚覆盖进来的样式对不上
         target.verifyOnPhoto = s.verifyOnPhoto;
+        target.cardAlpha = s.cardAlpha;
         target.rowsJson = s.rowsJson;
         target.template = s.template;
         target.widthRatio = s.widthRatio;

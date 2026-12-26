@@ -42,7 +42,10 @@ public final class WmPalette {
 
     public static int primary(WmConfig cfg) {
         if (cfg == null) return defaultPrimary(null);
-        return cfg.colorPrimary != 0 ? cfg.colorPrimary : defaultPrimary(cfg.template);
+        int c = cfg.colorPrimary != 0 ? cfg.colorPrimary : defaultPrimary(cfg.template);
+        // 卡底浓度：用户单独调过就换掉颜色的 alpha，RGB 不动（配色名与色块预览不受影响）
+        if (cfg.cardAlpha > 0) c = (c & 0x00FFFFFF) | ((cfg.cardAlpha & 0xFF) << 24);
+        return c;
     }
 
     public static int accent(WmConfig cfg) {
