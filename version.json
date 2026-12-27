@@ -1,10 +1,10 @@
 {
-  "versionCode": 550,
-  "versionName": "1.0.550",
-  "notes": "修日报与影像册落盘：新系统写 PDF 期间不再让文件提前可见（此前在下载目录里正好点开会看到半截、像文件损坏），写完才置为公开；与存图那边的待定状态处理保持一致。",
+  "versionCode": 551,
+  "versionName": "1.0.551",
+  "notes": "视频加水印逐帧上传提速：帧纹理尺寸不变时改用 texSubImage2D 只覆盖像素，不再每帧重新分配纹理存储；水印层画布对象复用，省掉每帧的 Canvas 分配。",
   "changelog": [
-    "DailyReport / PdfReport 新系统（Android 10+）落盘补 MediaStore 待定状态：写入期间文件不对其它应用可见，写完置 0 才公开，避免在文件管理器里中途打开看到半截 PDF",
-    "老系统同名顺延与失败删半截逻辑不变"
+    "视频加水印（CPU→GPU 备用路径）逐帧上传改用 texSubImage2D：帧尺寸不变时不再每帧重建纹理存储，几百帧下来少一大截分配与回收",
+    "水印层 Canvas 对象改为只建一次复用；清掉一个从头到尾没用过的位图变量"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1226158,

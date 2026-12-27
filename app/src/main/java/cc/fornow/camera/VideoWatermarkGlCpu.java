@@ -59,7 +59,7 @@ public class VideoWatermarkGlCpu {
         MediaMuxer mux = null;
         MediaExtractor aEx = null;
         Egl egl = null;
-        Bitmap video = null, layer = null, rawBmp = null;
+        Bitmap layer = null, rawBmp = null;
         File cacheFile = null;
         try {
             ex.setDataSource(ctx, src, null);
@@ -202,6 +202,12 @@ public class VideoWatermarkGlCpu {
             long lastAct = System.currentTimeMillis();
 
             layer = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
+            // Canvas 每帧 new 一次没必要：位图不变，画布对象可以复用
+            Canvas layerCanvas = new Canvas(layer);
+            // 逐帧 texImage2D 会每次重新分配纹理存储（一帧 1280x720 就是 3.5MB 的分配+回收），
+            // 尺寸没变就用 texSubImage2D 只覆盖像素，几百帧下来省一大截
+            int vidUpW = -1, vidUpH = -1;
+            boolean wmUploaded = false;
 
             while (!eos) {
                 if (cancel != null && cancel.get()) throw new Exception("已取消");
@@ -249,7 +255,7 @@ public class VideoWatermarkGlCpu {
                         }
                         if (lastWmStamp != stamp) {
                             lastWmStamp = stamp;
-                            Canvas c = new Canvas(layer);
+                            Canvas c = layerCanvas;
                             c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
                             c.save();
                             if (rot == 90) {
@@ -269,7 +275,12 @@ public class VideoWatermarkGlCpu {
                             }
                             c.restore();
                             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, wt[0]);
-                            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, layer, 0);
+                            if (wmUploaded) {
+                                GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, layer);
+                            } else {
+                                GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, layer, 0);
+                                wmUploaded = true;
+                            }
                         }
 
                         GLES20.glViewport(0, 0, outW, outH);
@@ -285,7 +296,13 @@ public class VideoWatermarkGlCpu {
                         GLES20.glDisable(GLES20.GL_BLEND);
                         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
                         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, vt2[0]);
-                        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0);
+                        if (bmp.getWidth() == vidUpW && bmp.getHeight() == vidUpH) {
+                            GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bmp);
+                        } else {
+                            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0);
+                            vidUpW = bmp.getWidth();
+                            vidUpH = bmp.getHeight();
+                        }
                         GLES20.glUniform1i(uTex, 0);
                         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
 
@@ -388,7 +405,6 @@ public class VideoWatermarkGlCpu {
         } finally {
             if (layer != null && !layer.isRecycled()) layer.recycle();
             if (rawBmp != null && !rawBmp.isRecycled()) rawBmp.recycle();
-            if (video != null && !video.isRecycled()) video.recycle();
             if (egl != null) egl.release();
             if (dec != null) {
                 try {
