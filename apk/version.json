@@ -1,13 +1,13 @@
 {
-  "versionCode": 539,
-  "versionName": "1.0.539",
-  "notes": "539：修视频加水印的兜底路径（Surface/YUV 那条）：有些文件的音轨是空的（录制被打断或封装损坏），轨道能读出格式却一个样本都没有，原样 addTrack 进去后「搬运音频」一路空转完就抛异常，画面明明完好却整条报失败；现在 addTrack 之前先探第一个样本（getSampleTime，不消耗样本），空音轨直接不认，成品只出视频轨。另外把已停用的 GL 录像类里的帧渲染判定按机型兼容修正（这类不会被走到，仅作储备）。",
+  "versionCode": 540,
+  "versionName": "1.0.540",
+  "notes": "540：清理工程里一段 639 行、零调用的死代码（旧 Surface/GL 录像路径 VideoWatermarkGl）。当前视频加水印走「CPU 主路径 → GlCpu 兜底」两条，这个类没有任何调用点，release 构建里本来就被 R8 整段剔除，留着只会误导后续排查（上一次我还在这段死代码里改了一个边界判断，改了也不生效）。删除后源文件 35→34，功能与包体积均不变（1226158 字节）。旧实现可从 GitHub 历史取回。",
   "changelog": [
-    "修复：视频音轨为空时，加水印整条处理失败（现在只出视频轨并正常完成）",
-    "修复：备用路径 addTrack 音频前未探测音轨是否有样本",
-    "修复：GL 录像类按 BufferInfo.size 判帧，部分机型会帧帧判无图（该类当前未启用）"
+    "清理：删除零调用的旧 GL 录像类 VideoWatermarkGl（639 行）",
+    "确认：视频加水印仍走 CPU 主路径与 GlCpu 兜底两条，行为不变",
+    "确认：包体积与功能无变化，52 项单测全过"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.539.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.540.apk",
   "size": 1226158,
-  "date": "2026-12-26"
+  "date": "2026-12-27"
 }
