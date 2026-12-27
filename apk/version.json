@@ -1,10 +1,10 @@
 {
-  "versionCode": 551,
-  "versionName": "1.0.551",
-  "notes": "视频加水印逐帧上传提速：帧纹理尺寸不变时改用 texSubImage2D 只覆盖像素，不再每帧重新分配纹理存储；水印层画布对象复用，省掉每帧的 Canvas 分配。",
+  "versionCode": 552,
+  "versionName": "1.0.552",
+  "notes": "拖动水印时不再每次新建矩形对象：卡片矩形改由调用方传入复用缓冲；预览取水印位置仍返回独立对象，避免外部拿到的引用被下一次调用改写。",
   "changelog": [
-    "视频加水印（CPU→GPU 备用路径）逐帧上传改用 texSubImage2D：帧尺寸不变时不再每帧重建纹理存储，几百帧下来少一大截分配与回收",
-    "水印层 Canvas 对象改为只建一次复用；清掉一个从头到尾没用过的位图变量"
+    "Watermark 新增 cardRect(W,H,cfg,out) 重载，结果写进调用方缓冲；拖动水印（一秒几十帧）不再每次分配 RectF",
+    "WmLayerView 命中/拖动命中框改用该重载；修掉裸 null 造成的重载二义"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1226158,

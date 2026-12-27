@@ -221,7 +221,7 @@ public class WmLayerView extends View {
             rectBuf.setEmpty();
             return rectBuf;
         }
-        rectBuf.set(Watermark.cardRect(img.width(), img.height(), cfg));
+        Watermark.cardRect(img.width(), img.height(), cfg, rectBuf);
         rectBuf.offset(img.left, img.top);
         return rectBuf;
     }

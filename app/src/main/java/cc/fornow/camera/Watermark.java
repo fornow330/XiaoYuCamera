@@ -246,7 +246,16 @@ public class Watermark {
 
     /** 水印卡片矩形（左上角为画面原点）；有自定义位置时按归一化中心摆放，并保证不出画 */
     public static RectF cardRect(float W, float H, WmConfig cfg) {
-        return cardRect(W, H, cfg, null);
+        // 显式标成 Metrics：多了个 (…, RectF out) 重载后，裸 null 会变成二义调用
+        return cardRect(W, H, cfg, (Metrics) null);
+    }
+
+    /**
+     * 结果写进调用方给的 out：拖动水印时一秒几十次调用，别每次都 new 一个 RectF 交给 GC。
+     * 返回的就是 out 本身。
+     */
+    public static RectF cardRect(float W, float H, WmConfig cfg, RectF out) {
+        return cardRect(W, H, cfg, (Metrics) null, out);
     }
 
     /** 已算过尺寸时直接传 m，省掉一次 measure（预览拖动时每帧都走这里） */

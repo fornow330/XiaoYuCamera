@@ -198,7 +198,10 @@ public class PhotoPreviewView extends WmLayerView {
     public RectF cardRect() {
         if (bmp == null || cfg == null) return new RectF();
         computeDst();
-        RectF r = Watermark.cardRect(dst.width(), dst.height(), cfg);
+        // 这里是给外面用的结果，必须每次给新对象：调用方会留着它跟随后一次的结果比对，
+        // 复用同一块就成了「两次读到的永远是最后那次的位置」
+        RectF r = new RectF();
+        Watermark.cardRect(dst.width(), dst.height(), cfg, r);
         r.offset(dst.left, dst.top);
         return r;
     }
