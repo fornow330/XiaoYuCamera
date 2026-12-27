@@ -117,7 +117,12 @@ public class Watermark {
     public static Metrics measure(float W, float H, WmConfig cfg) {
         if (cfg != null && cfg.template != null
                 && !WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
-            return WatermarkTemplates.measure(W, H, cfg);
+            // 模板版式用的是 WatermarkTemplates 里那几支静态画笔（CARD_P/CARD_R 与文字笔）。
+            // 视频加水印在后台线程逐帧画、预览在主线程画，两边同时改同一支笔的颜色/字号，
+            // 出来的字色与卡片浓度会互相串。统一用 PEN 这把锁（工程卡也是它）串起来
+            synchronized (PEN) {
+                return WatermarkTemplates.measure(W, H, cfg);
+            }
         }
         // 视频加水印是逐帧画：以前每帧都把六个栏目文字整段重新折行量一遍
         // （wrapLines 按字符攒字符串再全串量宽，字段一长就是平方复杂度），
@@ -253,8 +258,10 @@ public class Watermark {
     private static RectF cardRect(float W, float H, WmConfig cfg, Metrics m, RectF out) {
         if (cfg != null && cfg.template != null
                 && !WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
-            RectF t = WatermarkTemplates.rect(W, H, cfg);
-            out.set(t.left, t.top, t.right, t.bottom);
+            synchronized (PEN) {
+                RectF t = WatermarkTemplates.rect(W, H, cfg);
+                out.set(t.left, t.top, t.right, t.bottom);
+            }
             return out;
         }
         if (m == null) m = measure(W, H, cfg);
@@ -283,7 +290,9 @@ public class Watermark {
     public static void draw(Canvas canvas, float W, float H, WmConfig cfg, Bitmap logo, String timeStr) {
         if (W <= 0 || H <= 0 || cfg == null) return;
         if (cfg.template != null && !WmConfig.TPL_ENGINEERING.equals(cfg.template)) {
-            WatermarkTemplates.draw(canvas, W, H, cfg, logo, timeStr);
+            synchronized (PEN) {
+                WatermarkTemplates.draw(canvas, W, H, cfg, logo, timeStr);
+            }
             return;
         }
         synchronized (PEN) {

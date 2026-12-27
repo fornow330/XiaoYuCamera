@@ -60,6 +60,8 @@ public class WatermarkEditPage extends LinearLayout {
     private String focusRowId;
     /** 天气栏「空/非空」待写盘的值：见 persistWeatherFlags */
     private boolean weatherBlankPending;
+    /** 上面那个开关有待写盘：flush 时才不会把「用户清空过天气」的状态误写回「要天气」 */
+    private boolean weatherPersistPending;
     private Runnable weatherPersistRunnable;
     private WmConfig.Row draggingRow;
     private View draggingView;
@@ -723,8 +725,8 @@ public class WatermarkEditPage extends LinearLayout {
             saveHandler.removeCallbacks(rowsPersistRunnable);
             if (weatherPersistRunnable != null) {
                 saveHandler.removeCallbacks(weatherPersistRunnable);
-                weatherPersistRunnable.run();
             }
+            runWeatherPersist();
             WmStyleStore.updateRows(ctx, cfg);
             cfg.save(getContext());
         }
@@ -734,14 +736,25 @@ public class WatermarkEditPage extends LinearLayout {
     /** 天气栏状态（空=不要天气）与「刚确定过天气」的时间戳攒一次写盘 */
     private void persistWeatherFlags(String val) {
         weatherBlankPending = val == null || val.trim().isEmpty();
+        weatherPersistPending = true;
         if (weatherPersistRunnable == null) {
-            weatherPersistRunnable = () -> {
-                WeatherFetcher.setOff(ctx, weatherBlankPending);
-                WeatherFetcher.markFetched(ctx);
-            };
+            weatherPersistRunnable = this::runWeatherPersist;
         }
         saveHandler.removeCallbacks(weatherPersistRunnable);
         saveHandler.postDelayed(weatherPersistRunnable, 300);
+    }
+
+    /**
+     * 只有真的在等写盘时才落这两个标记。flush()/onDetachedFromWindow() 为了不丢改动会无条件
+     * 跑一次这个动作，可 weatherBlankPending 默认是 false：用户此前把天气栏清空过
+     * （WeatherFetcher 里记着「不要自动天气」），进来只是看看没动天气，退出页就被写回
+     * setOff(false)——「不要天气」被悄悄撤销，回到相机页天气又自己冒出来。
+     */
+    private void runWeatherPersist() {
+        if (!weatherPersistPending) return;
+        weatherPersistPending = false;
+        WeatherFetcher.setOff(ctx, weatherBlankPending);
+        WeatherFetcher.markFetched(ctx);
     }
 
     /** 离开页面前立刻落盘 */
@@ -750,8 +763,8 @@ public class WatermarkEditPage extends LinearLayout {
         saveHandler.removeCallbacks(rowsPersistRunnable);
         if (weatherPersistRunnable != null) {
             saveHandler.removeCallbacks(weatherPersistRunnable);
-            weatherPersistRunnable.run();
         }
+        runWeatherPersist();
         if (cfg != null && ctx != null) {
             WmStyleStore.updateRows(ctx, cfg);
             cfg.save(ctx);
