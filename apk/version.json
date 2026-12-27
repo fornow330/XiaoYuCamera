@@ -1,9 +1,10 @@
 {
-  "versionCode": 549,
-  "versionName": "1.0.549",
-  "notes": "给已有照片加水印时拖动水印的位置，也会记进当前样式方案",
+  "versionCode": 550,
+  "versionName": "1.0.550",
+  "notes": "修日报与影像册落盘：新系统写 PDF 期间不再让文件提前可见（此前在下载目录里正好点开会看到半截、像文件损坏），写完才置为公开；与存图那边的待定状态处理保持一致。",
   "changelog": [
-    "修：从相册打开照片加水印的页面里，拖动水印改位置/大小只写了当前配置，没写回样式方案，切一趟样式回来位置又被顶回原处；现与相机页一致写回"
+    "DailyReport / PdfReport 新系统（Android 10+）落盘补 MediaStore 待定状态：写入期间文件不对其它应用可见，写完置 0 才公开，避免在文件管理器里中途打开看到半截 PDF",
+    "老系统同名顺延与失败删半截逻辑不变"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1226158,

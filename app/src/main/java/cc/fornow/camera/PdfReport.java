@@ -328,6 +328,9 @@ public class PdfReport {
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
             v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
             v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/小羽水印相机");
+            // 写成「待定」状态：整册 PDF 写得慢，这期间文件已在下载目录可见，
+            // 用文件管理器点开正好是半截、看着像文件损坏。写完再置 0 才对外可见
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
             ContentResolver cr = ctx.getContentResolver();
             Uri out = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             if (out == null) throw new Exception("创建 PDF 失败");
@@ -340,6 +343,9 @@ public class PdfReport {
                 try { cr.delete(out, null, null); } catch (Throwable ignored) { }
                 throw t;
             }
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            try { cr.update(out, done, null, null); } catch (Throwable ignored) { }
             r.uri = out;
         } else {
             File dir = new File(Environment.getExternalStoragePublicDirectory(
