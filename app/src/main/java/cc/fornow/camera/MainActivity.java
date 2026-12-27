@@ -3666,6 +3666,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
         String block = ProjectStore.blockReason(this, cfg);
         if (!block.isEmpty()) {
             toast(block);
+            // 这段录像已经录完了、文件躺在缓存里：这里提前返回也得把它删掉，
+            // 否则对着锁定/归档的工程每录一次就攒几十兆，一天下来缓存被塞满，
+            // 而 cleanOldCache 只管 6 小时前的，当天的残片要挂很久
+            if (ownSrc != null) {
+                try {
+                    ownSrc.delete();
+                } catch (Throwable ignored) {
+                }
+            }
             return;
         }
         final java.util.concurrent.atomic.AtomicBoolean cancel =

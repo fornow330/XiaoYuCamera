@@ -1,14 +1,11 @@
 {
-  "versionCode": 541,
-  "versionName": "1.0.541",
-  "notes": "541：两处真修。①退出水印编辑页会把「用户主动清空天气」的状态悄悄撤销——flush/onDetachedFromWindow 无条件跑了天气写盘动作，而待写值默认 false，于是只是进去看一眼、没动天气，退出页就被写成「要自动天气」，回到相机页天气又自己冒回来；现在加了待写标志，只有真改过才落盘。②模板版式（时间地点/考勤/自定义/执勤/秒表/横幅/极简/徽章/双色块）的测量与绘制用的是同一批静态画笔，视频加水印在后台线程逐帧画、预览在主线程画，两边同时改同一支笔的颜色和字号会串色；现在和工程卡一样统一走同一把锁。",
+  "versionCode": 542,
+  "versionName": "1.0.542",
+  "notes": "对着锁定/归档工程录像时，刚录完的临时录像文件不再留在缓存里白占空间",
   "changelog": [
-    "修复：退出编辑页会把「不要自动天气」误写回「要天气」，天气又自己冒回来",
-    "修复：flush/onDetachedFromWindow 无条件执行天气写盘，顺带刷新了不该刷新的时间戳",
-    "修复：模板版式测量/绘制/取矩形未加锁，后台逐帧画与预览并发时静态画笔串扰",
-    "确认：52 项单测全过，包体积无变化"
+    "修：工程处于锁定或归档状态时点视频加水印，刚录完的那段录像会直接删掉，不再在缓存里堆几十兆残片"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.541.apk",
+  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.542.apk",
   "size": 1226158,
   "date": "2026-12-27"
 }
