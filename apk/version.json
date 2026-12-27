@@ -1,11 +1,12 @@
 {
-  "versionCode": 542,
-  "versionName": "1.0.542",
-  "notes": "对着锁定/归档工程录像时，刚录完的临时录像文件不再留在缓存里白占空间",
+  "versionCode": 543,
+  "versionName": "1.0.543",
+  "notes": "更新弹窗的「下载安装」改成打开云盘文件夹，避开 GitHub 直链 404",
   "changelog": [
-    "修：工程处于锁定或归档状态时点视频加水印，刚录完的那段录像会直接删掉，不再在缓存里堆几十兆残片"
+    "修：更新弹窗点「下载安装」不再走经常 404 的 GitHub 直链，直接打开云盘「小羽水印相机」文件夹，在里面点最新 APK 下载",
+    "改：更新弹窗按钮收敛为「下载安装 / 忽略此版本 / 稍后」"
   ],
-  "downloadUrl": "https://github.com/fornow330/XiaoYuCamera/raw/main/apk/XiaoYuWatermarkCam_v1.0.542.apk",
+  "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1226158,
   "date": "2026-12-27"
 }

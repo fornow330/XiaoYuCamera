@@ -4600,26 +4600,23 @@ public class MainActivity extends Activity implements LifecycleOwner {
         // 清单里的 downloadUrl 一直解析出来没人用：弹窗只会把人往云盘推，
         // 而「检查更新」明明已经拿到了 APK 直链。这里给全四个出口：
         // 直链下载 / 云盘兜底 / 忽略此版本 / 稍后
-        final String apkUrl = info.downloadUrl == null ? "" : info.downloadUrl.trim();
         // 以前这里把 setMessage 和 setItems 一起挂在同一个 Builder 上：消息和列表共用同一个
         // content 区，列表那几行（直接下载 / 去云盘 / 忽略 / 稍后）被挤没了，弹窗上只剩说明文字，
         // 用户找不到能点的东西，只能干看着（1.0.522 的实机截图就是这样）。
         // 改成标准按钮：出口一个不少，也不会再被 message 长度挤掉
-        final boolean hasApk = !apkUrl.isEmpty();
+        // 直链（GitHub raw）在国内经常 404（CDN 回源被墙、raw 被限流），用户点「下载安装」
+        // 落地到浏览器 404 页，还以为包没了。仓里 APK 一直有传云盘，云盘链接稳定可下，
+        // 所以「下载安装」统一改成打开云盘文件夹，直链只在后台留作参考、不再往用户脸上推
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this)
                 .setTitle("发现新版本 " + verName)
-                .setMessage(msg + (hasApk
-                        ? "\n\n点「下载安装」直接用浏览器下 APK；下不动就用「去云盘」。"
-                        : "\n\n网络拿不到直链，点「去云盘」手动下载最新包。"));
-        b.setPositiveButton(hasApk ? "下载安装" : "去云盘", (d, w) -> {
-            if (hasApk) openUrl(apkUrl);
-            else openFolder();
-        });
-        if (hasApk) b.setNeutralButton("去云盘", (d, w) -> openFolder());
-        b.setNegativeButton("忽略此版本", (d, w) -> {
+                .setMessage(msg + "\n\n点「下载安装」会打开云盘「小羽水印相机」文件夹，"
+                        + "到里面点最新那个 APK 下载安装（GitHub 直链在国内常 404，已不放这个入口）。");
+        b.setPositiveButton("下载安装", (d, w) -> openFolder());
+        b.setNeutralButton("忽略此版本", (d, w) -> {
             up.edit().putInt("skipCode", info.versionCode).apply();
             toast("以后不再提示 " + verName);
         });
+        b.setNegativeButton("稍后", null);
         b.show();
     }
 
