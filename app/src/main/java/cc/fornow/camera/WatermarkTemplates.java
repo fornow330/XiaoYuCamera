@@ -373,7 +373,7 @@ public class WatermarkTemplates {
             case WmConfig.TPL_CLOCK: {
                 // 第三行不印时不留那一行高（否则卡片底部白空，像字体没对齐）
                 float h3 = clockHasLine3(cfg) ? 0.055f * 1.6f : 0f;
-                m.totalH = cs * (0.02f + 0.15f + 0.055f * 0.6f + h3 + 0.055f * 1.1f + 0.02f);
+                m.totalH = cs * (0.02f + 0.15f + 0.055f * 1.45f + h3 + 0.055f * 1.1f + 0.02f);
                 break;
             }
             case WmConfig.TPL_ATTENDANCE: {
@@ -547,7 +547,10 @@ public class WatermarkTemplates {
         glyphClock(c, r.right - cs * 0.052f, r.top + cs * 0.052f, cs * 0.030f, curAcc);
         // 文字限宽跟着角标让出一截，长日期不会被图标压掉
         float lineMaxW = r.width() - pad * 2 - cs * 0.075f;
-        y += cs * 0.055f * 0.6f;
+        // 这里原来只往下挪 0.033cs，而大时间那行本身就有 0.15cs 高、底边还在 y 下面
+        // 0.03cs 才收住：日期这行的字上半截直接压在大时间的下半截上（「12:20」压在
+        // 「2026.12.27 星期日」的头顶）。行距要给到 0.08cs 才真正错开
+        y += cs * 0.055f * 1.45f;
         P.setTypeface(NORMAL);
         P.setTextSize(cs * 0.055f);
         P.setColor(Color.WHITE);
@@ -619,7 +622,9 @@ public class WatermarkTemplates {
         if (showLoc) y += cs * 0.055f * 1.7f;
         P.setColor(0xFF9AA1AC);
         P.setTextSize(cs * 0.042f);
-        c.drawText(showLoc && !loc.isEmpty() ? "时间地点不可修改" : "时间不可修改",
+        // 地点行只要印了东西（哪怕是「现场拍摄」占位）末尾这句就该提地点，
+        // 以前只在 loc 非空时这么说，占位那一版印着地点却说「时间不可修改」，前后对不上
+        c.drawText(showLoc ? "时间地点不可修改" : "时间不可修改",
                 x, y + P.descent() * 1.1f, P);
     }
 
