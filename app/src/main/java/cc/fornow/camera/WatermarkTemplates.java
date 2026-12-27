@@ -460,7 +460,10 @@ public class WatermarkTemplates {
         curPrim = WmPalette.primary(cfg);
         curAcc = WmPalette.accent(cfg);
         RectF all = rect(W, H, cfg);
-        float cs = all.width();
+        // 绘制基准必须是「基准宽度 × 比例」，不能用卡片宽度：BANNER/MINIMAL/BADGE/DUO 的卡宽
+        // 分别是基准的 1.10/0.78/0.86/0.92 倍，拿卡宽当 cs 会让字号跟着缩，而 measure 的卡高
+        // 是按 1.0 倍基准算的——字就比卡小一圈，卡内留出一大条空白（字越小越明显）
+        float cs = Math.max(30f, baseOf(W, H) * cfg.widthRatio);
         float op = Math.max(0.05f, Math.min(1f, cfg.opacity));
         int layer = -1;
         if (op < 1f) {
