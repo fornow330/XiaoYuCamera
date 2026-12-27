@@ -504,4 +504,16 @@ public class SmokeTest {
 
         RecordStore.clear(ctx);
     }
+
+    /** 水印锚点：-1/NaN 视作「没设过」，越界值必须夹回 0~1，不能留在外面把水印推出画面 */
+    @Test
+    public void watermarkAnchorIsClamped() {
+        assertEquals(-1f, WmConfig.fixPos(-1f), 0.0001f);
+        assertEquals(-1f, WmConfig.fixPos(-0.4f), 0.0001f);
+        assertEquals(-1f, WmConfig.fixPos(Float.NaN), 0.0001f);
+        assertEquals(0f, WmConfig.fixPos(0f), 0.0001f);
+        assertEquals(0.5f, WmConfig.fixPos(0.5f), 0.0001f);
+        assertEquals(1f, WmConfig.fixPos(1f), 0.0001f);
+        assertEquals(1f, WmConfig.fixPos(5f), 0.0001f);
+    }
 }

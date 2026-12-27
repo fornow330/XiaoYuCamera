@@ -85,8 +85,10 @@ public class PhotoPreviewView extends WmLayerView {
                 float ratio = Math.max(WmConfig.MIN_RATIO,
                         Math.min(WmConfig.MAX_RATIO, cw / Math.max(1f, baseW)));
                 cfg.widthRatio = ratio;
-                cfg.posX = (l + cw / 2f) / nW;
-                cfg.posY = (t + ch / 2f) / nH;
+                // 水印原本贴着画面边、旋转后中心会算到 <0 或 >1：这种值存下去，
+                // 下次打开就按「没设过」处理，水印自己跳回默认角落，用户以为位置记不住
+                cfg.posX = WmConfig.fixPos((l + cw / 2f) / nW);
+                cfg.posY = WmConfig.fixPos((t + ch / 2f) / nH);
                 // 转完方向的新尺寸/位置要落盘、也要写回当前样式：以前只改内存里的 cfg，
                 // 重启后或切一趟样式回来，水印又跳回转之前的大小和位置
                 cfg.save(getContext());

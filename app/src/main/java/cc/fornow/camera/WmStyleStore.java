@@ -501,8 +501,10 @@ public class WmStyleStore {
                 : Math.min(WmConfig.MAX_OPACITY, s.opacity);
         cfg.colorPrimary = s.colorPrimary;
         cfg.colorAccent = s.colorAccent;
-        cfg.posX = s.posX;
-        cfg.posY = s.posY;
+        // 样式包可能来自别人的导出、也可能被手改过：位置按画面相对坐标夹一次，
+        // 否则 posX 写成 5 或 -0.4 时水印整块落在画面外
+        cfg.posX = WmConfig.fixPos(s.posX);
+        cfg.posY = WmConfig.fixPos(s.posY);
         cfg.styleName = s.name;
         cfg.template = s.template == null ? WmConfig.TPL_ENGINEERING : s.template;
 

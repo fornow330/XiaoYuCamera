@@ -432,6 +432,17 @@ public class WmConfig {
         }
     }
 
+    /**
+     * 水印锚点位置：-1 表示「没设过，按默认左下角」，其余按 0~1 相对画面。
+     * 导入的样式包 / 手改过的 JSON / 老 prefs 里会写出 -0.4、5、NaN 这种值，
+     * 直接乘画面宽算 left 会把水印整块挪到画面外，照片上什么都看不到、用户也拖不回来。
+     */
+    public static float fixPos(float v) {
+        if (Float.isNaN(v) || v <= -0.001f) return -1f;
+        if (v > 1.0f) return 1f;
+        return v;
+    }
+
     public static WmConfig load(Context ctx) {
         SharedPreferences sp = ctx.getSharedPreferences("wm", Context.MODE_PRIVATE);
         WmConfig c = new WmConfig();
@@ -488,8 +499,8 @@ public class WmConfig {
         } else {
             c.widthRatio = Math.max(MIN_RATIO, Math.min(MAX_RATIO, sp.getFloat("widthRatio", DEF_RATIO)));
             c.opacity = Math.max(MIN_OPACITY, Math.min(MAX_OPACITY, sp.getFloat("opacity", DEF_OPACITY)));
-            c.posX = sp.getFloat("posX", -1f);
-            c.posY = sp.getFloat("posY", -1f);
+            c.posX = fixPos(sp.getFloat("posX", -1f));
+            c.posY = fixPos(sp.getFloat("posY", -1f));
         }
         // 默认宽度 20% → 32%：只改没手动调过的那部分用户
         if (!sp.getBoolean("layoutV3", false)) {
