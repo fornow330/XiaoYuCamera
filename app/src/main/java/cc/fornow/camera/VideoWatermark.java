@@ -66,6 +66,12 @@ public class VideoWatermark {
             }
             first = t;
             lastFail = "CPU 路径 → " + UiKit.err(t);
+            // 「没有视频轨」「一帧都解不出」换条路径也一样救不回来：别再等一遍回退
+            if (t instanceof Unrecoverable) {
+                String keep0 = salvage(ctx, src, cfg);
+                cb.onDone(false, "视频加水印失败：" + UiKit.err(t) + keep0, null);
+                return;
+            }
         }
         try {
             VideoWatermarkGlCpu.run(ctx, src, cfg, cancel, cb);
@@ -79,6 +85,16 @@ public class VideoWatermark {
         }
         String keep = salvage(ctx, src, cfg);
         cb.onDone(false, "视频加水印失败：" + lastFail + keep, null);
+    }
+
+    /**
+     * 换条路径也救不回来的失败（文件里根本没视频轨、解码器一帧都不给）。
+     * 这两种情况下再跑一遍 Surface 路径只是白等几分钟，直接给结论更快。
+     */
+    static final class Unrecoverable extends Exception {
+        Unrecoverable(String m) {
+            super(m);
+        }
     }
 
     /** 记录最后一次失败原因，方便提示里带上 */
@@ -366,7 +382,7 @@ public class VideoWatermark {
                     break;
                 }
             }
-            if (vTrack < 0) throw new Exception("这个文件里没有视频轨");
+            if (vTrack < 0) throw new Unrecoverable("这个文件里没有视频轨");
             vEx.selectTrack(vTrack);
         } catch (Throwable t) {
             try { vEx.release(); } catch (Throwable ignored) { }
@@ -426,6 +442,10 @@ public class VideoWatermark {
         MediaCodec dec = null, enc = null;
         MediaMuxer mux = null;
         Bitmap out = null, rawBmp = null, rotBmp = null, wmLayerRes = null;
+        // 中途失败时封装器已经建出来的半成品（wm_*.mp4，几百兆）以前没人删：
+        // 成功路径会在 publish 之后自己删，失败路径只靠 cleanOldCache 拦 6 小时前的，
+        // 一天里连着重试几次缓存就被塞满。这里留个外部引用给 finally 收尾
+        File failCache = null;
         try {
         dec = MediaCodec.createDecoderByType(mime);
         dec.configure(vFmt, null, null, 0);
@@ -448,7 +468,8 @@ public class VideoWatermark {
         // 相册排序和台账都对不上画面里第一帧印的时间
         String name = "小羽水印_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
                 .format(new Date(videoStartMs(ctx, src, 0))) + ".mp4";
-        File cacheFile = new File(ctx.getCacheDir(), "wm_" + System.currentTimeMillis() + ".mp4");
+        File cacheFile = failCache = new File(ctx.getCacheDir(),
+                "wm_" + System.currentTimeMillis() + ".mp4");
         mux = new MediaMuxer(cacheFile.getAbsolutePath(),
                 MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
 
@@ -667,7 +688,7 @@ public class VideoWatermark {
 
         }
 
-        if (frames == 0) throw new Exception("这段视频没解出画面，换一段试试");
+        if (frames == 0) throw new Unrecoverable("这段视频没解出画面，换一段试试");
 
         // ---------- 搬运音频 ----------
         if (aFmt != null && muxStarted && aTrackOut >= 0) {
@@ -772,6 +793,13 @@ public class VideoWatermark {
             if (wmLayerRes != null && !wmLayerRes.isRecycled()) wmLayerRes.recycle();
             if (rawBmp != null && !rawBmp.isRecycled()) rawBmp.recycle();
             if (rotBmp != null && !rotBmp.isRecycled()) rotBmp.recycle();
+            // 成功时 cacheFile 前面已经删过，这里重复删一次没有副作用
+            if (failCache != null) {
+                try {
+                    failCache.delete();
+                } catch (Throwable ignored) {
+                }
+            }
         }
     }
 
