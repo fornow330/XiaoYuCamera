@@ -718,7 +718,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
             @Override public void onTapEmpty(float x, float y) { }
 
             @Override public void onEditRequested() { openEditor(PAGE_ADD); }
-            @Override public void onLayoutChanged() { toast("位置/大小已保存，保存照片时按此位置烧印"); }
+            @Override public void onLayoutChanged() {
+                // 跟相机页一样把位置/大小记进当前样式：这里以前只弹一句提示，
+                // 拖完的新位置只写进了 cfg，切一趟样式回来又被样式里的旧值顶回去
+                WmStyleStore.updateLayout(MainActivity.this, cfg);
+                toast("位置/大小已保存，保存照片时按此位置烧印");
+            }
         });
         content.addView(photoView, new FrameLayout.LayoutParams(UiKit.MATCH, UiKit.MATCH));
         drawLayer = new DrawLayer(this);

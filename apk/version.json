@@ -1,10 +1,9 @@
 {
-  "versionCode": 548,
-  "versionName": "1.0.548",
-  "notes": "页脚长单位名不再压到右下角校验码；页眉 logo 与标题顶边对齐",
+  "versionCode": 549,
+  "versionName": "1.0.549",
+  "notes": "给已有照片加买印时拖动水印的位置，也会记进当前样式方案",
   "changelog": [
-    "修：工程卡页脚给校验码预留的宽度写死 0.16cs，而 9 位码实际要 0.20cs 出头，长单位名（如「XX建工集团第X工程有限公司」）截断后仍会压到码上；现按码实测宽度预留",
-    "修：无页脚时校验码印进页眉右下角，页眉顶部 logo 贴 headerVPad 起、标题按内容区居中上移，两者顶边错开一条；现 logo 与标题同一基准"
+    "修：从相册打开照片加水印的页面里，拖动水印改位置/大小只写了当前配置，没写回样式方案，切一趟样式回来位置又被顶回原处；现与相机页一致写回"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1226158,
