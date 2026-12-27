@@ -368,7 +368,14 @@ public class Watermark {
             // 项目名还被挤在右边一点点宽里折成好几行。没有图就别占位，整条页眉让给标题。
             boolean hasLogo = cfg.showLogo && logoBox > 0 && logo != null && !logo.isRecycled();
             if (hasLogo) {
-                PEN.tmp2.set(textLeft, contentTop, textLeft + logoBox, contentTop + logoBox);
+                // 页眉里还有一条给校验码的空白：logo 跟着标题一起按内容区居中，
+                // 否则标题居中上移、logo 还贴着 headerVPad 起，两者顶边错开一条
+                float logoTop = contentTop;
+                if (m.verifyStripH > 0) {
+                    logoTop = contentTop + Math.max(0f,
+                            (m.headerH - headerVPad * 2 - m.verifyStripH - logoBox) / 2f);
+                }
+                PEN.tmp2.set(textLeft, logoTop, textLeft + logoBox, logoTop + logoBox);
                 p.setColor(Color.WHITE);
                 canvas.drawRoundRect(PEN.tmp2, cs * 0.022f, cs * 0.022f, p);
                 float inset = logoBox * 0.10f;
@@ -468,7 +475,17 @@ public class Watermark {
             // 右下角还要印校验码：以前单位名按整条可用宽度算，长单位名（「XX建工集团第X工程有限公司」）
             // 会一路画到码上，两串字叠在一起看不清。这里给码留出宽度再截断
             boolean codeOnFoot = cfg.verifyCode != null && !cfg.verifyCode.isEmpty();
-            float maxW = cs - padX * 2 - (codeOnFoot ? cs * 0.16f : 0f);
+            // 给校验码留多宽以前写死 0.16cs：码按 0.0396cs 字号排开是 9 个字符（含 #），
+            // 实际要 0.20cs 出头，长单位名截在 0.16cs 处照样会和码叠在一起。这里先量一遍码宽
+            float codePx = Math.max(footPx * 0.72f, cs * 0.030f);
+            float codeW = 0f;
+            if (codeOnFoot) {
+                float oldSz = up.getTextSize();
+                up.setTextSize(codePx);
+                codeW = up.measureText(cfg.verifyCode) + cs * 0.012f;
+                up.setTextSize(oldSz);
+            }
+            float maxW = cs - padX * 2 - (codeOnFoot ? Math.max(cs * 0.16f, codeW) : 0f);
             if (up.measureText(u) > maxW) u = ellipsize(up, u, maxW);
             float fmH = up.descent() - up.ascent();
             float base = y + (m.footH - fmH) / 2f - up.ascent();
@@ -478,7 +495,7 @@ public class Watermark {
             if (cfg.verifyCode != null && !cfg.verifyCode.isEmpty()) {
                 Paint vp2 = PEN.unit;
                 float oldSize = vp2.getTextSize();
-                vp2.setTextSize(Math.max(footPx * 0.72f, cs * 0.030f));
+                vp2.setTextSize(codePx);
                 vp2.setTextAlign(Paint.Align.RIGHT);
                 vp2.setAlpha(0xCC);
                 float vb = y + (m.footH - (vp2.descent() - vp2.ascent())) / 2f - vp2.ascent();
