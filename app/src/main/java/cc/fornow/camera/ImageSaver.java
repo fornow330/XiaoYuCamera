@@ -156,8 +156,24 @@ public class ImageSaver {
             ext = fileName.substring(dot);
         }
         String cur = base + ext;
-        for (int i = 1; i < 200 && existsInAlbum(ctx, folder, cur); i++) {
-            cur = base + "_" + i + ext;
+        // 这里承诺的是「请求的名字就是最终的名字」：以前是 for 循环，第 199 号存在时
+        // 循环体已把 cur 换成 base_199 却没再查一次，直接把一个已存在的名字返回去，
+        // 系统随后给这张改名成「xxx (1).jpg」，台账记的名字和相簿里的又对不上。
+        // 改成先查再定，序号用尽就改用毫秒时间戳岔开，和老系统那条口径一致
+        int i = 0;
+        while (existsInAlbum(ctx, folder, cur)) {
+            i++;
+            if (i < 200) {
+                cur = base + "_" + i + ext;
+            } else {
+                long stamp = System.currentTimeMillis();
+                cur = base + "_" + stamp + ext;
+                int k = 0;
+                while (existsInAlbum(ctx, folder, cur) && k < 100) {
+                    cur = base + "_" + stamp + "_" + (++k) + ext;
+                }
+                break;
+            }
         }
         return cur;
     }
@@ -168,11 +184,16 @@ public class ImageSaver {
         // 同名判断失效 → 同一秒连拍照样被系统改名（「xxx (1).jpg」），台账就记错名字了。
         String want = (Environment.DIRECTORY_PICTURES + "/" + folder).replace('\\', '/');
         if (want.endsWith("/")) want = want.substring(0, want.length() - 1);
+        // 查的时候就把目录带上：只按文件名查会把别的目录里的同名照片一起捞回来，
+        // 再在 Java 端逐行比目录，多出一堆无关行。目录用两种斜杠形态精确比对，
+        // 不用 LIKE——项目简称里可能带下划线，LIKE 里它是单字符通配符，会匹配到别的目录
         try (android.database.Cursor c = ctx.getContentResolver().query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH},
-                MediaStore.Images.Media.DISPLAY_NAME + "=?",
-                new String[]{name}, null)) {
+                MediaStore.Images.Media.DISPLAY_NAME + "=? AND ("
+                        + MediaStore.Images.Media.RELATIVE_PATH + "=? OR "
+                        + MediaStore.Images.Media.RELATIVE_PATH + "=?)",
+                new String[]{name, want + "/", want}, null)) {
             if (c == null) return false;
             while (c.moveToNext()) {
                 String rel = c.getString(1);
