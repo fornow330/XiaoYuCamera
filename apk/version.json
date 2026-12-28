@@ -1,10 +1,11 @@
 {
-  "versionCode": 553,
-  "versionName": "1.0.553",
-  "notes": "样式列表里的小样改按这套样式自己的主色/强调色绘制（此前一律用版式默认色），列表看到的色带与应用后照片上的颜色一致。",
+  "versionCode": 554,
+  "versionName": "1.0.554",
+  "notes": "台账查重不再整本解析：以前每次写入记录都要把整本 records.jsonl 读出来比对唯一键，现在只看台账尾部一小段。",
   "changelog": [
-    "水印样式方案的列表小样按该样式实际配色渲染，不再一律用版式默认色",
-    "新增 paletteCfgOf 助手，仅用于取样式配色"
+    "RecordStore.add 的唯一键查重改为只读台账尾部 8KB 原文，不再整本 list+JSON 解析",
+    "撞键（同毫秒同区域同内容）判定仍准确，因为这类记录必然相邻追加在文件末尾",
+    "刚开机拍第一张等缓存未热时，保存这条路径的 IO 从几 MB 降到几 KB"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1226158,

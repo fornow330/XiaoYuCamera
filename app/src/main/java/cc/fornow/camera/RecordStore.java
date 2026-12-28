@@ -111,9 +111,41 @@ public class RecordStore {
     private static final java.util.concurrent.atomic.AtomicInteger KEY_SEQ =
             new java.util.concurrent.atomic.AtomicInteger();
 
-    private static boolean hasKey(Context ctx, String key) {
-        for (Rec r : list(ctx)) if (key.equals(r.key)) return true;
-        return false;
+    /**
+     * 台账尾部一段原文（最多 8KB，够放几十条）。撞键只可能发生在「刚刚追加的相邻几条」里
+     * （同毫秒同区域同内容的两次补录是连着写进去的），以前为了查这个键是否重复，
+     * 每次 add 都走 list(ctx) 把整本台账解析一遍：缓存没热时（比如刚开机拍第一张）就是几 MB
+     * 的文件 + 几千行 JSON，白白拖慢这一张的保存。
+     */
+    private static String tailLines(Context ctx) {
+        File f = file(ctx);
+        if (!f.exists() || f.length() <= 0) return "";
+        long from = Math.max(0, f.length() - 8192);
+        try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "r")) {
+            raf.seek(from);
+            int n = (int) Math.min(8192, f.length() - from);
+            byte[] buf = new byte[n];
+            int read = 0;
+            while (read < n) {
+                int k = raf.read(buf, read, n - read);
+                if (k <= 0) break;
+                read += k;
+            }
+            String s = new String(buf, 0, read, StandardCharsets.UTF_8);
+            // 从文件中间开始读的第一行必然是半行（还可能切在中文半个字符上），直接丢掉
+            if (from > 0) {
+                int nl = s.indexOf('\n');
+                s = nl >= 0 ? s.substring(nl + 1) : "";
+            }
+            return s;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** 键是否已经出现在这段尾部原文里：key 的值是 hex 加连字符，不含引号，按 JSON 片段直接比就行 */
+    private static boolean keyInTail(String tail, String key) {
+        return tail != null && !tail.isEmpty() && tail.contains("\"key\":\"" + key + "\"");
     }
 
     /** 追加一条；返回 false 表示没写进台账（照片已存但台账缺一条，调用方要提示用户） */
@@ -132,9 +164,10 @@ public class RecordStore {
         }
         // 同一毫秒里连点两次补录、区域和内容还填一样，键就会撞成一个。
         // 改台账是按键找第一条的，改上面那条实际会改到下面那条，所以这里补个序号岔开。
-        if (hasKey(ctx, r.key)) {
+        String tailTxt = tailLines(ctx);
+        if (keyInTail(tailTxt, r.key)) {
             r.key = r.key + "-" + KEY_SEQ.incrementAndGet();
-            while (hasKey(ctx, r.key)) r.key = r.key + "-" + KEY_SEQ.incrementAndGet();
+            while (keyInTail(tailTxt, r.key)) r.key = r.key + "-" + KEY_SEQ.incrementAndGet();
         }
         // 落盘前用设备密钥签一下：签的就是照片上印校验码用的同一串原文。
         // 只签「有照片尺寸的」——纯文字补录没有照片，签了也证明不了什么；
