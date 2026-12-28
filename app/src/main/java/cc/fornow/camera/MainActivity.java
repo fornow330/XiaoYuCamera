@@ -426,6 +426,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         taskTip.setPadding(d(14), d(6), d(14), d(6));
         taskTip.setShadowLayer(d(3), 0, d(1), UiKit.hintShadow());
         taskTip.setVisibility(View.GONE);
+        // 点击转发只挂这一次：进度条每 1% 就刷一次，以前每次刷新都新建一个监听器
+        taskTip.setOnClickListener(v -> {
+            if (taskTipAction != null) taskTipAction.run();
+        });
         FrameLayout.LayoutParams tkp = new FrameLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         tkp.topMargin = desiredTipTop(d(48));
@@ -1321,6 +1325,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
         stopAccelTracking();
         sensorMgr = null;
         tipBar = null;
+        if (taskTip != null) taskTip.setOnClickListener(null);  // 断掉控件对 Activity 的引用
         taskTip = null;
         taskTipAction = null;
         tipShowing = false;
@@ -1449,6 +1454,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 taskWake.acquire(20 * 60 * 1000L);
             }
             wakeCount++;    // 以前这里直接覆盖字段：两个任务并发时旧锁没人释放，白亮 20 分钟
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 无条件撤框：页面已经销毁时才去 dismiss，Dialog 仍挂在已死的窗口上，系统会报 leaked window */
+    private static void safeDismiss(android.app.Dialog d) {
+        if (d == null) return;
+        try {
+            if (d.isShowing()) d.dismiss();
         } catch (Throwable ignored) {
         }
     }
@@ -3725,12 +3739,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 }
                 main.post(() -> {
                     releaseTaskWake();
+                    // 先撤框再判页面状态，否则界面已销毁时这个不可取消的进度框会留下来
+                    safeDismiss(dlg);
                     if (isFinishing() || isDestroyed()) {
                         // 界面已经没了，留个记录，重建后补弹
                         pendingDoneGlobal = new String[]{ok ? "视频加水印完成" : "视频加水印失败", msg};
                         return;
                     }
-                    if (dlg.isShowing()) dlg.dismiss();
                     hideTaskTip();
                     toast(msg);
                     final Uri open = ok ? out : null;
@@ -3902,11 +3917,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 String msg = (stopped ? ("已取消，已完成 " + o + " 张")
                         : ("批量完成：成功 " + o + " 张，失败 " + f + " 张"))
                         + (lf > 0 ? "（其中 " + lf + " 张没记进台账）" : "");
+                // 先撤框再判页面状态：页面已经收掉时直接 return 会把「批量加水印」这个
+                // 不可取消的框留在界面上，系统随后报 leaked window，重建后也还能看到它盖着
+                safeDismiss(dlg);
                 if (isFinishing() || isDestroyed()) {
                     pendingDoneGlobal = new String[]{"批量加水印", msg};
                     return;
                 }
-                if (dlg.isShowing()) dlg.dismiss();
                 toast(msg);
                 noticeDone("批量加水印", msg, null);
                 if (made.size() >= 2) askReport(new java.util.ArrayList<>(made));
@@ -3915,9 +3932,15 @@ public class MainActivity extends Activity implements LifecycleOwner {
             final String msg = t.getMessage();
             main.post(() -> {
                 releaseTaskWake();
-                if (isFinishing() || isDestroyed()) return;
-                if (dlg.isShowing()) dlg.dismiss();
-                toast("批量处理中断：" + (msg == null ? t.getClass().getSimpleName() : msg));
+                safeDismiss(dlg);
+                final String m = "批量处理中断：" + (msg == null ? t.getClass().getSimpleName() : msg);
+                if (isFinishing() || isDestroyed()) {
+                    // 页面已经没了：以前这里一声不响就 return，用户回来只看到框没了，
+                    // 也不知道那批图到底出了几张
+                    pendingDoneGlobal = new String[]{"批量加水印", m};
+                    return;
+                }
+                toast(m);
             });
           }
         });
@@ -4757,12 +4780,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (isFinishing() || isDestroyed()) return;
         if (taskTip == null) return;
         taskTipAction = onClick;
-        taskTip.setText(text);
-        taskTip.setVisibility(View.VISIBLE);
+        // 同一句进度重复刷（0% 连报几次）不重新排版：setText 相同文本也会走一遍 measure
+        if (!android.text.TextUtils.equals(taskTip.getText(), text)) taskTip.setText(text);
+        if (taskTip.getVisibility() != View.VISIBLE) taskTip.setVisibility(View.VISIBLE);
         if (tipShowing) placeTipBar();
-        taskTip.setOnClickListener(v -> {
-            if (taskTipAction != null) taskTipAction.run();
-        });
     }
 
     /** 竖屏落在灰条下方，横屏贴顶只留一点空隙 */
@@ -4795,8 +4816,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private void hideTaskTip() {
         taskTipAction = null;
         if (taskTip != null) {
+            // 监听器留在控件上（动画/点击由它自己判空），否则下次显示进度条点击就点不动了
             taskTip.setVisibility(View.GONE);
-            taskTip.setOnClickListener(null);
         }
         if (tipShowing) placeTipBar();
     }

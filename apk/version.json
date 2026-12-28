@@ -1,12 +1,8 @@
 {
-  "versionCode": 559,
-  "versionName": "1.0.559",
-  "notes": "台账「打开照片」限定在本相簿：两个项目同一秒各拍一张会撞名，以前按名字全库查会打开另一张。另修导出时不可取消的进度框在页面提前退出后不走（窗口泄漏）。",
-  "changelog": [
-    "RecordListActivity.uriOf 增加相簿目录条件（API29+ RELATIVE_PATH，老系统 DATA），与相簿页口径一致",
-    "同名照片在别的目录时不再被当成台账这条记录对应的照片",
-    "导出台账：CSV 写完后先关「导出中」框，再判页面是否已退出"
-  ],
+  "versionCode": 560,
+  "versionName": "1.0.560",
+  "notes": "修复：视频/批量加水印结束后，即使页面已收起也会先撤掉那个不可取消的进度框（以前会报 leaked window，重进还看到框盖着）；批量中断不再静默，重进会补弹中断结果；进度条点击转发改为只挂一次监听，同一句进度重复刷新不再重排版。",
+  "changelog": "560: 收尾撤框不再看页面在不在，先撤框再判状态；批量中断留补弹记录；进度提示条零分配刷新",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1226158,
   "date": "2026-12-28"
