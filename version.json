@@ -1,14 +1,13 @@
 {
-  "versionCode": 555,
-  "versionName": "1.0.555",
-  "notes": "校验码不再重复计算：同一条记录的原文没变就复用上次算好的码，十六进制拼接改查表，时间格式器按线程复用。",
+  "versionCode": 556,
+  "versionName": "1.0.556",
+  "notes": "修量排版的并发缺口：视频加水印逐帧画与预览同时量同一份排版时，两边会交替改同一支共享画笔的字号，刚算好的折行和卡片高度来回作废；现在整段量排版都在同一把锁里。",
   "changelog": [
-    "RecordStore.computeCode 记住按哪串原文算的码，台账列表反复绑定同一行不再重跑 SHA-256",
-    "校验码/整册指纹/公钥指纹的十六进制改用查表拼接，去掉热路径上每次调用的 String.format",
-    "台账时间文本改用按线程复用的 SimpleDateFormat，不再每条记录新建一个",
-    "加水印页刷新预览校验码时按尺寸+文字做记忆，拖动水印不再每帧重算一次 SHA-256"
+    "Watermark.measure 的工程卡分支整段放进 PEN 锁，不再与后台逐帧绘制交替改共享画笔字号",
+    "排版缓存 key 只算一次并直接用于写入，避免写入时重算导致 key 与结果错配",
+    "drawLineCentered 的 ascent/descent 按笔+字号+字体缓存，逐帧绘制每行省两次 native 调用"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
-  "size": 1226154,
+  "size": 1226158,
   "date": "2026-12-28"
 }

@@ -128,28 +128,30 @@ public class Watermark {
         // （wrapLines 按字符攒字符串再全串量宽，字段一长就是平方复杂度），
         // 1080p 30fps 下来一半时间花在量同一份排版上。这里按「尺寸 + 全部影响排版的字段」
         // 做个单条缓存，参数没变就直接复用上一次的结果
+        // 整段都在这把锁里：量排版要借 PEN 里那几支共享画笔（字号、字体、折行缓存都由它们
+        // 决定），而视频加水印在后台线程逐帧 draw、预览在主线程 measure，中间放手去算，
+        // 就等于让两边来回改同一支笔的字号：刚量好的折行、刚写进去的缓存，
+        // 转身被对面改成别的字号后全部作废，卡片高度还会在两种字号间来回抖
         synchronized (PEN) {
             String key = measureKey(W, H, cfg);
             if (key.equals(measureCacheKey) && measureCache != null) return measureCache;
-        }
-        // 横拍时以画面短边为基准，避免水印被拉得过大
-        float base = (W > H * 1.25f) ? H * 1.15f : W;
-        float cs = Math.max(30f, base * cfg.widthRatio);
-        Metrics m = measureAt(cs, cfg);
-        // 字号拉满再加十几行长文字时，卡片会比照片还高。以前只是把卡片居中，
-        // 上下照样被画面裁掉，印出来的最后几行直接没了。这里按画面上限整体收小重排。
-        float limH = Math.max(1f, H * 0.94f);
-        float limW = Math.max(1f, W * 0.98f);
-        for (int i = 0; i < 3 && (m.totalH > limH || m.totalW > limW); i++) {
-            float f = Math.min(limH / Math.max(1f, m.totalH), limW / Math.max(1f, m.totalW));
-            cs = Math.max(12f, cs * f * 0.97f);
-            m = measureAt(cs, cfg);
-        }
-        synchronized (PEN) {
-            measureCacheKey = measureKey(W, H, cfg);
+            // 横拍时以画面短边为基准，避免水印被拉得过大
+            float base = (W > H * 1.25f) ? H * 1.15f : W;
+            float cs = Math.max(30f, base * cfg.widthRatio);
+            Metrics m = measureAt(cs, cfg);
+            // 字号拉满再加十几行长文字时，卡片会比照片还高。以前只是把卡片居中，
+            // 上下照样被画面裁掉，印出来的最后几行直接没了。这里按画面上限整体收小重排。
+            float limH = Math.max(1f, H * 0.94f);
+            float limW = Math.max(1f, W * 0.98f);
+            for (int i = 0; i < 3 && (m.totalH > limH || m.totalW > limW); i++) {
+                float f = Math.min(limH / Math.max(1f, m.totalH), limW / Math.max(1f, m.totalW));
+                cs = Math.max(12f, cs * f * 0.97f);
+                m = measureAt(cs, cfg);
+            }
+            measureCacheKey = key;
             measureCache = m;
+            return m;
         }
-        return m;
     }
 
     /** 排版缓存：单条，命中就看参数有没有变；缓存对象只读，调用方都只取字段 */
@@ -581,11 +583,26 @@ public class Watermark {
         c.drawRoundRect(CARD_R, cs * 0.014f, cs * 0.014f, CARD_P);
     }
 
+    /** 上一支笔的 ascent/descent：同一支笔字号字体都没变时直接沿用。
+     *  这里是每一行、每一帧都跑（预览 + 烧录 + 视频逐帧），descent()/ascent() 都是 native 调用，
+     *  每行各补两次不划算 */
+    private static Paint dlPen;
+    private static float dlSize = -1f;
+    private static Typeface dlFace;
+    private static float dlAsc, dlDesc;
+
     private static void drawLineCentered(Canvas c, Paint p, String text, float x, float centerY) {
         if (text == null || text.isEmpty()) return;
-        // getFontMetrics() 每次都要新建一个对象；这里是每一行、每一帧都跑（预览+烧录都走这条）
-        float base = centerY + (p.descent() - p.ascent()) / 2f - p.descent();
-        c.drawText(text, x, base, p);
+        float ts = p.getTextSize();
+        Typeface face = p.getTypeface();
+        if (p != dlPen || ts != dlSize || face != dlFace) {
+            dlPen = p;
+            dlSize = ts;
+            dlFace = face;
+            dlAsc = p.ascent();
+            dlDesc = p.descent();
+        }
+        c.drawText(text, x, centerY + (dlDesc - dlAsc) / 2f - dlDesc, p);
     }
 
     private static String nz(String s) {
