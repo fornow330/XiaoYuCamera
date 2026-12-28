@@ -2878,6 +2878,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/zip");
                     v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
                             android.os.Environment.DIRECTORY_DOWNLOADS + "/" + ImageSaver.ALBUM);
+                    // 先挂 IS_PENDING 再写：不挂的话这条记录一 insert 就对别的应用可见，
+                    // 「文件管理/下载」里会闪一个 0 字节的 zip；写到一半进程被杀还会留下空记录
+                    v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
                     Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                     if (u == null) throw new Exception("写入失败");
                     try (java.io.OutputStream os = getContentResolver().openOutputStream(u)) {
@@ -2889,6 +2892,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
                         // 用户点开是空的还以为是导出好的设置文件
                         try { getContentResolver().delete(u, null, null); } catch (Throwable ignored) { }
                         throw t;
+                    }
+                    // 写完才把 IS_PENDING 清掉，别的应用这时才看得到这个 zip
+                    try {
+                        android.content.ContentValues done = new android.content.ContentValues();
+                        done.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                        getContentResolver().update(u, done, null, null);
+                    } catch (Throwable ignored) {
                     }
                     path = "下载/" + ImageSaver.ALBUM + "/" + name;
                 } else {
@@ -3120,6 +3130,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private final Runnable burstTick = new Runnable() {
         @Override public void run() {
             if (!burstHeld) return;
+            // 每次到点先复检一遍：切页签、转录像、页面在收尾这三种情况各有各的收口，
+            // 但只要有一条路径漏了 stopBurstQuiet，这里就会在别的页面上继续一张张拍照、
+            // 后台往相册里存。跟 startBurst 用同一套判断，条件一变就地收工不报张数
+            if (currentPage != PAGE_CAM || videoMode || isFinishing() || isDestroyed()) {
+                stopBurstQuiet();
+                return;
+            }
             if (shutter != null && shutter.btnEnabled()) shoot();
             main.postDelayed(this, 850);
         }
@@ -3228,6 +3245,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
         String block = ProjectStore.blockReason(this, cfg);
         if (!block.isEmpty()) {
             tip(block);
+            // 连拍途中工程被锁定/归档（或者进页面时就锁着还长按了快门）：长按循环
+            // 会每 850ms 再进来一次，提示一条条往队列里堆。一路收掉，只弹这一条
+            if (burstHeld) stopBurstQuiet();
             return;
         }
         if (panoMode) {            // 音量键 / 快门点击统一走环拍的下一张

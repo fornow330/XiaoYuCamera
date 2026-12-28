@@ -306,8 +306,12 @@ public class VideoWatermark {
             r.setDataSource(f.getAbsolutePath());
             String dur = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
             String w = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
-            if (dur == null || w == null) return false;
-            return Long.parseLong(dur) > 0;
+            String h = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+            // 宽高也得取：封装头写坏的文件时长照样能读出来，宽或高是 0/null
+            // 时播放器打开就是黑屏（以前只查了宽存在与否，宽为 "0" 会被放过）
+            if (dur == null || w == null || h == null) return false;
+            if (Long.parseLong(dur.trim()) <= 0) return false;
+            return Long.parseLong(w.trim()) > 0 && Long.parseLong(h.trim()) > 0;
         } catch (Throwable t) {
             return false;
         } finally {
