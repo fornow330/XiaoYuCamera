@@ -37,6 +37,8 @@ public class RecordStore {
         public transient String lowText;
         /** 老记录没有 verify 时按字段现算的校验码，算一次就存这儿；改过文字要清空重算 */
         public transient String codeCache;
+        /** codeCache 是按哪一串原文算出来的：原文没变就复用，列表反复绑定同一行不必再算 SHA */
+        public transient String codeRaw;
         public long ts;
         public String project = "";
         public String unit = "";
@@ -261,13 +263,38 @@ public class RecordStore {
                 + "|" + safe(content) + "|" + safe(problem) + "|" + safe(unit);
     }
 
+    /** 时间格式器：SimpleDateFormat 建一次要编译格式串，这里每条记录都要问一次时间文本，
+     *  却又不能共用同一个实例（它不是线程安全的），所以按线程各留一个 */
+    private static final ThreadLocal<java.text.SimpleDateFormat> TSF =
+            new ThreadLocal<java.text.SimpleDateFormat>() {
+                @Override
+                protected java.text.SimpleDateFormat initialValue() {
+                    return new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US);
+                }
+            };
+
     /** 台账时间戳 → 水印上的时间文本（和拍照时同一个格式、同一个 Locale） */
     public static String timeText(long ts) {
         try {
-            return new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US)
-                    .format(new java.util.Date(ts));
+            java.text.SimpleDateFormat f = TSF.get();
+            if (f == null) return "";
+            return f.format(new java.util.Date(ts));
         } catch (Throwable t) {
             return "";
+        }
+    }
+
+    private static final char[] HEX = "0123456789ABCDEF".toCharArray();
+
+    /** 把前 n 个字节按大写两位十六进制拼到 sb 后面。
+     *  以前热路径上用 String.format("%02X")，每次都要新建 Formatter、再解析一遍格式串，
+     *  比直接查表慢几十倍：台账列表一滑、日报/PDF 一整册、加水印页拖动预览，都是逐条在算 */
+    public static void hexInto(StringBuilder sb, byte[] d, int n) {
+        if (sb == null || d == null) return;
+        int m = Math.min(n, d.length);
+        for (int i = 0; i < m; i++) {
+            int b = d[i] & 0xFF;
+            sb.append(HEX[b >> 4]).append(HEX[b & 0x0F]);
         }
     }
 
@@ -468,21 +495,28 @@ public class RecordStore {
         // 台账列表每绑定一行、CSV 每导一条都会问一次校验码。老记录（没存 verify）以前每次
         // 现建一个 SimpleDateFormat 再算一遍 SHA-256，几百条老记录一滑屏就是几百次，
         // 列表明显发涩。同一条记录的文字不变，算出来的码就不变，算一次记住
-        if (r.codeCache != null) return r.codeCache;
-        String c = computeCode(r);
-        r.codeCache = c;
-        return c;
+        return computeCode(r);
     }
 
+    /**
+     * 按记录的当前字段现算校验码（拍照时就是这么算的，见 MainActivity.verifyOf）。
+     * 算之前先看原文串有没有变：台账列表每绑定一行都会问一次「码还一致吗」，
+     * 同一条记录文字没改就不该每次重跑一遍 SHA-256。
+     */
     public static String computeCode(Rec r) {
         if (r == null || r.w <= 0 || r.h <= 0) return "";
         try {
+            String raw = rawText(r.w, r.h, timeText(r.ts),
+                    r.project, r.area, r.content, r.problem, r.unit);
+            if (r.codeCache != null && raw.equals(r.codeRaw)) return r.codeCache;
             byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(
-                    rawText(r.w, r.h, timeText(r.ts), r.project, r.area, r.content, r.problem, r.unit)
-                            .getBytes("UTF-8"));
+                    raw.getBytes("UTF-8"));
             StringBuilder sb = new StringBuilder("#");
-            for (int i = 0; i < 4; i++) sb.append(String.format(java.util.Locale.ROOT, "%02X", d[i]));
-            return sb.toString();
+            hexInto(sb, d, 4);
+            String c = sb.toString();
+            r.codeCache = c;
+            r.codeRaw = raw;
+            return c;
         } catch (Throwable t) {
             return "";
         }
@@ -525,7 +559,7 @@ public class RecordStore {
             byte[] h = java.security.MessageDigest.getInstance("SHA-256")
                     .digest(sb.toString().getBytes(StandardCharsets.UTF_8));
             StringBuilder hex = new StringBuilder("XYW-");
-            for (int i = 0; i < 8; i++) hex.append(String.format(java.util.Locale.ROOT, "%02X", h[i]));
+            hexInto(hex, h, 8);
             return hex.toString();
         } catch (Throwable t) {
             return "";

@@ -1,13 +1,14 @@
 {
-  "versionCode": 554,
-  "versionName": "1.0.554",
-  "notes": "台账查重不再整本解析：以前每次写入记录都要把整本 records.jsonl 读出来比对唯一键，现在只看台账尾部一小段。",
+  "versionCode": 555,
+  "versionName": "1.0.555",
+  "notes": "校验码不再重复计算：同一条记录的原文没变就复用上次算好的码，十六进制拼接改查表，时间格式器按线程复用。",
   "changelog": [
-    "RecordStore.add 的唯一键查重改为只读台账尾部 8KB 原文，不再整本 list+JSON 解析",
-    "撞键（同毫秒同区域同内容）判定仍准确，因为这类记录必然相邻追加在文件末尾",
-    "刚开机拍第一张等缓存未热时，保存这条路径的 IO 从几 MB 降到几 KB"
+    "RecordStore.computeCode 记住按哪串原文算的码，台账列表反复绑定同一行不再重跑 SHA-256",
+    "校验码/整册指纹/公钥指纹的十六进制改用查表拼接，去掉热路径上每次调用的 String.format",
+    "台账时间文本改用按线程复用的 SimpleDateFormat，不再每条记录新建一个",
+    "加水印页刷新预览校验码时按尺寸+文字做记忆，拖动水印不再每帧重算一次 SHA-256"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
-  "size": 1226158,
+  "size": 1226154,
   "date": "2026-12-28"
 }

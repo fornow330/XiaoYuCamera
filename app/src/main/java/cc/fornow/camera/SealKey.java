@@ -156,7 +156,7 @@ public class SealKey {
             byte[] d = java.security.MessageDigest.getInstance("SHA-256")
                     .digest(android.util.Base64.decode(p, android.util.Base64.NO_WRAP));
             StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < 8; i++) sb.append(String.format(Locale.ROOT, "%02X", d[i]));
+            RecordStore.hexInto(sb, d, 8);
             return sb.toString();
         } catch (Throwable t) {
             return "";

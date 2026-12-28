@@ -3018,6 +3018,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /** 相册子目录：只用项目简称，例如「3号楼2层」 */
     /** 画面尺寸 + 水印文字内容做 SHA-256，取前 8 位当校验码 */
+    /** 上一次算过的原文串和它的码：加水印页拖动/改文字时每次刷新预览都要问一次，
+     *  尺寸和文字没变就不该重跑一遍 SHA-256 */
+    private static String vfRaw, vfCode;
+
     private static String verifyOf(int w, int h, String timeText, WmConfig c) {
         try {
             // 必须和 RecordStore.computeCode 逐字一致：那边空字段当空串，这边直接拼会把 null 写成 "null"，
@@ -3026,11 +3030,14 @@ public class MainActivity extends Activity implements LifecycleOwner {
             // 必须是同一串，三处各写一份迟早会漏掉某个字段（以前这里就重复拼过一遍）
             String raw = RecordStore.rawText(w, h, timeText, c.project, c.area,
                     c.content, c.problem, c.unit);
+            if (vfCode != null && raw.equals(vfRaw)) return vfCode;
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
             byte[] d = md.digest(raw.getBytes("UTF-8"));
             StringBuilder sb = new StringBuilder("#");
-            for (int i = 0; i < 4; i++) sb.append(String.format(java.util.Locale.ROOT, "%02X", d[i]));
-            return sb.toString();
+            RecordStore.hexInto(sb, d, 4);
+            vfRaw = raw;
+            vfCode = sb.toString();
+            return vfCode;
         } catch (Throwable t) {
             return "";
         }
