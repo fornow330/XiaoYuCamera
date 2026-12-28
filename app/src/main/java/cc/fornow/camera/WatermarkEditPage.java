@@ -577,7 +577,9 @@ public class WatermarkEditPage extends LinearLayout {
                     active ? UiKit.link() : UiKit.fgSub(), false);
             row.addView(dot, new LayoutParams(d(20), UiKit.WRAP));
 
-            MiniPreview pv = new MiniPreview(ctx, st.template);
+            // 小样要按这套样式自己的配色画：以前一律用版式默认色，列表里看到的色带和
+            // 应用之后照片上印的颜色不是一个色，用户挑「蓝色那套」结果出来是别的配色
+            MiniPreview pv = new MiniPreview(ctx, st.template, paletteCfgOf(st));
             LayoutParams plp = new LayoutParams(d(52), d(34));
             plp.rightMargin = d(10);
             row.addView(pv, plp);
@@ -643,6 +645,16 @@ public class WatermarkEditPage extends LinearLayout {
         }));
 
         list.addView(stylePanel);
+    }
+
+    /** 只为了让 MiniPreview 取到该样式的主色/强调色，不参与排版，别拿去画水印 */
+    private static WmConfig paletteCfgOf(WmStyleStore.Style st) {
+        WmConfig tmp = new WmConfig();
+        tmp.template = st.template;
+        tmp.colorPrimary = st.colorPrimary;
+        tmp.colorAccent = st.colorAccent;
+        tmp.cardAlpha = st.cardAlpha;
+        return tmp;
     }
 
     private String curStyleName(java.util.List<WmStyleStore.Style> styles) {

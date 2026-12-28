@@ -1,12 +1,12 @@
 {
-  "versionCode": 552,
-  "versionName": "1.0.552",
-  "notes": "拖动水印时不再每次新建矩形对象：卡片矩形改由调用方传入复用缓冲；预览取水印位置仍返回独立对象，避免外部拿到的引用被下一次调用改写。",
+  "versionCode": 553,
+  "versionName": "1.0.553",
+  "notes": "样式列表里的小样改按这套样式自己的主色/强调色绘制（此前一律用版式默认色），列表看到的色带与应用后照片上的颜色一致。",
   "changelog": [
-    "Watermark 新增 cardRect(W,H,cfg,out) 重载，结果写进调用方缓冲；拖动水印（一秒几十帧）不再每次分配 RectF",
-    "WmLayerView 命中/拖动命中框改用该重载；修掉裸 null 造成的重载二义"
+    "水印样式方案的列表小样按该样式实际配色渲染，不再一律用版式默认色",
+    "新增 paletteCfgOf 助手，仅用于取样式配色"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1226158,
-  "date": "2026-12-27"
+  "date": "2026-12-28"
 }
