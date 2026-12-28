@@ -1329,7 +1329,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
         taskTip = null;
         taskTipAction = null;
         tipShowing = false;
-        tipQueue.clear();
         io.shutdown();
         bulkExec.shutdownNow();
         updExec.shutdownNow();
@@ -4394,7 +4393,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 f.setLenient(false);
                 Date d = f.parse(s);
                 if (d != null) {
-                    int y = Integer.parseInt(new SimpleDateFormat("yyyy", Locale.US).format(d));
+                    // 四个 pattern 都是「年在前」，直接切前四位，别再 new 一个
+                    // SimpleDateFormat 只为取年：日报/影像册一次排几十上百张照片，
+                    // 旧写法一张最多造 8 个 SDF，低端机上排版能卡半秒
+                    int y = Integer.parseInt(s.substring(0, 4));
                     if (y < 1990 || y > 2100) continue;
                     return d;
                 }
@@ -4414,7 +4416,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
             f.setLenient(false);
             Date d = f.parse(m.group(1) + "_" + m.group(2));
             if (d != null) {
-                int y = Integer.parseInt(new SimpleDateFormat("yyyy", Locale.US).format(d));
+                // 文件名里的 8 位就是 yyyyMMdd，年取前四位就够，不用再排一次 SDF
+                int y = Integer.parseInt(m.group(1).substring(0, 4));
                 if (y >= 1990 && y <= 2100) return d;
             }
         } catch (Throwable ignored) {
@@ -4606,7 +4609,10 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void onUpdateResult(final UpdateChecker.Info info, final boolean manual) {
-        if (isFinishing()) return;
+        // 检查更新跑在后台线程，结果回主线程时页面可能已经销毁（不是 finish，
+        // 是系统回收/流程重建）：只判 isFinishing 会漏，接着 Builder(this).show()
+        // 就是 BadTokenException 闪退
+        if (isFinishing() || isDestroyed()) return;
         android.content.SharedPreferences up = getSharedPreferences("update", MODE_PRIVATE);
         // 清单里 versionName 可能缺（镜像上的老清单只有 versionCode），
         // 以前弹窗标题就成了「发现新版本 」后面空着，看着像出错
@@ -4720,8 +4726,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
      * 全 App 统一提示：取景框顶部居中、透明底、两秒淡出。
      * 原来底部 Toast 会盖住快门，现在一律走这一条。
      */
-    /** 普通提示排队用：同时最多两条（任务提示 + 一条临时提示），多的等着 */
-    private final java.util.ArrayDeque<String> tipQueue = new java.util.ArrayDeque<>();
+    /** 提示是一句顶一句：新提示立刻盖掉上一条，不做排队（队列只进不出，早就是死代码） */
     private boolean tipShowing;
     private int tipBaseTop = -1;
     /** 提示代次：每来一条新提示就 +1，旧的淡出回调看到代次不对就自己作废 */
@@ -4740,7 +4745,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
         if (isFinishing() || isDestroyed()) return;
         // 点开关、切摄像头这类操作反馈要立刻看到，不能等上一条慢慢淡出
-        tipQueue.clear();
         if (tipHide != null) main.removeCallbacks(tipHide);
         tipShowing = false;
         tipGen++;
@@ -4765,16 +4769,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
                         if (gen != tipGen) return;      // 中途被新提示顶掉了，别再隐藏
                         tipShowing = false;
                         if (tipBar != null) tipBar.setVisibility(View.GONE);
-                        drainTipQueue();
                     }).start();
         };
         main.postDelayed(tipHide, 1900);
-    }
-
-    private void drainTipQueue() {
-        if (isFinishing() || isDestroyed() || tipBar == null) return;
-        String next = tipQueue.poll();
-        if (next != null) showTipNow(next);
     }
 
     /** 任务提示占第一行时，普通提示往下让一行 */
