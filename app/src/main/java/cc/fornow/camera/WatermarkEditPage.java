@@ -1324,7 +1324,11 @@ public class WatermarkEditPage extends LinearLayout {
                 hideHistory();
                 if (histHandler == null) histHandler = new android.os.Handler(android.os.Looper.getMainLooper());
                 histHandler.postDelayed(() -> {
-                    if (et.getParent() != null && et.hasFocus()) showHistory(et, key, label);
+                    // 这 140ms 里用户可能切走了页签：输入框还留着焦点，但整页已经不可见，
+                    // 这时重建会把历史浮层弹在一个看不见的页面上，切回来才冒出来、位置还是旧的
+                    if (et.getParent() != null && et.hasFocus() && et.isShown()) {
+                        showHistory(et, key, label);
+                    }
                 }, 140);
             });
             r1.addView(x, new LayoutParams(d(40), UiKit.MATCH));

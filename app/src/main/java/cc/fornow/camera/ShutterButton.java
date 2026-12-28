@@ -75,10 +75,13 @@ public class ShutterButton extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        // 按钮画成灰的（保存中 / 拼图中 / 这一张没应答的 6 秒保护期）时就不再响应触摸：
-        // 以前只改颜色不拦事件，用户看到快门变灰仍然点得下去，还会白按一张
-        if (!enabledState) return false;
-        switch (e.getActionMasked()) {
+        int act = e.getActionMasked();
+        // 按钮画成灰的（保存中 / 拼图中 / 这一张没应答的 6 秒保护期）时不再响应新的按下。
+        // 但只拦 ACTION_DOWN：按下之后才变灰的那一下，抬手/取消必须照常走完清理。
+        // 以前这里整段 return false，抬手事件被吞掉，pressed 和 holdFired 都留着复位不了，
+        // 长按连拍就再也收不住（burstHeld 一直真，每 850ms 继续拍）；快门也会一直画成按下态
+        if (!enabledState && act == MotionEvent.ACTION_DOWN) return false;
+        switch (act) {
             case MotionEvent.ACTION_DOWN:
                 pressed = true;
                 holdFired = false;
@@ -112,6 +115,9 @@ public class ShutterButton extends View {
                     canceled = false;
                     return true;      // 已经滑出去了，这一下作废
                 }
+                // 抬手时按钮已经变灰（这张还在存/拼图/6 秒保护期）：只做上面的状态清理，
+                // 不再补拍一张，不然灰按钮照样能出片
+                if (!enabledState) return true;
                 performClick();
                 return true;
             case MotionEvent.ACTION_CANCEL:
