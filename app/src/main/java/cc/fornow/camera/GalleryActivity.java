@@ -491,8 +491,10 @@ public class GalleryActivity extends Activity {
             final boolean done = ok;
             final Uri u = out;
             runOnUiThread(() -> {
+                // 先关掉「正在排版…」这个不可取消的框再判页面状态：页面已经走了就直接 return，
+                // 框却挂在这个已销毁的 Activity 上，系统会报窗口泄漏，框也永远留在屏幕上
+                try { if (dlg.isShowing()) dlg.dismiss(); } catch (Throwable ignored) { }
                 if (isFinishing() || isDestroyed()) return;
-                if (dlg.isShowing()) dlg.dismiss();
                 toast(m);
                 if (!done || u == null) return;
                 // 一页册子交给甲方留底，这是验收时能逐条对照片的那份
@@ -643,8 +645,8 @@ public class GalleryActivity extends Activity {
             final String m = msg;
             final Uri u = out;
             runOnUiThread(() -> {
+                try { if (dlg.isShowing()) dlg.dismiss(); } catch (Throwable ignored) { }
                 if (isFinishing() || isDestroyed()) return;
-                if (dlg.isShowing()) dlg.dismiss();
                 toast(m);
                 if (u != null) openReport(u);
             });
@@ -923,11 +925,20 @@ public class GalleryActivity extends Activity {
         if (name == null || name.isEmpty()) return false;
         android.database.Cursor c = null;
         try {
+            // 必须限定在本相簿里查：别的目录如果也有同名照片（导进来的、别的相机存的），
+            // 只按文件名查会当成「这张还在」——本相簿里其实已经删了，台账那条永远清不掉
+            String[] proj = new String[]{android.provider.MediaStore.Images.Media._ID};
+            String where;
+            if (Build.VERSION.SDK_INT >= 29) {
+                where = android.provider.MediaStore.Images.Media.DISPLAY_NAME + "=? AND "
+                        + android.provider.MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?";
+            } else {
+                where = android.provider.MediaStore.Images.Media.DISPLAY_NAME + "=? AND "
+                        + android.provider.MediaStore.Images.Media.DATA + " LIKE ?";
+            }
             c = getContentResolver().query(
                     android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    new String[]{android.provider.MediaStore.Images.Media._ID},
-                    android.provider.MediaStore.Images.Media.DISPLAY_NAME + "=?",
-                    new String[]{name}, null);
+                    proj, where, new String[]{name, "%" + ImageSaver.ALBUM + "%"}, null);
             return c != null && c.getCount() > 0;
         } catch (Throwable t) {
             // 查不到就别替用户做主：宁可台账留着（列表里会显示「已删」），也不要错删
