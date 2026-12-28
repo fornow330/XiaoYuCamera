@@ -476,8 +476,20 @@ public class RecordListActivity extends Activity {
         Uri base = Build.VERSION.SDK_INT >= 29
                 ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
                 : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+        // 只按文件名查会把别的目录里的同名照片一起捞回来（两个项目同一秒各拍一张、
+        // 或者微信里存了同名图），点「打开照片」看到的是另一张。限定在本相簿里查
+        String where;
+        String[] args;
+        if (Build.VERSION.SDK_INT >= 29) {
+            where = MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
+                    + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?";
+        } else {
+            where = MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
+                    + MediaStore.MediaColumns.DATA + " LIKE ?";
+        }
+        args = new String[]{name, "%" + ImageSaver.ALBUM + "%"};
         try (Cursor c = cr.query(base, new String[]{MediaStore.MediaColumns._ID},
-                MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[]{name},
+                where, args,
                 MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
             if (c != null && c.moveToFirst()) {
                 return ContentUris.withAppendedId(base, c.getLong(0));
@@ -767,8 +779,10 @@ public class RecordListActivity extends Activity {
             }
             final String m = msg;
             runOnUiThread(() -> {
+                // 先关框再判页面：这个「导出中」框不可取消，页面提前退出时直接 return，
+                // 框就挂在这个已销毁的 Activity 上，系统报窗口泄漏
+                try { if (dlg.isShowing()) dlg.dismiss(); } catch (Throwable ignored) { }
                 if (isFinishing() || isDestroyed()) return;
-                if (dlg.isShowing()) dlg.dismiss();
                 toast(m);
                 load();
             });
