@@ -422,17 +422,20 @@ public class GalleryActivity extends Activity {
                 .show();
     }
 
-    /** 工作记录日报：选今天还是昨天，纯表格一页 A4 */
+    /** 工作记录日报：今天/昨天/近 7 天，纯表格一页 A4（多页自动续） */
     private void pickDayForReport() {
-        String[] items = {"今天", "昨天"};
+        // 「近 7 天」是给补拍/跨天留的口子：现场漏了一天、第二天才补上，
+        // 只出「今天」的话，前一天那批照片永远进不了同一本册子
+        String[] items = {"今天", "昨天", "近 7 天（含今天）"};
         new AlertDialog.Builder(this)
                 .setTitle("生成工作记录日报")
                 .setItems(items, (d, which) -> {
                     // 昨天按日历回退整天取，不再「今天 0 点 - 24 小时」：
                     // 时区带夏令时那天只有 23 或 25 小时，减固定 24 小时会把区间错开一小时
-                    long dayStart = UiKit.dayStart(which == 1 ? 1 : 0);
-                    // 区间的右端取下一天的 0 点减 1 毫秒：用日历推下一天，夏令时那天 23/25 小时也不会串天
-                    genDaily(dayStart, UiKit.dayStart(which == 1 ? 0 : -1) - 1L);
+                    long dayStart = which == 2 ? UiKit.dayStart(6) : UiKit.dayStart(which);
+                    // 区间的右端取下一天的 0 点减 1 毫秒（dayStart(-1) 就是明天 0 点）：
+                    // 用日历推下一天，夏令时那天 23/25 小时也不会串天
+                    genDaily(dayStart, UiKit.dayStart(-1) - 1L);
                 })
                 .setNegativeButton("取消", null)
                 .show();

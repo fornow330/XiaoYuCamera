@@ -56,8 +56,14 @@ public class DailyReport {
         try {
         Paint p = new PdfHolder.P();
         SimpleDateFormat dateFmt = new SimpleDateFormat("yyyy年MM月dd日 EEEE", Locale.CHINA);
+        SimpleDateFormat shortDay = new SimpleDateFormat("yyyy年MM月dd日", Locale.CHINA);
+        SimpleDateFormat fileDay = new SimpleDateFormat("yyyyMMdd", Locale.US);
         SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss", Locale.CHINA);
-        String day = dateFmt.format(new Date(fromTs));
+        // 区间可能跨天（补拍漏拍到第二天，或者直接按「近 7 天」出册）：只写 from 那一天的话，
+        // 册子里明明摆着两天的记录，标题只标一天，甲方照着日期核对就对不上
+        String day = shortDay.format(new Date(fromTs)).equals(shortDay.format(new Date(toTs)))
+                ? dateFmt.format(new Date(fromTs))
+                : shortDay.format(new Date(fromTs)) + " 至 " + shortDay.format(new Date(toTs));
 
         // 页眉的项目/单位要跟这一天的记录对得上：换过项目后，当前配置里的项目名
         // 可能已经是别人的工地，日报印上去就跟照片上的字不一致了。
@@ -161,7 +167,9 @@ public class DailyReport {
                     // ⚠ 表示这条台账文字被改过，码还是拍照时的原码
                     codeTxt = "⚠" + codeTxt;
                 }
-                c.drawText(codeTxt, xs[6], y, p);
+                // 校验码这列很窄（右边只剩几毫米页边）：老台账里被手工改过的 verify 可能有十几个字符，
+                // 直接画会压到页边甚至画到纸外；和 PdfReport 那一页一样按列宽截断
+                c.drawText(ellipsis(codeTxt, RIGHT - xs[6] - 2, p), xs[6], y, p);
 
                 p.setColor(0xFFEFF1F4);
                 c.drawRect(LEFT, y + 6, RIGHT, y + 7, p);
@@ -194,8 +202,12 @@ public class DailyReport {
 
         res.pages = pdf.pages();
         res.print = print;
-        String name = "工作记录日报_" + new SimpleDateFormat("yyyyMMdd", Locale.US)
-                .format(new Date(fromTs)) + ".pdf";
+        // 文件名跟着标题走：跨天区间把两端都写上，否则「工作记录日报_20261225.pdf」里躺着
+        // 24、25 两天的记录，事后按文件名找册子会漏
+        String fromTag = fileDay.format(new Date(fromTs));
+        String toTag = fileDay.format(new Date(toTs));
+        String name = "工作记录日报_" + fromTag
+                + (fromTag.equals(toTag) ? "" : "_" + toTag) + ".pdf";
         res.uri = pdf.write(ctx, name);
         res.file = pdf.file;
         return res;
