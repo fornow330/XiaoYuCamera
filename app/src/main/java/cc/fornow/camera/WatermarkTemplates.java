@@ -361,6 +361,16 @@ public class WatermarkTemplates {
 
     /* ---------------- 尺寸 ---------------- */
 
+    /**
+     * 大字号的真实行高系数。draw 里 y 往上推的是 (descent - ascent)，
+     * 而 Android 默认字体这个值约等于字号的 1.16 倍（ascent 0.927 + descent 0.244，
+     * 等宽字体也在 1.15 上下）。measure 以前直接拿字号当行高，每种版式都少算了
+     * 1~4%，累积下来卡片底边比文字紧一圈，字号越大越容易贴着卡边。
+     */
+    private static final float LH = 1.16f;
+    private static final float LH10 = 0.10f * LH;
+    private static final float LH15 = 0.15f * LH;
+
     public static Watermark.Metrics measure(float W, float H, WmConfig cfg) {
         Watermark.Metrics m = new Watermark.Metrics();
         float cs = Math.max(30f, baseOf(W, H) * cfg.widthRatio);
@@ -373,28 +383,31 @@ public class WatermarkTemplates {
             case WmConfig.TPL_CLOCK: {
                 // 第三行不印时不留那一行高（否则卡片底部白空，像字体没对齐）
                 float h3 = clockHasLine3(cfg) ? 0.055f * 1.6f : 0f;
-                m.totalH = cs * (0.02f + 0.15f + 0.055f * 1.45f + h3 + 0.055f * 1.1f + 0.02f);
+                m.totalH = cs * (0.02f + LH15 + 0.055f * 1.45f + h3 + 0.055f * 1.1f + 0.02f);
                 break;
             }
             case WmConfig.TPL_ATTENDANCE: {
+                // 地点那一行（连「行前偏移」）完全跟开关走：draw 里 showLoc=false 时
+                // 两次 y += 都不执行，而这里以前恒留了一次 0.055*1.7，
+                // 关掉「地点」栏之后卡片底下就白空一条大缝
                 float hl = attendLocRow(cfg) ? 0.055f * 1.7f : 0f;
-                m.totalH = cs * (0.02f + 0.10f + 0.055f * 0.55f + hl
-                        + 0.055f * 1.7f + 0.042f * 1.1f + 0.022f);
+                m.totalH = cs * (0.02f + LH10 + 0.055f * 0.55f + hl + hl
+                        + 0.042f * 1.1f + 0.022f);
                 break;
             }
             case WmConfig.TPL_CUSTOM: {
                 float hl = hasLocLine(cfg) ? 0.050f * 1.7f : 0f;
-                m.totalH = cs * (0.02f + 0.075f + 0.052f * 0.75f + hl + 0.050f * 1.1f + 0.02f);
+                m.totalH = cs * (0.02f + 0.075f * LH + 0.052f * 0.75f + hl + 0.050f * 1.1f + 0.02f);
                 break;
             }
             case WmConfig.TPL_DUTY: {
                 float hl = hasLocLine(cfg) ? 0.052f * 1.75f : 0f;
-                m.totalH = cs * (0.105f + 0.012f + 0.052f + 0.052f * 0.75f
+                m.totalH = cs * (0.105f + 0.012f + 0.052f * LH + 0.052f * 0.75f
                         + hl + 0.052f * 1.1f + 0.018f);
                 break;
             }
             case WmConfig.TPL_STOPWATCH:
-                m.totalH = cs * (0.018f + 0.10f + 0.05f * 0.7f + 0.05f * 1.8f + 0.048f * 1.1f + 0.02f);
+                m.totalH = cs * (0.018f + LH10 + 0.05f * 0.7f + 0.05f * 1.8f + 0.048f * 1.1f + 0.02f);
                 break;
             case WmConfig.TPL_BANNER:
                 m.totalW = cs * 1.10f;
@@ -402,7 +415,7 @@ public class WatermarkTemplates {
                 break;
             case WmConfig.TPL_MINIMAL:
                 m.totalW = cs * 0.78f;
-                m.totalH = cs * (0.02f + 0.13f + 0.048f * 1.0f + 0.045f * 1.2f + 0.02f);
+                m.totalH = cs * (0.02f + 0.13f * LH + 0.048f * 1.0f + 0.045f * 1.2f + 0.02f);
                 break;
             case WmConfig.TPL_BADGE:
                 m.totalW = cs * 0.86f;
