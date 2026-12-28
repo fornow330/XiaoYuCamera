@@ -693,6 +693,9 @@ public class VideoWatermark {
         // ---------- 搬运音频 ----------
         if (aFmt != null && muxStarted && aTrackOut >= 0) {
             ByteBuffer aBuf = ByteBuffer.allocate(256 * 1024);
+            // BufferInfo 在循环外复用：以前每个音频样本 new 一个，一小时的视频
+            // 就是十几万个小对象全压在 GC 上，搬运音轨那一段会明显拖慢
+            MediaCodec.BufferInfo ai = new MediaCodec.BufferInfo();
             long aFirstPts = -1;   // 音轨自己的起点，视频那边没有基准时兜底用
             // 音轨要按「视频第一帧的时间戳」平移，不能各自归零：很多机型录出来的
             // 音频比视频早几十到几百毫秒（录音先起、首帧还没来），两边各减自己的首时间戳，
@@ -701,7 +704,6 @@ public class VideoWatermark {
             while (true) {
                 int size = aEx.readSampleData(aBuf, 0);
                 if (size < 0) break;
-                MediaCodec.BufferInfo ai = new MediaCodec.BufferInfo();
                 ai.offset = 0;
                 ai.size = size;
                 long ap = aEx.getSampleTime();
@@ -934,16 +936,34 @@ public class VideoWatermark {
         }
         try {
             ContentValues v = new ContentValues();
-            v.put(MediaStore.MediaColumns.DISPLAY_NAME, "原视频_" + stamp + ".mp4");
+            String oriName = "原视频_" + stamp + ".mp4";
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, oriName);
             v.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+            String sub = albumSubDir(cfg);
             if (Build.VERSION.SDK_INT >= 29) {
                 // 跟封面图、跟视频产物放同一个文件夹（以前这里写死「小羽水印相机」，
                 // 按项目建了子目录的用户会在根目录里翻原视频，封面却在项目子目录）
-                String sub = albumSubDir(cfg);
                 v.put(MediaStore.MediaColumns.RELATIVE_PATH,
                         Environment.DIRECTORY_PICTURES + "/小羽水印相机"
                                 + (sub.isEmpty() ? "" : "/" + sub));
                 v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            } else {
+                // Android 9 及以下往 MediaStore 插视频必须给 _data：少了这一列，
+                // 不少 ROM 直接插不进去（返回 null 或报列不存在），这条兜底就只剩
+                // 一张封面图，原视频悄悄没了；顺带把同名文件让开，别覆盖上一次的
+                File dir = new File(Environment.getExternalStoragePublicDirectory(
+                        Environment.DIRECTORY_PICTURES),
+                        "小羽水印相机" + (sub.isEmpty() ? "" : "/" + sub));
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                File dst = new File(dir, oriName);
+                int dup = 2;
+                while (dst.exists()) {
+                    dst = new File(dir, "原视频_" + stamp + "_" + dup + ".mp4");
+                    dup++;
+                }
+                v.put(MediaStore.MediaColumns.DATA, dst.getAbsolutePath());
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, dst.getName());
             }
             ContentResolver cr = ctx.getContentResolver();
             Uri out = cr.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);

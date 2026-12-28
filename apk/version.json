@@ -1,8 +1,8 @@
 {
-  "versionCode": 561,
-  "versionName": "1.0.561",
-  "notes": "修复：日报册子的标题、文件名以前只取区间起点那一天，跨天出册时标题和内容对不上；日报表里的校验码列没按列宽截断，老台账里被手工改长的码会画到页边外。新增：日报可选「近 7 天（含今天）」，现场补拍跨天也能排进同一本册子。",
-  "changelog": "561: 日报标题/文件名按真实区间标注；校验码列按列宽截断；日报新增近 7 天范围",
+  "versionCode": 562,
+  "versionName": "1.0.562",
+  "notes": "修复：老系统（Android 9 及以下）视频加水印失败时的兜底「原视频另存」以前插 MediaStore 没给 _data，很多 ROM 直接插不进去，那一趟只剩封面图、原视频悄悄没了；现在补 _data 并预建子目录、同名不覆盖。性能：搬运音轨的 BufferInfo 移到循环外复用，一小时视频少十几万临时对象。",
+  "changelog": "562: 老系统视频兜底补 _data 与子目录；音轨搬运零分配",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1226158,
   "date": "2026-12-28"
