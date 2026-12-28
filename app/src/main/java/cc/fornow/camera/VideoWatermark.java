@@ -240,7 +240,8 @@ public class VideoWatermark {
     }
 
     /** 只保留视频轨重新封装一遍：某些播放器是被坏掉的音轨描述卡住的 */
-    private static File remuxVideoOnly(File src) {
+    /** 只留视频轨重新封装一份（成品打不开时先摘音轨再试，包内共用） */
+    static File remuxVideoOnly(File src) {
         MediaExtractor ex = new MediaExtractor();
         MediaMuxer mx = null;
         File dst = new File(src.getParentFile(), "wm_novo_" + src.getName());

@@ -359,11 +359,12 @@ public class VideoWatermarkGlCpu {
                 // 跟主路径一样：音轨按视频首帧时间戳平移，不能自己归零，
                 // 否则音轨比视频早录的那段差值丢掉，成片音画差半拍
                 long aAlign = basePts;
-                boolean any = false;
+                // BufferInfo 在循环外复用：一小时视频十几个音频样本/秒，
+                // 每个样本 new 一个对象全压在 GC 上（主路径同一处已这么改过）
+                MediaCodec.BufferInfo ai = new MediaCodec.BufferInfo();
                 while (true) {
                     int size = aEx.readSampleData(aBuf, 0);
                     if (size < 0) break;
-                    MediaCodec.BufferInfo ai = new MediaCodec.BufferInfo();
                     ai.offset = 0;
                     ai.size = size;
                     long ap = aEx.getSampleTime();
@@ -376,11 +377,12 @@ public class VideoWatermarkGlCpu {
                     ai.flags = (aEx.getSampleFlags() & 1) != 0
                             ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0;
                     mux.writeSampleData(aOut, aBuf, ai);
-                    any = true;
                     aEx.advance();
                 }
-                // 一条样本都没有的音轨会让 mp4 结构不完整，宁可只留视频轨
-                if (!any) throw new Exception("音轨里没有样本");
+                // 一条样本都没读到：以前这里直接抛异常，画面明明是好的，
+                // 整条视频却被判「处理失败」（主路径 539 起就改成「空音轨不认、
+                // 不拖累画面」，备用路径漏了这一步）。这里不再抛，交给下面的
+                // 「封完打不开就先摘音轨再试」兜底
             }
 
             mux.stop();
@@ -388,9 +390,21 @@ public class VideoWatermarkGlCpu {
             mux = null;
             done.release();
             // 备用路径以前不做自检：封装器出问题收出来的坏文件照样报「成功」塞进相册。
-            // 打不开就在这儿抛出去，让 run() 继续走到「另存原视频」那条保底路上，如实告诉用户
+            // 打不开就先摘掉音轨再试一次（空音轨/音频描述不合法会让播放器整体拒绝），
+            // 还打不开才抛出去，让 run() 走到「另存原视频」那条保底路上，如实告诉用户
             if (!VideoWatermark.playable(cacheFile)) {
-                throw new Exception("这段视频封出来打不开");
+                File noAudio = VideoWatermark.remuxVideoOnly(cacheFile);
+                if (noAudio != null && VideoWatermark.playable(noAudio)) {
+                    File old = cacheFile;
+                    cacheFile = noAudio;
+                    // 带坏音轨的那份原封装件立刻删掉：引用换到 noAudio 之后
+                    // finally 就只能删到新文件，几百兆残片会一直躺在缓存里
+                    //noinspection ResultOfMethodCallIgnored
+                    old.delete();
+                } else {
+                    if (noAudio != null) noAudio.delete();
+                    throw new Exception("这段视频封出来打不开");
+                }
             }
 
             // 用这段视频的拍摄时刻命名，并按项目分子目录，跟照片存在同一个文件夹

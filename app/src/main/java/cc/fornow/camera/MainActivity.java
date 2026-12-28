@@ -2091,7 +2091,11 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 long ms = System.currentTimeMillis() - recStartAt;
                 long sec = ms / 1000;
                 long tenth = (ms % 1000) / 100;
-                String txt = "● 录制中 " + (sec / 60) + ":" + String.format(Locale.US, "%02d", sec % 60)
+                long mm = sec / 60;
+                long ss = sec % 60;
+                // 每 100ms 刷一屏计时：这里再用 String.format 就等于每秒造 10 个
+                // Formatter，录一段十分钟的小视频能堆出上千个临时对象，手写补零即可
+                String txt = "● 录制中 " + mm + ":" + (ss < 10 ? "0" : "") + ss
                         + "." + tenth
                         + (recWarnOn ? "  ·  30 秒后自动结束" : "  ·  再按方块结束");
                 if (tipHide != null) main.removeCallbacks(tipHide);
