@@ -321,6 +321,29 @@ public class ImageSaver {
         return null;
     }
 
+    /**
+     * 从相片路径里取出「项目」这一层目录名。
+     * Pictures/小羽水印相机/项目A/xxx.jpg → 项目A；直接放在根目录 → 空串。
+     * 照片按项目分子目录存，相簿里全混在一起时按项目筛要靠它。
+     */
+    public static String subOf(String path) {
+        if (path == null || path.isEmpty()) return "";
+        String p = path.replace('\\', '/');
+        // 必须按整段目录名匹配：只找 "/小羽水印相机" 会把 "小羽水印相机备份/项目A" 也当成我们的相簿，
+        // 取出来是「备份」这种假项目名
+        int at = p.indexOf("/" + ALBUM + "/");
+        if (at < 0) return "";
+        String rest = p.substring(at + 1 + ALBUM.length());
+        if (rest.startsWith("/")) rest = rest.substring(1);
+        if (rest.isEmpty()) return "";
+        int slash = rest.indexOf('/');
+        // 没有下一层斜杠说明这段就是文件名（老系统 DATA 列是整段绝对路径，末段是名字）
+        if (slash < 0) return "";
+        String sub = rest.substring(0, slash);
+        if (sub.contains(".")) return "";
+        return sub;
+    }
+
     /** 回查这张图在相册里的真实文件名（万一系统还是改了名，就用它，别让台账记错） */
     public static String displayNameOf(Context ctx, Uri uri) {
         if (uri == null) return null;

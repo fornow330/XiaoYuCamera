@@ -22,6 +22,21 @@ public class AlbumDirNameTest {
     }
 
     @Test
+    public void subOfTakesProjectLevelDir() {
+        // 29+ 的相对路径、老系统的整段绝对路径，都要能取出「项目」这一层
+        assertEquals("项目A", ImageSaver.subOf("Pictures/小羽水印相机/项目A/小羽水印_1.jpg"));
+        assertEquals("项目A", ImageSaver.subOf(
+                "/storage/emulated/0/Pictures/小羽水印相机/项目A/小羽水印_1.jpg"));
+        // 直接放在相簿根目录：没有项目
+        assertEquals("", ImageSaver.subOf("Pictures/小羽水印相机/小羽水印_1.jpg"));
+        // 前缀相近的别的目录不该被当成我们的相簿
+        assertEquals("", ImageSaver.subOf("Pictures/小羽水印相机备份/项目A/小羽水印_1.jpg"));
+        assertEquals("", ImageSaver.subOf(null));
+        // 末段就是文件名时不算目录
+        assertEquals("", ImageSaver.subOf("Pictures/小羽水印相机/x.jpg"));
+    }
+
+    @Test
     public void stripsIllegalCharsAndWhitespace() {
         assertEquals("3号楼2层", UiKit.albumDirName(" 3号楼/2层\n", 14));
         // 文件系统非法字符与制表符一个都不能留

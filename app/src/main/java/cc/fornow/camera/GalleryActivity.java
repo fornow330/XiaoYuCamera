@@ -137,6 +137,12 @@ public class GalleryActivity extends Activity {
         report.setOnClickListener(v -> pickForReport());
         head.addView(report);
 
+        // 标题：点一下按项目筛（相簿里各项目的照片是混着排的）
+        titleView.setOnClickListener(v -> {
+            if (selectMode) return;   // 多选时标题是「已选 N 张」，别拿它去切项目
+            pickSubFilter();
+        });
+
         selBtn = UiKit.text(this, "选择", 13, UiKit.link(), false);
         selBtn.setPadding(d(10), d(4), d(2), d(4));
         selBtn.setOnClickListener(v -> setSelectMode(!selectMode));
@@ -269,10 +275,12 @@ public class GalleryActivity extends Activity {
         if (!sDirty && !items.isEmpty() && now - lastReloadMs < 1200L) return;
         sDirty = false;
         lastReloadMs = now;
+        final String wantSub = subFilter;   // 后台线程别再读 UI 线程的字段
         loader.execute(() -> {
             final List<Uri> li = new ArrayList<>();
             final List<String> nm = new ArrayList<>();
             final List<Long> tm = new ArrayList<>();
+            final java.util.LinkedHashSet<String> dirs = new java.util.LinkedHashSet<>();
             Cursor c = null;
             boolean scanned = false;
             try {
@@ -297,6 +305,12 @@ public class GalleryActivity extends Activity {
                         // 少判一次只会多列一张，错判成「不在」照片就直接消失了
                         String path = c.getString(1);
                         if (path != null && !path.isEmpty() && !ImageSaver.inOurAlbum(path)) continue;
+                        // 先把这一行属于哪个项目记下来（哪怕下面会被筛掉）：
+                        // 项目名单要一直是「相簿里有哪些项目」的完整清单，否则切到项目A以后
+                        // 就再也切不回来了
+                        String sub = ImageSaver.subOf(path);
+                        if (!sub.isEmpty()) dirs.add(sub);
+                        if (wantSub != null && !wantSub.equals(sub)) continue;
                         long id = c.getLong(0);
                         li.add(ContentUris.withAppendedId(q, id));
                         String n = c.getString(2);
@@ -332,6 +346,8 @@ public class GalleryActivity extends Activity {
                     }
                     return;
                 }
+                subDirs.clear();
+                subDirs.addAll(dirs);
                 applyData(li, nm, tm);
             });
         });
@@ -352,7 +368,9 @@ public class GalleryActivity extends Activity {
                 failed.clear();
                 adapter.notifyDataSetChanged();
             }
-            empty.setText(items.isEmpty() ? "还没有拍过照片，在相机页拍一张就行" : "");
+            empty.setText(items.isEmpty()
+                ? (subFilter == null ? "还没有拍过照片，在相机页拍一张就行"
+                : "「" + subFilter + "」还没有照片；再点标题可以切回全部") : "");
             empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
             updateSelTitle();
             return;
@@ -867,13 +885,44 @@ public class GalleryActivity extends Activity {
         }
     }
 
+    /** 标题点击：按项目（子目录）筛。只有一个项目目录时不必弹 */
+    private void pickSubFilter() {
+        final java.util.List<String> names = new ArrayList<>();
+        names.add("全部照片");
+        names.addAll(subDirs);
+        if (names.size() <= 1) {
+            toast("照片都在相簿根目录，没有分项目的");
+            return;
+        }
+        int checked = 0;
+        if (subFilter != null) {
+            int at = names.indexOf(subFilter);
+            if (at > 0) checked = at;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("按项目筛选")
+                .setSingleChoiceItems(names.toArray(new String[0]), checked, (d, which) -> {
+                    // 选中的项目在这期间可能已经被删光了：那就退回全部，
+                    // 否则会停在一个不存在的项目上、列表永远是空的
+                    if (which > 0 && !subDirs.contains(names.get(which))) which = 0;
+                    subFilter = which == 0 ? null : names.get(which);
+                    d.dismiss();
+                    sDirty = true;
+                    lastReloadMs = 0;
+                    reload();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     private void updateSelTitle() {
         if (selectMode) {
             titleView.setText(sel.isEmpty() ? "选择照片" : "已选 " + sel.size() + " 张");
             delBtn.setText(sel.isEmpty() ? "删除" : "删除(" + sel.size() + ")");
             if (shareBtn != null) shareBtn.setText(sel.isEmpty() ? "分享" : "分享(" + sel.size() + ")");
         } else {
-            titleView.setText(items.size() == 0 ? "我的照片" : "我的照片 " + items.size());
+            String t = subFilter == null ? "我的照片" : subFilter;
+            titleView.setText(items.size() == 0 ? t : t + " " + items.size());
         }
     }
 
@@ -1162,6 +1211,11 @@ public class GalleryActivity extends Activity {
             return iv;
         }
     }
+
+    /** 当前按哪个项目（子目录）筛；null = 全部。相簿里照片按项目分子目录，混着显示要滑很久 */
+    private String subFilter;
+    /** 相簿里现有的项目目录名（标题点击时可选），每次重扫顺手重建 */
+    private final java.util.LinkedHashSet<String> subDirs = new java.util.LinkedHashSet<>();
 
     private android.util.Size thumbSize;
 
