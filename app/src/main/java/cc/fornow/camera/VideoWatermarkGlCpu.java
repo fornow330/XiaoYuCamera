@@ -359,6 +359,10 @@ public class VideoWatermarkGlCpu {
                 // 跟主路径一样：音轨按视频首帧时间戳平移，不能自己归零，
                 // 否则音轨比视频早录的那段差值丢掉，成片音画差半拍
                 long aAlign = basePts;
+                // 时间戳必须严格递增（MediaMuxer 遇重复/倒退样本直接抛 IllegalArgumentException，
+                // 整段白转）：机型自带重复 pts、加上「早于视频的一截裁成 0」后连着好几个 0，
+                // 都在这里顺序往后顶 1ms。主路径同一处也是这么处理的
+                long aLast = -1;
                 // BufferInfo 在循环外复用：一小时视频十几个音频样本/秒，
                 // 每个样本 new 一个对象全压在 GC 上（主路径同一处已这么改过）
                 MediaCodec.BufferInfo ai = new MediaCodec.BufferInfo();
@@ -372,6 +376,8 @@ public class VideoWatermarkGlCpu {
                     if (aAlign < 0) aAlign = aFirst;
                     ap -= aAlign;
                     if (ap < 0) ap = 0;
+                    if (ap <= aLast) ap = aLast + 1_000;
+                    aLast = ap;
                     ai.presentationTimeUs = ap;
                     // extractor 的 SAMPLE_FLAG_* 不能直接当编码器 flags 用，只保留「关键帧」这一位
                     ai.flags = (aEx.getSampleFlags() & 1) != 0

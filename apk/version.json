@@ -1,11 +1,10 @@
 {
-  "versionCode": 587,
-  "versionName": "1.0.587",
-  "notes": "报告页长内容折行显示，不再被截成半句",
+  "versionCode": 588,
+  "versionName": "1.0.588",
+  "notes": "视频加水印音轨时间戳防重复崩溃（主路径+GL 备用路径）",
   "changelog": [
-    "影像记录 PDF 每页的施工区域/施工内容/检查问题：一行放不下就折到第二行（行距 12.5），两行还装不完才收省略号，长句不再只印前半句",
-    "字段行距从 20 收到 18、起始上移到 656，给折行留出空间；页脚页码位置不变",
-    "台账被改过的那一页只画一行字段，把纵向空间让给红字提示，避免和页脚挤在一起"
+    "视频加水印搬运原音轨时，时间戳强制严格递增：机型自带重复 pts、或比视频早的一截被裁成 0 后连着多个 0，都会让 MediaMuxer 抛 IllegalArgumentException、整段视频白转，现在统一往后顶 1ms",
+    "主路径与 GL 备用路径同时修（备用路径原来也有同样问题）"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1230254,
