@@ -52,6 +52,32 @@ public class GalleryActivity extends Activity {
             return Math.max(1, b.getByteCount() / 1024);
         }
     };
+    /**
+     * 缩略图缓存不是线程安全的：LruCache 底下是 accessOrder=true 的 LinkedHashMap，
+     * getView 在主线程 get（会挪动访问序）、pool 的三条线程在后台 put（插入并淘汰）、
+     * 系统内存吃紧时 onTrimMemory 又要 evictAll。几处同时改同一条链表，轻则淘汰算错、
+     * 重则链表结构坏掉。所有访问统一走 cacheGet/cachePut/cacheClear 这三个方法，加同一把锁。
+     */
+    private final Object cacheLock = new Object();
+
+    private Bitmap cacheGet(String key) {
+        synchronized (cacheLock) {
+            return cache.get(key);
+        }
+    }
+
+    private void cachePut(String key, Bitmap b) {
+        synchronized (cacheLock) {
+            cache.put(key, b);
+        }
+    }
+
+    private void cacheClear() {
+        synchronized (cacheLock) {
+            cache.evictAll();
+        }
+    }
+
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
     /** 列表查询单独一条线程，免得缩略图排一长队时把刷新压到最后 */
     private final ExecutorService loader = Executors.newSingleThreadExecutor();
@@ -185,7 +211,7 @@ public class GalleryActivity extends Activity {
         pool.shutdownNow();
         loader.shutdownNow();
         genExec.shutdownNow();
-        cache.evictAll();
+        cacheClear();
         super.onDestroy();
     }
 
@@ -194,7 +220,7 @@ public class GalleryActivity extends Activity {
         super.onTrimMemory(level);
         // 系统吃紧时先把缩略图让出去，回到前台再按需重解码，比整个进程被回收强
         if (level >= TRIM_MEMORY_RUNNING_LOW) {
-            if (cache != null) cache.evictAll();
+            cacheClear();
             if (pending != null) pending.clear();
             if (failed != null) failed.clear();
         }
@@ -203,7 +229,7 @@ public class GalleryActivity extends Activity {
     @Override
     public void onLowMemory() {
         super.onLowMemory();
-        if (cache != null) cache.evictAll();
+        cacheClear();
     }
 
     @Override
@@ -402,7 +428,7 @@ public class GalleryActivity extends Activity {
         final boolean[] sel = new boolean[max];
         String[] names = new String[max];
         for (int i = 0; i < max; i++) {
-            names[i] = (i + 1) + ". " + nameOf(items.get(i));
+            names[i] = (i + 1) + ". " + nameFor(items.get(i));
             sel[i] = i < 20;
         }
         new AlertDialog.Builder(this)
@@ -675,6 +701,21 @@ public class GalleryActivity extends Activity {
     }
 
     /** 真实文件名：列表里已带出来，查一次缓存就够，别再逐张查库 */
+    /**
+     * 按 uri 取文件名：优先用列表里已经查好的那一份（items 与 names 是平行表）。
+     * 以前「手动挑选」「多选删除」「删单张」都在主线程逐张调 nameOf（每张一次跨进程查询），
+     * 挑 40 张、删 30 张都要卡一下。列表里没有（理论不会）才回查一次。
+     */
+    private String nameFor(Uri u) {
+        if (u == null) return "";
+        int at = items.indexOf(u);
+        if (at >= 0 && at < names.size()) {
+            String n = names.get(at);
+            if (n != null && !n.isEmpty()) return n;
+        }
+        return nameOf(u);
+    }
+
     private String nameOf(Uri u) {
         int idx = items.indexOf(u);
         if (idx >= 0 && idx < names.size()) {
@@ -765,7 +806,7 @@ public class GalleryActivity extends Activity {
             Uri u = Uri.parse(key);
             if (items.contains(u)) {
                 picked.add(u);
-                pnames.add(nameOf(u));
+                pnames.add(nameFor(u));
             }
         }
         if (picked.isEmpty()) {
@@ -837,7 +878,7 @@ public class GalleryActivity extends Activity {
                     // 单张也一样：Android 11 起不是本应用创建的照片，直接 delete 会被系统拦下
                     if (Build.VERSION.SDK_INT >= 30) {
                         pendingDelNames.clear();
-                        pendingDelNames.add(nameOf(uri));
+                        pendingDelNames.add(nameFor(uri));
                         try {
                             java.util.List<Uri> one = new java.util.ArrayList<>();
                             one.add(uri);
@@ -849,7 +890,7 @@ public class GalleryActivity extends Activity {
                         } catch (Throwable ignored) {
                         }
                     }
-                    final String nm = nameOf(uri);
+                    final String nm = nameFor(uri);
                     // 以前删除在主线程做跨进程调用，接着立刻 reload——删的动作还没落地，
                     // 查回来的列表里这张还在，看着就是「删了又出现」
                     pool.execute(() -> {
@@ -1055,7 +1096,7 @@ public class GalleryActivity extends Activity {
                 iv.setForeground(null);
             }
             iv.setTag(key);
-            Bitmap b = cache.get(key);
+            Bitmap b = cacheGet(key);
             if (b != null) {
                 iv.setImageBitmap(b);
             } else if (failed.contains(key)) {
@@ -1073,7 +1114,7 @@ public class GalleryActivity extends Activity {
                                 failed.add(key);
                                 return;
                             }
-                            cache.put(key, t);
+                            cachePut(key, t);
                             runOnUiThread(() -> {
                                 if (isFinishing() || isDestroyed()) return;
                                 if (key.equals(String.valueOf(target.getTag()))) {
