@@ -281,34 +281,38 @@ public class PdfReport {
                 c2.drawText("照片读取失败", box.centerX() - 30, box.centerY(), p);
             }
 
-            int ty = 664;
+            // 台账文字被改过的那一页还要在下面加两行红字说明，纵向空间得留出来：
+            // 这种页字段只画一行，把位置让给「这条被改过」的提示
+            boolean tightPage = rec != null && !RecordStore.consistent(rec);
+            int maxLines = tightPage ? 1 : 2;
+            int ty = 656;
             p.setTextSize(10.5f);
-            row(c2, p, "拍摄时间", rec != null && rec.ts > 0
+            // 施工内容、检查问题这类现场描述常有五六十字（「3层东侧局部空鼓，裂缝宽 2mm，
+            // 已通知班组整改」），以前一行画满就截成「…」，后半句甲方在册子上根本看不到。
+            // 现在放不下就折到第二行（行距 12.5），两行还装不完才收省略号
+            ty = valueRow(c2, p, "拍摄时间", rec != null && rec.ts > 0
                     ? stamp.format(new Date(rec.ts))
-                    : (takenAt.get(i) == null ? stamp(ctx, uris.get(i)) : takenAt.get(i)), ty, 595 - 112);
-            ty += 20;
-            row(c2, p, "施工区域", rArea, ty, 595 - 112);
-            ty += 20;
-            row(c2, p, "施工内容", rContent, ty, 595 - 112);
-            ty += 20;
-            row(c2, p, "检查问题", rProblem, ty, 595 - 112);
+                    : (takenAt.get(i) == null ? stamp(ctx, uris.get(i)) : takenAt.get(i)),
+                    ty, 595 - 112, 1);
+            ty = valueRow(c2, p, "施工区域", rArea, ty, 595 - 112, maxLines);
+            ty = valueRow(c2, p, "施工内容", rContent, ty, 595 - 112, maxLines);
+            ty = valueRow(c2, p, "检查问题", rProblem, ty, 595 - 112, maxLines);
             // 老记录（旧版本拍的、别处补进来的）没存下码，但宽高+时间+五个字段还能当场重算。
             // 只认 rec.verify 的话这些页干脆不印码，甲方拿册子去照片上对就对不上
             String codeTxt = rec == null ? "" : RecordStore.code(rec).trim();
             if (!codeTxt.isEmpty()) {
-                ty += 20;
-                row(c2, p, "校验码", codeTxt, ty, 595 - 112);
+                ty = valueRow(c2, p, "校验码", codeTxt, ty, 595 - 112, 1);
             }
             // 台账文字在拍完之后被改过的：这一页印的是「改过的文字 + 照片上原来的码」，
             // 甲方拿着册子去对照片，会发现文字和照片上印的不一样、却看不出为什么。
             // 这属于信息说错（等于让甲方以为照片上就是这些字），必须在这页如实标出来。
-            if (rec != null && !RecordStore.consistent(rec)) {
+            if (tightPage) {
                 p.setColor(0xFFB3261E);
                 p.setTextSize(9f);
                 wrapDraw(c2, p,
                         "注：这条台账文字拍摄后被修改过，与照片上印的文字不一致；"
                                 + "校验码仍是拍照时的原始码，逐条核对以照片为准",
-                        56, ty + 18, 595 - 112, 12);
+                        56, ty + 4, 595 - 112, 12);
             }
 
             p.setColor(0xFF8A919E);
@@ -396,13 +400,59 @@ public class PdfReport {
         cv.drawText(ellipsis(t, 60, p, W - 128 - 56), 128, y, p);
     }
 
-    private static void row(Canvas c, Paint p, String k, String v, int y, float maxW) {
+    /**
+     * 画一行「标签 + 值」，值放不下就折行，最多 lines 行，超了用省略号收尾。
+     * 返回下一个字段的 baseline（按实际占了几行算），调用方不用自己数行数。
+     */
+    private static int valueRow(Canvas c, Paint p, String k, String v, int y, float maxW, int lines) {
         p.setColor(0xFF8A919E);
         p.setTextSize(9.5f);
         c.drawText(k, 56, y, p);
         p.setColor(0xFF17181A);
         p.setTextSize(10.5f);
-        c.drawText(ellipsis(v, 40, p, maxW - 56), 112, y, p);
+        String t = v == null ? "" : v;
+        if (t.trim().isEmpty()) {
+            c.drawText("—", 112, y, p);
+            return y + 18;
+        }
+        float maxWv = maxW - 56;
+        float yy = y;
+        int start = 0, len = t.length(), l = 0;
+        while (start < len && l < lines) {
+            int end = start;
+            while (end < len && p.measureText(t, start, end + 1) <= maxWv) end++;
+            if (end <= start) end = start + 1;      // 一个字符都放不下也要往前挪，别死循环
+            if (end < len) {
+                int cut = end;
+                for (int i = end; i > start + 1; i--) {
+                    char ch = t.charAt(i - 1);
+                    if (ch == '，' || ch == '。' || ch == '；' || ch == '、'
+                            || ch == '：' || ch == '？' || ch == '）' || ch == ')'
+                            || ch == ',' || ch == '.' || ch == ' ' || ch == '·') {
+                        cut = i;
+                        break;
+                    }
+                }
+                end = cut;
+            }
+            // 断点不能落在代理对中间（带 emoji 的现场描述会被劈成方块），同 wrapDraw
+            if (end > start && end < len && Character.isLowSurrogate(t.charAt(end))) {
+                end--;
+                if (end <= start) end = Math.min(len, start + 2);
+            }
+            boolean more = end < len;
+            String line = t.substring(start, end);
+            if (more && l == lines - 1) {
+                // 到行数上限还没画完：这一行收省略号，别让甲方以为内容就到这里
+                line = ellipsis(t.substring(start), len - start, p, maxWv);
+                more = false;
+            }
+            c.drawText(line, 112, yy, p);
+            start = end;
+            l++;
+            if (more) yy += 12.5f;
+        }
+        return (int) (yy + 18);
     }
 
     /**
