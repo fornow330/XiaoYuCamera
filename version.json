@@ -1,8 +1,8 @@
 {
-  "versionCode": 574,
-  "versionName": "1.0.574",
-  "notes": "574: 台账长按菜单新增「分享这条记录」，把一条记录的时间/项目/区域/内容/问题/照片名/校验码整条发给微信、钉钉、邮件，主题带日期；没有可接收文本的应用时给提示。",
-  "changelog": "574: 台账长按新增「分享这条记录」，可整条转发到微信/钉钉/邮件",
+  "versionCode": 575,
+  "versionName": "1.0.575",
+  "notes": "575: 分享记录时照片在相簿里就连图一起发（image/jpeg + EXTRA_STREAM + clipData 授读权限），带图失败自动退回只发文字；「打开照片」的查库补上整段目录名精筛，同前缀目录的同名照片不会再被当成这条记录那张。",
+  "changelog": "575: 分享记录连图一起发；打开照片的查库按整段目录名精筛",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1230254,
   "date": "2026-12-29"

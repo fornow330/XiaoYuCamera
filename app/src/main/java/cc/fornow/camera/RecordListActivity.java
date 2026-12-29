@@ -502,11 +502,21 @@ public class RecordListActivity extends Activity {
                     + MediaStore.MediaColumns.DATA + " LIKE ?";
         }
         args = new String[]{name, "%" + ImageSaver.ALBUM + "%"};
-        try (Cursor c = cr.query(base, new String[]{MediaStore.MediaColumns._ID},
+        String col = Build.VERSION.SDK_INT >= 29
+                ? MediaStore.MediaColumns.RELATIVE_PATH : MediaStore.MediaColumns.DATA;
+        try (Cursor c = cr.query(base,
+                new String[]{MediaStore.MediaColumns._ID, col},
                 where, args,
                 MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
-            if (c != null && c.moveToFirst()) {
-                return ContentUris.withAppendedId(base, c.getLong(0));
+            if (c != null) {
+                while (c.moveToNext()) {
+                    // 和相簿那边同一口径：SQL 只做 LIKE 粗筛，这里按整段目录名判一次，
+                    // 「小羽水印相机备份」里的同名照片不能当成这条记录的那张；
+                    // 路径取不到时按「就是它」处理，别把别人的照片判没了
+                    String path = c.getString(1);
+                    if (path != null && !path.isEmpty() && !ImageSaver.inOurAlbum(path)) continue;
+                    return ContentUris.withAppendedId(base, c.getLong(0));
+                }
             }
         } catch (Throwable ignored) {
         }
@@ -657,18 +667,41 @@ public class RecordListActivity extends Activity {
      * 或往监理群里报一条，手上没有输入法可用的时候就很别扭。
      */
     private void shareRecord(RecordStore.Rec r) {
+        String text = summaryOf(r);
+        // 照片还在相簿里就一起发出去：监理群里报一条，光有文字对方还得再要图，
+        // 图里本来就印着项目、区域、时间、天气和校验码
+        Uri photo = (r.file == null || r.file.isEmpty()) ? null : uriOf(r.file);
         try {
             Intent it = new Intent(Intent.ACTION_SEND);
-            it.setType("text/plain");
+            if (photo != null) {
+                it.setType("image/jpeg");
+                it.putExtra(Intent.EXTRA_STREAM, photo);
+                // 一部分系统要求把 uri 也放进 clipData 才真正授出读权限
+                it.setClipData(android.content.ClipData.newRawUri("水印照片", photo));
+                it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } else {
+                it.setType("text/plain");
+            }
             // 主题带上日期：收到邮件/消息列表里一眼能认出是哪一天的哪条
             it.putExtra(Intent.EXTRA_SUBJECT, "水印记录 "
                     + new SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
                     .format(new java.util.Date(r.ts)));
-            it.putExtra(Intent.EXTRA_TEXT, summaryOf(r));
+            it.putExtra(Intent.EXTRA_TEXT, text);
             startActivity(Intent.createChooser(it, "分享这条记录"));
         } catch (Throwable t) {
-            // 没装任何能收文本的应用时 createChooser 会抛 ActivityNotFoundException
-            toast("这台手机没有能接收文本的应用");
+            // 没有能接收的应用时 createChooser 会抛 ActivityNotFoundException；
+            // 带图失败再退一步，只发文字，总比什么都没发出去强
+            if (photo != null) {
+                try {
+                    Intent it = new Intent(Intent.ACTION_SEND);
+                    it.setType("text/plain");
+                    it.putExtra(Intent.EXTRA_TEXT, text);
+                    startActivity(Intent.createChooser(it, "分享这条记录"));
+                    return;
+                } catch (Throwable ignored) {
+                }
+            }
+            toast("这台手机没有能接收这条记录的应用");
         }
     }
 
