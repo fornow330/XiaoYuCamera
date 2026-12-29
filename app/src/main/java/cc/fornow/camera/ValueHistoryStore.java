@@ -18,7 +18,19 @@ public class ValueHistoryStore {
     private static final String PREF = "wm_history";
     private static final int MAX = 60;
 
+    /**
+     * key → 已解析好的历史。输入框每敲一个字都会来问候选（去抖 140ms 一次），
+     * 以前每次都 SharedPreferences.getString + new JSONArray 把 60 条重新解析一遍，
+     * 一个栏位连着改几行就等于白白解析几十遍。这份数据只有 record/remove/clear 会改，
+     * 三处写入时同步更新缓存，所以不会读到旧值。
+     */
+    private static final java.util.HashMap<String, List<String>> cache = new java.util.HashMap<>();
+
     private static List<String> load(Context c, String key) {
+        synchronized (cache) {
+            List<String> hit = cache.get(key);
+            if (hit != null) return new ArrayList<>(hit);
+        }
         List<String> out = new ArrayList<>();
         SharedPreferences sp = c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
         String raw = sp.getString(key, null);
@@ -31,6 +43,9 @@ public class ValueHistoryStore {
             }
         } catch (Throwable ignored) {
         }
+        synchronized (cache) {
+            cache.put(key, new ArrayList<>(out));
+        }
         return out;
     }
 
@@ -39,6 +54,10 @@ public class ValueHistoryStore {
         for (String s : list) arr.put(s);
         c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
                 .putString(key, arr.toString()).apply();
+        // 写盘同时更新缓存：紧接着弹候选（record 之后立刻失焦重弹）就不会又解析一遍
+        synchronized (cache) {
+            cache.put(key, new ArrayList<>(list));
+        }
     }
 
     public static void record(Context c, String key, String value) {
@@ -60,6 +79,9 @@ public class ValueHistoryStore {
 
     public static void clear(Context c, String key) {
         c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().remove(key).apply();
+        synchronized (cache) {
+            cache.remove(key);
+        }
     }
 
     public static int size(Context c, String key) {

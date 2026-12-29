@@ -176,8 +176,15 @@ public class ImageSaver {
      * 旧写法用 lastIndexOf('_') 截 15 位，但名字里有两个下划线，截出来是「093512.jpg」，
      * 解析必然失败、回落到保存时刻，EXIF 里的拍摄时间就一直差几十秒。改成认 yyyyMMdd_HHmmss 这整段。
      */
-    /** 相簿目录里已经有同名文件时加 _1、_2…，保证「请求的名字」就是「最终的名字」 */
-    private static String uniqueName(Context ctx, String folder, String fileName) {
+    /**
+     * 相簿目录里已经有同名文件时加 _1、_2…，保证「请求的名字」就是「最终的名字」。
+     * <p>
+     * 整个「查库判重 + 定名」必须互斥：连拍时两张照片可能几乎同时走到这里
+     * （保存走的是两条池线程，快门间隔 850ms，而一张图的编码+EXIF 落盘就可能超过 900ms），
+     * 两边的判重都查在对方 insert 之前，就会定出同一个名字；系统随后把后者改成
+     * 「xxx (1).jpg」，台账记的还是原名，点开就变成另一张照片。
+     */
+    private static synchronized String uniqueName(Context ctx, String folder, String fileName) {
         if (fileName == null || fileName.isEmpty()) return fileName;
         String base = fileName, ext = "";
         int dot = fileName.lastIndexOf('.');
