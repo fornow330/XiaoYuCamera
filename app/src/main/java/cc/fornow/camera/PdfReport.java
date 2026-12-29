@@ -58,6 +58,13 @@ public class PdfReport {
         // 它每页都是 native 位图，不关就一直占着内存，重试几次生成报告可能直接把内存拖死
         try {
 
+        // 名字和拍摄时间先批量查一次（一条 IN 查询拿全量），封面选项目和每页取台账都要按文件名对。
+        // 以前封面循环里对每张各查一次 DISPLAY_NAME、后面 fillMeta 又批量查一次，
+        // 40 张照片就是 41 次跨进程查询，选完图要等好几秒才出第一页
+        java.util.List<String> names = new java.util.ArrayList<>();
+        java.util.List<String> takenAt = new java.util.ArrayList<>();
+        fillMeta(ctx, uris, names, takenAt);
+
         // ---- 封面 ----
         PdfDocument.PageInfo pi = new PdfDocument.PageInfo.Builder(W, H, 1).create();
         PdfDocument.Page cover = doc.startPage(pi);
@@ -86,8 +93,9 @@ public class PdfReport {
         java.util.HashMap<String, Integer> unitVotes = new java.util.HashMap<>();
         int bestUnit = 0;
         long minTs = Long.MAX_VALUE, maxTs = 0L;
-        for (Uri u : uris) {
-            RecordStore.Rec r = recMap.get(nameOf(ctx, u));
+        for (int ci = 0; ci < uris.size(); ci++) {
+            String cn = names.get(ci);
+            RecordStore.Rec r = recMap.get(cn == null ? "" : cn);
             if (r == null) continue;
             if (r.project != null && !r.project.trim().isEmpty()) {
                 int n = projVotes.containsKey(r.project) ? projVotes.get(r.project) + 1 : 1;
@@ -167,11 +175,7 @@ public class PdfReport {
         doc.finishPage(cover);
 
         // ---- 每张一页 ----
-        // 名字和拍摄时间先批量查一次：以前是每页各查两次 ContentResolver，
-        // 40 张就是 80 次跨进程查询，选图后要愣好几秒才出第一页
-        java.util.List<String> names = new java.util.ArrayList<>();
-        java.util.List<String> takenAt = new java.util.ArrayList<>();
-        fillMeta(ctx, uris, names, takenAt);
+        // 名字和拍摄时间在上面已经批量查过了（names/takenAt），这里直接接着用
         // 相册列表（以及「今天/近7天/全部」的整段选择）都是最新在前，
         // 直接按传进来的顺序排页，整本册子会是倒着走的：第 2 页 16:30、第 3 页 15:10…
         // 封面又写着「记录区间 A 至 B」，甲方翻起来对不上时间轴。这里统一按拍摄时间正序重排，
@@ -501,23 +505,6 @@ public class PdfReport {
             names.add(null);
             takenAt.add(null);
         }
-    }
-
-    /** 照片文件名：content uri 末段是 id，要查 DISPLAY_NAME */
-    private static String nameOf(Context ctx, Uri u) {
-        android.database.Cursor c = null;
-        try {
-            c = ctx.getContentResolver().query(u,
-                    new String[]{MediaStore.Images.Media.DISPLAY_NAME}, null, null, null);
-            if (c != null && c.moveToFirst()) {
-                String n = c.getString(0);
-                if (n != null && !n.isEmpty()) return n;
-            }
-        } catch (Throwable ignored) {
-        } finally {
-            if (c != null) c.close();
-        }
-        return "";
     }
 
     /** 照片真实拍摄时间：优先 DATE_TAKEN，退 DATE_ADDED */

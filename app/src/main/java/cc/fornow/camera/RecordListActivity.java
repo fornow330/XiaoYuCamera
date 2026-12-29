@@ -230,30 +230,36 @@ public class RecordListActivity extends Activity {
         return set;
     }
 
-    /**
-     * 按完整文件名精确问一次相簿：这张还在不在。
-     * 上面的 queryLiveNames 为了速度只捞「小羽水印%」开头的文件，可台账里的名字不一定都长这样
-     * （用户在文件管理器里改过名、老版本命名的、从别处导入的）。那时「不在那个集合里」并不等于
-     * 「照片被删了」——以前这里直接当已删处理，整条记录就从台账列表里消失、标题上还挂「已删 N」，
-     * 看着像台账自己被清掉了。名字对不上时才多问这一次，正常情况一次都不会走到。
-     */
-    private boolean nameExistsInAlbum(String name) {
-        return nameExists(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                android.provider.MediaStore.Images.Media.DISPLAY_NAME, name);
-    }
+    /** 本相簿全量文件名；null 表示查不动（按「都在」处理）。只在需要精确回查时才查这一次 */
+    private java.util.Set<String> allAlbumNames;
+    private boolean allAlbumAsked;
 
-    private boolean nameExists(android.net.Uri base, String col, String name) {
+    private java.util.Set<String> queryAllAlbumNames() {
+        if (allAlbumAsked) return allAlbumNames;
+        allAlbumAsked = true;
+        java.util.HashSet<String> set = new java.util.HashSet<>();
         android.database.Cursor c = null;
         try {
-            c = getContentResolver().query(base, new String[]{col}, col + " = ?",
-                    new String[]{name}, null);
-            return c != null && c.moveToFirst();
-        } catch (Throwable ignored) {
-            // 查不动就按「在」处理：宁可多显示一条，也不要把真记录当成已删藏起来
-            return true;
+            String where = Build.VERSION.SDK_INT >= 29
+                    ? android.provider.MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
+                    : android.provider.MediaStore.Images.Media.DATA + " LIKE ?";
+            c = getContentResolver().query(
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    new String[]{android.provider.MediaStore.Images.Media.DISPLAY_NAME},
+                    where, new String[]{"%" + ImageSaver.ALBUM + "%"}, null);
+            if (c != null) {
+                while (c.moveToNext()) {
+                    String n = c.getString(0);
+                    if (n != null && !n.isEmpty()) set.add(n);
+                }
+                allAlbumNames = set;
+            }
+        } catch (Throwable t) {
+            allAlbumNames = null;      // 查不动就别替用户做主，全部当成还在
         } finally {
             if (c != null) c.close();
         }
+        return allAlbumNames;
     }
 
     private void load() {
@@ -276,25 +282,27 @@ public class RecordListActivity extends Activity {
             }
             if (list != null) list.setVisibility(View.GONE);
         }
+        // 每次重读都要重新问一遍相簿：相册在这期间可能多了/少了照片
+        allAlbumAsked = false;
+        allAlbumNames = null;
         exec.execute(() -> {
             final java.util.Set<String> live = queryLiveNames();
             final java.util.List<RecordStore.Rec> got = new java.util.ArrayList<>();
             final java.util.List<RecordStore.Rec> gone = new java.util.ArrayList<>();
             // 相簿一张都没查到时多半是索引/权限异常，这时不做「已删」判断，免得把整本台账藏起来
             final boolean canJudge = liveOk && !live.isEmpty();
-            int askCount = 0;
             for (RecordStore.Rec r : RecordStore.list(this)) {
                 // 照片在相簿里已经删掉的，台账列表里不再列（导出和日报仍用全量，留痕不丢）
                 if (canJudge && !r.file.isEmpty() && !live.contains(r.file)) {
-                    // 名字对不上的记录多到几百条（比如整批导入的老照片），一条条精确问会把
-                    // 后台线程拖很久，这时干脆不做「已删」判断，全部留着
-                    if (askCount > 300) {
+                    // 名字不一定是「小羽水印%」开头（用户在文件管理器里改过名、老版本命名的、
+                    // 从别处导入的），不在这批里并不等于照片被删了。以前对每条各查一次相簿，
+                    // 几百条老照片就是几百次跨进程 query；现在本相簿全量名字只查一次再比对
+                    java.util.Set<String> all = queryAllAlbumNames();
+                    if (all == null || all.isEmpty()) {
+                        // 查不动 / 全量查回来是空的（相册索引异常）：一律当成还在，
+                        // 宁可多显示几条，也不能把整本台账判成「已删」
                         got.add(r);
-                        continue;
-                    }
-                    askCount++;
-                    // 名字不在「小羽水印%」这批里时先精确问一次，问到了就是还在
-                    if (nameExistsInAlbum(r.file)) {
+                    } else if (all.contains(r.file)) {
                         got.add(r);
                     } else {
                         gone.add(r);
