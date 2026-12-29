@@ -34,6 +34,17 @@ public class RecordListActivity extends Activity {
     /** 0 全部、1 今日、2 只看有问题 */
     private int scope = 0;
     private String projectFilter;
+
+    /** 上次筛的项目/范围记下来，下次进台账接着用（不然每次都要重新点一遍） */
+    private static final String SP_STATE = "ledger_state";
+    private static final String SP_PROJECT = "project";
+    private static final String SP_SCOPE = "scope";
+
+    private void saveFilterState() {
+        getSharedPreferences(SP_STATE, MODE_PRIVATE).edit()
+                .putString(SP_PROJECT, projectFilter == null ? "" : projectFilter)
+                .putInt(SP_SCOPE, scope).apply();
+    }
     private String query = "";
     private android.widget.EditText search;
     private final List<TextView> chips = new ArrayList<>();
@@ -123,9 +134,16 @@ public class RecordListActivity extends Activity {
         bar.setPadding(d(14), 0, d(14), d(8));
         // 切范围时把项目筛选一并清掉：以前只改 scope，项目还筛着，
         // 按钮显示「全部」却只剩一个项目的记录，看着像台账丢了数据
-        addChip(bar, "全部", () -> { scope = 0; projectFilter = null; applyFilter(); });
-        addChip(bar, "今日", () -> { scope = 1; projectFilter = null; applyFilter(); });
-        addChip(bar, "有问题", () -> { scope = 2; projectFilter = null; applyFilter(); });
+        // 接上上次的筛选：项目名/范围都存过。项目已经没了的话，下面 load 回来会退回全部
+        projectFilter = getSharedPreferences(SP_STATE, MODE_PRIVATE)
+                .getString(SP_PROJECT, "");
+        if (projectFilter != null && projectFilter.trim().isEmpty()) projectFilter = null;
+        scope = getSharedPreferences(SP_STATE, MODE_PRIVATE).getInt(SP_SCOPE, 0);
+        if (scope < 0 || scope > 2) scope = 0;
+
+        addChip(bar, "全部", () -> { scope = 0; projectFilter = null; saveFilterState(); applyFilter(); });
+        addChip(bar, "今日", () -> { scope = 1; projectFilter = null; saveFilterState(); applyFilter(); });
+        addChip(bar, "有问题", () -> { scope = 2; projectFilter = null; saveFilterState(); applyFilter(); });
         addChip(bar, "项目", () -> pickProject());
         root.addView(bar, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
@@ -178,10 +196,19 @@ public class RecordListActivity extends Activity {
         }
         names.add("全部项目");
         names.addAll(set);
+        // 单选并标出当前选的是哪个：以前用 setItems，看不出现在筛的是谁，
+        // 想确认一下就得挨个点
+        int checked = 0;
+        if (projectFilter != null) {
+            int at = names.indexOf(projectFilter);
+            if (at > 0) checked = at;
+        }
         new AlertDialog.Builder(this)
                 .setTitle("按项目筛选")
-                .setItems(names.toArray(new String[0]), (d, which) -> {
+                .setSingleChoiceItems(names.toArray(new String[0]), checked, (d, which) -> {
                     projectFilter = which == 0 ? null : names.get(which);
+                    saveFilterState();
+                    d.dismiss();
                     applyFilter();
                 })
                 .setNegativeButton("取消", null)
@@ -254,6 +281,21 @@ public class RecordListActivity extends Activity {
                 dead.addAll(gone);
                 all.clear();
                 all.addAll(got);
+                // 上次筛的项目在现有记录里一条都没有了（项目改名/记录被清）：退回全部，
+                // 否则进来就是空列表，容易以为台账丢了
+                if (projectFilter != null) {
+                    boolean found = false;
+                    for (RecordStore.Rec r : got) {
+                        if (projectFilter.equals(r.project == null ? "" : r.project.trim())) {
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) {
+                        projectFilter = null;
+                        saveFilterState();
+                    }
+                }
                 titleView.setText((got.isEmpty() ? "照片台账" : "照片台账 " + got.size()
                         + "（今日 " + todayN + "）")
                         + (gone.isEmpty() ? "" : " · 已删 " + gone.size()));

@@ -143,6 +143,10 @@ public class GalleryActivity extends Activity {
             pickSubFilter();
         });
 
+        // 上次筛的项目接上；项目已经不在了的话，reload 回来会自动退回全部
+        String lastSub = getSharedPreferences(SP_STATE, MODE_PRIVATE).getString(SP_SUB, "");
+        subFilter = (lastSub == null || lastSub.trim().isEmpty()) ? null : lastSub;
+
         selBtn = UiKit.text(this, "选择", 13, UiKit.link(), false);
         selBtn.setPadding(d(10), d(4), d(2), d(4));
         selBtn.setOnClickListener(v -> setSelectMode(!selectMode));
@@ -348,6 +352,17 @@ public class GalleryActivity extends Activity {
                 }
                 subDirs.clear();
                 subDirs.addAll(dirs);
+                // 上次筛的（或刚选的）项目在相簿里一张都没有了（照片被删/换了项目名）：
+                // 退回全部并立刻重扫一遍，否则会一直停在一个空项目上，看着像照片全没了。
+                // 退回后 subFilter 已是 null，下一趟不会再触发这里
+                if (subFilter != null && !subDirs.contains(subFilter)) {
+                    subFilter = null;
+                    saveSub(null);
+                    lastReloadMs = 0L;
+                    sDirty = true;
+                    reload();
+                    return;
+                }
                 applyData(li, nm, tm);
             });
         });
@@ -906,6 +921,7 @@ public class GalleryActivity extends Activity {
                     // 否则会停在一个不存在的项目上、列表永远是空的
                     if (which > 0 && !subDirs.contains(names.get(which))) which = 0;
                     subFilter = which == 0 ? null : names.get(which);
+                    saveSub(subFilter);
                     d.dismiss();
                     sDirty = true;
                     lastReloadMs = 0;
@@ -1214,6 +1230,15 @@ public class GalleryActivity extends Activity {
 
     /** 当前按哪个项目（子目录）筛；null = 全部。相簿里照片按项目分子目录，混着显示要滑很久 */
     private String subFilter;
+
+    /** 上次筛的项目记下来：每进一次相簿都要重新点一遍会很烦 */
+    private static final String SP_STATE = "gallery_state";
+    private static final String SP_SUB = "sub";
+
+    private void saveSub(String v) {
+        getSharedPreferences(SP_STATE, MODE_PRIVATE).edit()
+                .putString(SP_SUB, v == null ? "" : v).apply();
+    }
     /** 相簿里现有的项目目录名（标题点击时可选），每次重扫顺手重建 */
     private final java.util.LinkedHashSet<String> subDirs = new java.util.LinkedHashSet<>();
 
