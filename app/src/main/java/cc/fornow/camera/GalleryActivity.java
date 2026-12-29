@@ -707,7 +707,6 @@ public class GalleryActivity extends Activity {
         }
     }
 
-    /** 真实文件名：列表里已带出来，查一次缓存就够，别再逐张查库 */
     /**
      * 按 uri 取文件名：优先用列表里已经查好的那一份（items 与 names 是平行表）。
      * 以前「手动挑选」「多选删除」「删单张」都在主线程逐张调 nameOf（每张一次跨进程查询），

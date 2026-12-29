@@ -2,15 +2,11 @@ package cc.fornow.camera;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ContentResolver;
-import android.content.ContentUris;
 import android.content.Intent;
-import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -202,51 +198,8 @@ public class RecordListActivity extends Activity {
     /** 首帧先别喊「还没有记录」，异步读盘回来前显示读取中 */
     private boolean loaded;
 
-    /** 相簿里还存在的照片文件名；查询失败时 ok=false，就不做「已删」过滤，免得误伤 */
-    private java.util.Set<String> liveNames = new java.util.HashSet<>();
-    private boolean liveOk = false;
     /** 照片已不在相簿里的记录：列表不显示，数量挂在标题上，点标题可手动清掉 */
     private final java.util.List<RecordStore.Rec> dead = new java.util.ArrayList<>();
-
-    private java.util.Set<String> queryLiveNames() {
-        java.util.Set<String> set = new java.util.HashSet<>();
-        android.database.Cursor c = null;
-        try {
-            android.net.Uri q = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-            c = getContentResolver().query(q,
-                    new String[]{android.provider.MediaStore.Images.Media.DISPLAY_NAME},
-                    android.provider.MediaStore.Images.Media.DISPLAY_NAME + " LIKE ?",
-                    new String[]{"小羽水印%"}, null);
-            if (c != null) {
-                while (c.moveToNext()) {
-                    String n = c.getString(0);
-                    if (n != null) set.add(n);
-                }
-            }
-            liveOk = true;
-        } catch (Throwable ignored) {
-            liveOk = false;
-        } finally {
-            if (c != null) c.close();
-        }
-        return set;
-    }
-
-    /** 本相簿全量文件名；null 表示查不动（按「都在」处理）。只在需要精确回查时才查这一次 */
-    private java.util.Set<String> allAlbumNames;
-    private boolean allAlbumAsked;
-
-    /**
-     * 本相簿里现存的全部文件名（一次查完，本次 load 只查一次）。
-     * 查库实现搬到 {@link ImageSaver#albumNames}：相簿页和台账页共用同一份口径，
-     * 以前两边各写一份，改了这边忘了那边，「已删」判定就漂了。
-     */
-    private java.util.Set<String> queryAllAlbumNames() {
-        if (allAlbumAsked) return allAlbumNames;
-        allAlbumAsked = true;
-        allAlbumNames = ImageSaver.albumNames(this);
-        return allAlbumNames;
-    }
 
     private void load() {
         load(false);
@@ -268,31 +221,24 @@ public class RecordListActivity extends Activity {
             }
             if (list != null) list.setVisibility(View.GONE);
         }
-        // 每次重读都要重新问一遍相簿：相册在这期间可能多了/少了照片
-        allAlbumAsked = false;
-        allAlbumNames = null;
         exec.execute(() -> {
-            final java.util.Set<String> live = queryLiveNames();
+            // 本相簿全量名字只查一次，拿这一份同时解决两件事：
+            // ①「照片还在不在」——以前先查一份全设备 LIKE '小羽水印%' 的粗名单，
+            //   不在名单里还要再查一次本相簿全量，一条记录最多两次跨进程 query，
+            //   而且粗名单不限目录：「小羽水印相机备份」里留了同名照片时，
+            //   本相簿早删干净了这条却一直显示在列表里，永远清不掉；
+            // ②用户改过名/老版本命名/从别处导入的照片——按全量名字比对一样能判准，
+            //   不再需要「不在粗名单里就查一次全量」这条补丁
+            final java.util.Set<String> live = ImageSaver.albumNames(this);
             final java.util.List<RecordStore.Rec> got = new java.util.ArrayList<>();
             final java.util.List<RecordStore.Rec> gone = new java.util.ArrayList<>();
-            // 相簿一张都没查到时多半是索引/权限异常，这时不做「已删」判断，免得把整本台账藏起来
-            final boolean canJudge = liveOk && !live.isEmpty();
+            // 查不动（null）或一张都没查到（相册索引/权限异常）：都不做「已删」判断，
+            // 免得把整本台账藏起来
+            final boolean canJudge = live != null && !live.isEmpty();
             for (RecordStore.Rec r : RecordStore.list(this)) {
                 // 照片在相簿里已经删掉的，台账列表里不再列（导出和日报仍用全量，留痕不丢）
                 if (canJudge && !r.file.isEmpty() && !live.contains(r.file)) {
-                    // 名字不一定是「小羽水印%」开头（用户在文件管理器里改过名、老版本命名的、
-                    // 从别处导入的），不在这批里并不等于照片被删了。以前对每条各查一次相簿，
-                    // 几百条老照片就是几百次跨进程 query；现在本相簿全量名字只查一次再比对
-                    java.util.Set<String> all = queryAllAlbumNames();
-                    if (all == null || all.isEmpty()) {
-                        // 查不动 / 全量查回来是空的（相册索引异常）：一律当成还在，
-                        // 宁可多显示几条，也不能把整本台账判成「已删」
-                        got.add(r);
-                    } else if (all.contains(r.file)) {
-                        got.add(r);
-                    } else {
-                        gone.add(r);
-                    }
+                    gone.add(r);
                     continue;
                 }
                 got.add(r);
@@ -304,7 +250,6 @@ public class RecordListActivity extends Activity {
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 loaded = true;
-                liveNames = live;
                 dead.clear();
                 dead.addAll(gone);
                 all.clear();
