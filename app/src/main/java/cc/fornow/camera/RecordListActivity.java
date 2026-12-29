@@ -593,18 +593,55 @@ public class RecordListActivity extends Activity {
         dlg.show();
     }
 
-    /** 长按一条：看详情 / 改记录 / 打开照片 */
-    private void itemMenu(RecordStore.Rec r) {
-        String[] items = {"查看详情", "修改记录", "打开照片"};
+    /** 长按一条：看详情 / 改记录 / 打开照片 / 复制信息（现场直接粘到微信里发给施工方核对） */
+    private void itemMenu(final RecordStore.Rec r) {
+        String[] items = {"查看详情", "修改记录", "打开照片", "复制这条信息"};
         new AlertDialog.Builder(this)
                 .setTitle("这条记录")
                 .setItems(items, (d, which) -> {
                     if (which == 0) detail(r);
                     else if (which == 1) edit(r);
-                    else openRecord(r);
+                    else if (which == 2) openRecord(r);
+                    else copyRecord(r);
                 })
                 .setNegativeButton("取消", null)
                 .show();
+    }
+
+    /** 一条记录的可粘贴文本：时间、项目、区域、内容、问题、照片名、校验码，一眼能对 */
+    private static String summaryOf(RecordStore.Rec r) {
+        java.text.SimpleDateFormat f =
+                new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US);
+        StringBuilder sb = new StringBuilder();
+        sb.append("时间：").append(f.format(new java.util.Date(r.ts))).append('\n');
+        String pj = raw(r.project);
+        if (!pj.isEmpty()) sb.append("项目：").append(pj).append('\n');
+        String area = raw(r.area);
+        if (!area.isEmpty()) sb.append("区域：").append(area).append('\n');
+        String ct = raw(r.content);
+        if (!ct.isEmpty()) sb.append("内容：").append(ct).append('\n');
+        String pb = raw(r.problem);
+        if (!pb.isEmpty()) sb.append("问题：").append(pb).append('\n');
+        sb.append("照片：").append(r.file == null || r.file.isEmpty() ? "无（文字补录）" : r.file);
+        String code = RecordStore.code(r);
+        if (!code.isEmpty()) sb.append('\n').append("校验码：").append(code);
+        return sb.toString();
+    }
+
+    private void copyRecord(RecordStore.Rec r) {
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                    getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            if (cm == null) {
+                toast("这台手机没有可用的剪贴板");
+                return;
+            }
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("水印记录", summaryOf(r)));
+            // Android 13 起系统自己会在屏幕底部弹一个「已复制」的预览，再 toast 一句就是两条重叠
+            if (Build.VERSION.SDK_INT < 33) toast("已复制，去微信/文档里粘贴就行");
+        } catch (Throwable t) {
+            toast("复制失败：" + (t.getMessage() == null ? "系统剪贴板不可用" : t.getMessage()));
+        }
     }
 
     /** 改区域 / 内容 / 问题（照片上的水印改不了，这里只改台账数据） */
@@ -718,8 +755,12 @@ public class RecordListActivity extends Activity {
         // 签名单独一行说清楚：校验码谁都能重算，签名只有这台机器签得出来，
         // 两者都通过才算「照片文字没被改、而且是本机拍的」
         int sig = RecordStore.sigState(r);
+        // 文字补录没有照片、也没有宽高，签名本来就不适用：以前落到「未签名（老记录…）」那档，
+        // 用户会以为这条记录漏签了、想补签也补不了
+        boolean noPhoto = r.w <= 0 || r.h <= 0;
         sb.append("数字签名：").append(
-                        sig == 2 ? "✓ 验签通过（本机私钥签的，内容与拍照时一致）"
+                        noPhoto ? "无（文字补录没有照片，不需要签名）"
+                                : sig == 2 ? "✓ 验签通过（本机私钥签的，内容与拍照时一致）"
                                 : sig == 0 ? "✗ 验签不通过（内容被改过，或不是这台机器签的）"
                                 : sig == 3 ? "本机验不了（换过设备或重装，钥匙不在了，签名本身还在）"
                                 : "未签名（老记录，或这台机器不支持签名）")

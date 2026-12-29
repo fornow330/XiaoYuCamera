@@ -424,12 +424,19 @@ public class PdfReport {
                 for (int i = end; i > start + 1; i--) {
                     char ch = text.charAt(i - 1);
                     if (ch == '，' || ch == '。' || ch == '；' || ch == '、'
-                            || ch == '）' || ch == ' ' || ch == '·') {
+                            || ch == '：' || ch == '？' || ch == '）' || ch == ')'
+                            || ch == ',' || ch == '.' || ch == ' ' || ch == '·') {
                         cut = i;
                         break;
                     }
                 }
                 end = cut;
+            }
+            // 断点不能落在代理对中间：项目名/内容里带 emoji 时，substring 会把一个字符劈成
+            // 半个（低代理单独画出来就是方块）。宁可这一行宽一点点，也要整对一起画
+            if (end > start && end < len && Character.isLowSurrogate(text.charAt(end))) {
+                end--;
+                if (end <= start) end = Math.min(len, start + 2);
             }
             c.drawText(text.substring(start, end), x, y, p);
             y += lineH;
@@ -440,9 +447,17 @@ public class PdfReport {
     private static String ellipsis(String s, int maxChars, Paint p, float maxW) {
         if (s == null) return "—";
         String t = s;
-        if (t.length() > maxChars) t = t.substring(0, maxChars) + "…";
+        // 一律按码点截：项目名末尾常常是个 emoji，按字符截会把代理对劈成半个，
+        // 印到 PDF 上就是一个方块（台账列表里那处截断早就改成按码点了）
+        if (t.codePointCount(0, t.length()) > maxChars) {
+            t = t.substring(0, t.offsetByCodePoints(0, maxChars)) + "…";
+        }
         if (p.measureText(t) > maxW && t.length() > 1) {
-            while (t.length() > 1 && p.measureText(t) > maxW) t = t.substring(0, t.length() - 1);
+            while (t.length() > 1 && p.measureText(t) > maxW) {
+                int cp = t.codePointCount(0, t.length());
+                if (cp <= 1) break;
+                t = t.substring(0, t.offsetByCodePoints(0, cp - 1));
+            }
             t = t + "…";
         }
         return t;
