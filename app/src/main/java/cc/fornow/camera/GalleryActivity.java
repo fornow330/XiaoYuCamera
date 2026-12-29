@@ -942,7 +942,7 @@ public class GalleryActivity extends Activity {
                 // 回查要查库：以前在主线程里逐张调一次 MediaStore（每张一次跨进程 query），
                 // 多选删三十张时删完界面要白一下才回来。这里整段搬到后台，而且只查一次库拿全部文件名
                 pool.execute(() -> {
-                    final java.util.Set<String> alive = albumNames();
+                    final java.util.Set<String> alive = ImageSaver.albumNames(this);
                     int gone = 0;
                     int unknown = 0;
                     java.util.List<String> really = new java.util.ArrayList<>();
@@ -990,74 +990,14 @@ public class GalleryActivity extends Activity {
         }
     }
 
-    /**
-     * 本相簿里现存的全部文件名，一次查完。
-     * 删除确认框回来时要逐张判断「还在不在相簿里」：以前每张单独查一次库，
-     * 多选删几十张就是几十次跨进程查询，全压在主线程上。改成一次查全量再比对。
-     * 查询失败返回 null（而不是空集）：空集会被当成「全都删掉了」，
-     * 一次相册服务异常就会把整批台账清掉。
-     */
-    private java.util.Set<String> albumNames() {
-        java.util.HashSet<String> out = new java.util.HashSet<>();
-        android.database.Cursor c = null;
-        boolean ok = false;
-        try {
-            String col = Build.VERSION.SDK_INT >= 29
-                    ? android.provider.MediaStore.Images.Media.RELATIVE_PATH
-                    : android.provider.MediaStore.Images.Media.DATA;
-            String[] proj = new String[]{android.provider.MediaStore.Images.Media.DISPLAY_NAME, col};
-            String where = col + " LIKE ?";
-            c = getContentResolver().query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    proj, where, new String[]{"%" + ImageSaver.ALBUM + "%"}, null);
-            if (c != null) {
-                while (c.moveToNext()) {
-                    // 同 reload：粗筛之外再按整段目录名判一次，别把同前缀目录的照片算进来；
-                    // 路径列为空时按「在本相簿」处理
-                    String path = c.getString(1);
-                    if (path != null && !path.isEmpty() && !ImageSaver.inOurAlbum(path)) continue;
-                    String n = c.getString(0);
-                    if (n != null && !n.isEmpty()) out.add(n);
-                }
-                ok = true;
-            }
-        } catch (Throwable ignored) {
-        } finally {
-            if (c != null) c.close();
-        }
-        return ok ? out : null;
-    }
-
-    /** 这张照片现在还在这台手机的相簿里吗（按文件名回查，删除确认框回来时用） */
+    /** 这张照片现在还在这台手机的相簿里吗（删除确认框回来时用）。
+     *  限定在本相簿里查（别的目录有同名照片会误判成「还在」），实现见 ImageSaver.findInAlbum */
     private boolean stillInAlbum(String name) {
         if (name == null || name.isEmpty()) return false;
-        android.database.Cursor c = null;
-        try {
-            // 必须限定在本相簿里查：别的目录如果也有同名照片（导进来的、别的相机存的），
-            // 只按文件名查会当成「这张还在」——本相簿里其实已经删了，台账那条永远清不掉
-            String col = Build.VERSION.SDK_INT >= 29
-                    ? android.provider.MediaStore.Images.Media.RELATIVE_PATH
-                    : android.provider.MediaStore.Images.Media.DATA;
-            String[] proj = new String[]{android.provider.MediaStore.Images.Media._ID, col};
-            String where = android.provider.MediaStore.Images.Media.DISPLAY_NAME + "=? AND "
-                    + col + " LIKE ?";
-            c = getContentResolver().query(
-                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    proj, where, new String[]{name, "%" + ImageSaver.ALBUM + "%"}, null);
-            if (c != null) {
-                while (c.moveToNext()) {
-                    // 同名照片可能落在同前缀的别的目录里，逐个看路径，只有真在本相簿里才算还在；
-                    // 路径取不到就保守算「还在」，宁可台账多留一条，也不替用户判成已删
-                    String path = c.getString(1);
-                    if (path == null || path.isEmpty() || ImageSaver.inOurAlbum(path)) return true;
-                }
-            }
-            return false;
-        } catch (Throwable t) {
-            // 查不到就别替用户做主：宁可台账留着（列表里会显示「已删」），也不要错删
-            return true;
-        } finally {
-            if (c != null) c.close();
-        }
+        boolean[] unsure = new boolean[1];
+        Uri u = ImageSaver.findInAlbum(this, name, unsure);
+        // 查询本身没成功就别替用户做主：宁可台账留着（列表里会显示「已删」），也不要错删
+        return unsure[0] || u != null;
     }
 
     private TextView hint;

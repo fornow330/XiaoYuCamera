@@ -236,35 +236,15 @@ public class RecordListActivity extends Activity {
     private java.util.Set<String> allAlbumNames;
     private boolean allAlbumAsked;
 
+    /**
+     * 本相簿里现存的全部文件名（一次查完，本次 load 只查一次）。
+     * 查库实现搬到 {@link ImageSaver#albumNames}：相簿页和台账页共用同一份口径，
+     * 以前两边各写一份，改了这边忘了那边，「已删」判定就漂了。
+     */
     private java.util.Set<String> queryAllAlbumNames() {
         if (allAlbumAsked) return allAlbumNames;
         allAlbumAsked = true;
-        java.util.HashSet<String> set = new java.util.HashSet<>();
-        android.database.Cursor c = null;
-        try {
-            String col = Build.VERSION.SDK_INT >= 29
-                    ? android.provider.MediaStore.Images.Media.RELATIVE_PATH
-                    : android.provider.MediaStore.Images.Media.DATA;
-            c = getContentResolver().query(
-                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    new String[]{android.provider.MediaStore.Images.Media.DISPLAY_NAME, col},
-                    col + " LIKE ?", new String[]{"%" + ImageSaver.ALBUM + "%"}, null);
-            if (c != null) {
-                while (c.moveToNext()) {
-                    // 粗筛之外按整段目录名再判一次：「小羽水印相机备份」这类同前缀目录里的
-                    // 同名照片不能算成本相簿里还在，否则台账那条「已删」永远标不出来
-                    String path = c.getString(1);
-                    if (path != null && !path.isEmpty() && !ImageSaver.inOurAlbum(path)) continue;
-                    String n = c.getString(0);
-                    if (n != null && !n.isEmpty()) set.add(n);
-                }
-                allAlbumNames = set;
-            }
-        } catch (Throwable t) {
-            allAlbumNames = null;      // 查不动就别替用户做主，全部当成还在
-        } finally {
-            if (c != null) c.close();
-        }
+        allAlbumNames = ImageSaver.albumNames(this);
         return allAlbumNames;
     }
 
@@ -484,43 +464,9 @@ public class RecordListActivity extends Activity {
         }
     }
 
+    /** 在本相簿里定位这条记录的那张照片（限定目录，实现见 {@link ImageSaver#findInAlbum}） */
     private Uri uriOf(String name) {
-        if (name == null || name.isEmpty()) return null;
-        ContentResolver cr = getContentResolver();
-        Uri base = Build.VERSION.SDK_INT >= 29
-                ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-                : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-        // 只按文件名查会把别的目录里的同名照片一起捞回来（两个项目同一秒各拍一张、
-        // 或者微信里存了同名图），点「打开照片」看到的是另一张。限定在本相簿里查
-        String where;
-        String[] args;
-        if (Build.VERSION.SDK_INT >= 29) {
-            where = MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
-                    + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?";
-        } else {
-            where = MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
-                    + MediaStore.MediaColumns.DATA + " LIKE ?";
-        }
-        args = new String[]{name, "%" + ImageSaver.ALBUM + "%"};
-        String col = Build.VERSION.SDK_INT >= 29
-                ? MediaStore.MediaColumns.RELATIVE_PATH : MediaStore.MediaColumns.DATA;
-        try (Cursor c = cr.query(base,
-                new String[]{MediaStore.MediaColumns._ID, col},
-                where, args,
-                MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
-            if (c != null) {
-                while (c.moveToNext()) {
-                    // 和相簿那边同一口径：SQL 只做 LIKE 粗筛，这里按整段目录名判一次，
-                    // 「小羽水印相机备份」里的同名照片不能当成这条记录的那张；
-                    // 路径取不到时按「就是它」处理，别把别人的照片判没了
-                    String path = c.getString(1);
-                    if (path != null && !path.isEmpty() && !ImageSaver.inOurAlbum(path)) continue;
-                    return ContentUris.withAppendedId(base, c.getLong(0));
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
+        return ImageSaver.findInAlbum(this, name, null);
     }
 
     /**

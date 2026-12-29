@@ -1,6 +1,7 @@
 package cc.fornow.camera;
 
 import android.content.ContentValues;
+import android.content.ContentUris;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.media.MediaScannerConnection;
@@ -235,6 +236,82 @@ public class ImageSaver {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /**
+     * 本相簿里现有的全部文件名，一次查完。
+     * 相簿页「我的照片」「删照片后回查」和台账「这条记录的照片还在不在」过去各写了一份
+     * 几乎一样的查库代码，口径漂移过一次（改了相簿那边、忘了台账那边）。
+     * 现在只留这一处，谁要用都从这里拿。
+     * <p>
+     * 返回 {@code null} 表示这次没查成（相册服务异常、权限刚被收回）：调用方必须按
+     * 「不确定」处理——当成空集会被理解成「照片全被删了」。
+     */
+    public static java.util.HashSet<String> albumNames(Context ctx) {
+        java.util.HashSet<String> out = new java.util.HashSet<>();
+        android.database.Cursor c = null;
+        boolean ok = false;
+        try {
+            String col = Build.VERSION.SDK_INT >= 29
+                    ? MediaStore.Images.Media.RELATIVE_PATH
+                    : MediaStore.Images.Media.DATA;
+            c = ctx.getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    new String[]{MediaStore.Images.Media.DISPLAY_NAME, col},
+                    col + " LIKE ?", new String[]{"%" + ALBUM + "%"}, null);
+            if (c != null) {
+                while (c.moveToNext()) {
+                    // SQL 只做 LIKE 粗筛，这里按整段目录名再判一次；
+                    // 路径列为空时按「在本相簿」处理，少判一次只会多留一条，不会误删
+                    String path = c.getString(1);
+                    if (path != null && !path.isEmpty() && !inOurAlbum(path)) continue;
+                    String n = c.getString(0);
+                    if (n != null && !n.isEmpty()) out.add(n);
+                }
+                ok = true;
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        return ok ? out : null;
+    }
+
+    /**
+     * 在本相簿里按文件名定位那张照片（台账「打开照片」「分享照片」用）。
+     * 只按文件名查会把别的目录里的同名照片一起捞回来，所以带上目录条件粗筛，
+     * 再按整段目录名（{@link #inOurAlbum}）在 Java 端精确判一次。
+     *
+     * @param uncertain 可为 null；传长度为 1 的 boolean[] 时回填「这次查询没成功」，
+     *                  调用方据此按「不确定」处理，而不是当成「照片不存在」
+     */
+    public static Uri findInAlbum(Context ctx, String name, boolean[] uncertain) {
+        if (name == null || name.isEmpty()) return null;
+        android.database.Cursor c = null;
+        // 29 起用 VOLUME_EXTERNAL：跨卷（SD 卡里也放过照片的）才找得到；老系统没有这个卷概念
+        Uri base = Build.VERSION.SDK_INT >= 29
+                ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+                : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+        try {
+            String col = Build.VERSION.SDK_INT >= 29
+                    ? MediaStore.MediaColumns.RELATIVE_PATH : MediaStore.MediaColumns.DATA;
+            c = ctx.getContentResolver().query(base,
+                    new String[]{MediaStore.MediaColumns._ID, col},
+                    MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + col + " LIKE ?",
+                    new String[]{name, "%" + ALBUM + "%"},
+                    MediaStore.MediaColumns.DATE_ADDED + " DESC");
+            if (c != null) {
+                while (c.moveToNext()) {
+                    String path = c.getString(1);
+                    if (path != null && !path.isEmpty() && !inOurAlbum(path)) continue;
+                    return ContentUris.withAppendedId(base, c.getLong(0));
+                }
+            }
+        } catch (Throwable t) {
+            if (uncertain != null && uncertain.length > 0) uncertain[0] = true;
+        } finally {
+            if (c != null) c.close();
+        }
+        return null;
     }
 
     /** 回查这张图在相册里的真实文件名（万一系统还是改了名，就用它，别让台账记错） */
