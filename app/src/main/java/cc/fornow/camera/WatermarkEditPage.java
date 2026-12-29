@@ -63,6 +63,15 @@ public class WatermarkEditPage extends LinearLayout {
     /** 上面那个开关有待写盘：flush 时才不会把「用户清空过天气」的状态误写回「要天气」 */
     private boolean weatherPersistPending;
     private Runnable weatherPersistRunnable;
+    /**
+     * 「点进栏目就清空」用到的三个变量：清的是哪一栏、原来是什么字、用户到底敲没敲。
+     * 一个字都没敲就离开（多半是点错了）要把原来的内容放回去。
+     */
+    private String clearKey;
+    private String clearVal;
+    private boolean clearTyped;
+    /** 我们在往输入框里写文本（清空 / 还原原值）：这一下不是用户输入，不能落盘、不能算「敲过」 */
+    private boolean valueSetByUs;
     private WmConfig.Row draggingRow;
     private View draggingView;
     private boolean stylesOpen = false;
@@ -1236,15 +1245,61 @@ public class WatermarkEditPage extends LinearLayout {
 
     /** 绑定一个值输入框：聚焦出历史候选，输入即筛选，失焦落记录 */
     private void bindValueField(final EditText et, final WmConfig.Row row) {
-        bindValueField(et, row.id, row.label);
+        bindValueField(et, row.id, row.label, true);
     }
 
+    /** 项目名、单位名这类稳定字段：聚焦只弹历史候选，文本原样不动（点哪改哪） */
     private void bindValueField(final EditText et, final String key, final String label) {
+        bindValueField(et, key, label, false);
+    }
+
+    /**
+     * @param clearOnFocus 点进输入框时是否把旧内容清掉。栏目内容（施工内容、检查问题、
+     *                     施工区域等）每张照片基本整段换新，先删一遍旧字最费劲，清掉更省事；
+     *                     项目名/单位名这种整本册子不变的字段不清，误清代价太大
+     */
+    private void bindValueField(final EditText et, final String key, final String label,
+                               final boolean clearOnFocus) {
         et.setOnFocusChangeListener((v, has) -> {
             if (has) {
+                if (clearOnFocus) {
+                    String old = et.getText() == null ? "" : et.getText().toString();
+                    if (!old.trim().isEmpty()) {
+                        clearKey = key;
+                        clearVal = old;
+                        clearTyped = false;
+                        // 这一下是我们自己在改文本：不算用户输入，别去写台账、别清天气开关
+                        valueSetByUs = true;
+                        try {
+                            et.setText("");
+                            et.setSelection(0);
+                        } finally {
+                            valueSetByUs = false;
+                        }
+                    }
+                } else {
+                    // 稳定字段（项目名/单位名）一个字的改动都可能改错结论，这里不动文本：
+                    // 光标落在点到的位置，想改哪个字就改哪个字
+                }
                 showHistory(et, key, label);
             } else {
                 UiKit.hideIme(et);
+                // 点进来清掉了旧内容、又一个字没敲就离开：多半只是点到了一下，
+                // 把原内容放回去，不让「点错一下」把写好的现场描述弄丢
+                if (clearKey != null && clearKey.equals(key) && !clearTyped && clearVal != null) {
+                    final String back = clearVal;
+                    valueSetByUs = true;
+                    try {
+                        et.setText(back);
+                        et.setSelection(back.length());
+                    } finally {
+                        valueSetByUs = false;
+                    }
+                    UiKit.hint(ctx, "没改就离开，原内容已放回");
+                }
+                clearKey = null;
+                clearVal = null;
+                clearTyped = false;
                 String t = et.getText() == null ? "" : et.getText().toString().trim();
                 // 刚点叉删掉的那条，如果正好还是输入框里的文字，失焦时别再记回去，
                 // 否则「删了又自动加回来」，用户永远删不干净
@@ -1421,10 +1476,11 @@ public class WatermarkEditPage extends LinearLayout {
         TextView t = UiKit.text(ctx, "水印栏目", 16, UiKit.fg(), true);
         head.addView(t);
         boolean isEng = WmConfig.TPL_ENGINEERING.equals(cfg.template);
-        String subText = isEng
+        String subText = (isEng
                 ? "名称和内容都在行内直接改 · 长按一行拖动可调顺序 · 开关控制是否显示"
                 : "当前版式（" + MiniPreview.label(cfg.template)
-                + "）只用到下面这几栏，改了立刻生效；把某栏的开关关掉，照片上就不再印这一栏";
+                + "）只用到下面这几栏，改了立刻生效；把某栏的开关关掉，照片上就不再印这一栏")
+                + "\n点内容框就把旧内容清掉（换部位不用再删一遍）；没输入任何字就离开，原内容会自动放回";
         TextView sub = UiKit.text(ctx, subText, 12, UiKit.fgSub(), false);
         sub.setPadding(0, d(4), 0, 0);
         head.addView(sub);
@@ -1594,7 +1650,12 @@ public class WatermarkEditPage extends LinearLayout {
                 @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
                 @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
                 @Override public void afterTextChanged(Editable s) {
+                    // 「点进栏目清空」是我们自己改的文本：不算用户输入。这一步若照样往下走，
+                    // 空值会先被 cfg.setValue/save 写成「这一栏用户清空了」，天气那栏还会把
+                    // 「不要天气」的开关写进偏好；用户随后什么都没输就离开，等于把原内容白抹掉
+                    if (valueSetByUs) return;
                     String val = s == null ? "" : s.toString();
+                    if (clearKey != null && clearKey.equals(r.id)) clearTyped = true;
                     cfg.setValue(r, val);
                     if (r.isWeather()) {
                         // 空 = 用户不要天气（别自动填回）；非空 = 用户手填或刚取的，30 分钟内别再动它。
