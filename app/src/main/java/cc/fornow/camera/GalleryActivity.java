@@ -95,7 +95,7 @@ public class GalleryActivity extends Activity {
     // 存 uri 而不是下标：多选期间如果新拍的照片插到最前，下标会整体后移，
     // 以前就会「删掉显示勾选的那张、其实删了另一张」
     private final java.util.LinkedHashSet<String> sel = new java.util.LinkedHashSet<>();
-    private TextView selBtn, delBtn, cancelBtn;
+    private TextView selBtn, delBtn, shareBtn, cancelBtn;
     private final List<TextView> normalBtns = new ArrayList<>();
     /** 系统确认框（Android 11 起删相册照片必须走它）回来时要一起清掉的台账文件名 */
     private static final int REQ_DEL_PICKED = 0x51;
@@ -151,6 +151,14 @@ public class GalleryActivity extends Activity {
         delBtn.setVisibility(TextView.GONE);
         delBtn.setOnClickListener(v -> deleteSelected());
         head.addView(delBtn);
+
+        // 多选状态下把这几张直接发出去（工程留痕最常见的动作：现场照片发群里/发给甲方）。
+        // 单张分享在台账条目菜单里已有，这里补的是「一次选十几张一起发」。
+        shareBtn = UiKit.text(this, "分享", 13, UiKit.link(), false);
+        shareBtn.setPadding(d(10), d(4), d(8), d(4));
+        shareBtn.setVisibility(TextView.GONE);
+        shareBtn.setOnClickListener(v -> shareSelected());
+        head.addView(shareBtn);
 
         cancelBtn = UiKit.text(this, "取消", 13, UiKit.fgSub(), false);
         cancelBtn.setPadding(d(2), d(4), d(2), d(4));
@@ -366,9 +374,7 @@ public class GalleryActivity extends Activity {
             // 照片可能被别处删掉了，按 uri 是否还在列表里剔除，而不是比大小
             sel.retainAll(uriKeys(items));
             if (sel.isEmpty()) selectMode = false;
-            for (TextView b : normalBtns) b.setVisibility(selectMode ? TextView.GONE : TextView.VISIBLE);
-            delBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
-            cancelBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
+            syncSelButtons();
         }
         updateSelTitle();
     }
@@ -775,9 +781,7 @@ public class GalleryActivity extends Activity {
     private void setSelectMode(boolean on) {
         selectMode = on;
         if (!on) sel.clear();
-        for (TextView b : normalBtns) b.setVisibility(on ? TextView.GONE : TextView.VISIBLE);
-        delBtn.setVisibility(on ? TextView.VISIBLE : TextView.GONE);
-        cancelBtn.setVisibility(on ? TextView.VISIBLE : TextView.GONE);
+        syncSelButtons();
         updateSelTitle();
         if (adapter != null) adapter.notifyDataSetChanged();
     }
@@ -792,10 +796,82 @@ public class GalleryActivity extends Activity {
         // 全取消后仍留在选择模式、标题显示「选择照片」：这符合大多数相册的操作习惯
     }
 
+    /**
+     * 多选/普通两种状态的按钮显隐只写这一处。
+     * 以前「刚进页面」「切模式」「重扫回来」各抄一遍，加一个按钮就得改三处，漏一处那个按钮
+     * 就会在普通状态下一直挂着头顶（或者进了多选还看得见）
+     */
+    private void syncSelButtons() {
+        for (TextView b : normalBtns) {
+            if (b != null) b.setVisibility(selectMode ? TextView.GONE : TextView.VISIBLE);
+        }
+        if (delBtn != null) delBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
+        if (shareBtn != null) shareBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
+        if (cancelBtn != null) cancelBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
+    }
+
+    /** 把选中的几张一起发出去（走系统分享面板，微信/QQ/邮件都能接） */
+    private void shareSelected() {
+        if (sel.isEmpty()) {
+            toast("先点选要分享的照片");
+            return;
+        }
+        final java.util.List<Uri> uris = new ArrayList<>();
+        for (String key : sel) {
+            Uri u = Uri.parse(key);
+            if (!items.contains(u)) continue;   // 多选期间被别处删掉的就不再发
+            uris.add(u);
+        }
+        if (uris.isEmpty()) {
+            toast("选中的照片已经不在了，重新选一下");
+            return;
+        }
+        // 微信一次塞太多张会直接失败、也容易把对方手机内存拖垮，先挡一道
+        if (uris.size() > 20) {
+            toast("一次最多分享 20 张，先少选几张");
+            return;
+        }
+        if (uris.size() == 1) {
+            // 一张时走单图分享：有些应用（备忘录、部分 IM）不认 SEND_MULTIPLE
+            Intent one = new Intent(Intent.ACTION_SEND);
+            one.setType("image/*");
+            one.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+            one.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try {
+                startActivity(Intent.createChooser(one, "分享照片"));
+            } catch (Throwable t) {
+                toast("没有能接收照片的应用");
+            }
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE);
+        i.setType("image/*");
+        i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, new ArrayList<>(uris));
+        // 多图分享必须把每个 uri 也放进 ClipData：只给 EXTRA_STREAM 时，接收方拿不到
+        // 逐张的读权限，很多机型上对方打开就是空图（单图分享靠 EXTRA_STREAM 一般够用）
+        android.content.ClipData cd = null;
+        for (Uri u : uris) {
+            android.content.ClipData.Item item = new android.content.ClipData.Item(u);
+            if (cd == null) {
+                cd = new android.content.ClipData("照片", new String[]{"image/*"}, item);
+            } else {
+                cd.addItem(item);
+            }
+        }
+        if (cd != null) i.setClipData(cd);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(Intent.createChooser(i, "分享 " + uris.size() + " 张照片"));
+        } catch (Throwable t) {
+            toast("没有能接收照片的应用");
+        }
+    }
+
     private void updateSelTitle() {
         if (selectMode) {
             titleView.setText(sel.isEmpty() ? "选择照片" : "已选 " + sel.size() + " 张");
             delBtn.setText(sel.isEmpty() ? "删除" : "删除(" + sel.size() + ")");
+            if (shareBtn != null) shareBtn.setText(sel.isEmpty() ? "分享" : "分享(" + sel.size() + ")");
         } else {
             titleView.setText(items.size() == 0 ? "我的照片" : "我的照片 " + items.size());
         }
