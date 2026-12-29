@@ -1,8 +1,8 @@
 {
-  "versionCode": 575,
-  "versionName": "1.0.575",
-  "notes": "575: 分享记录时照片在相簿里就连图一起发（image/jpeg + EXTRA_STREAM + clipData 授读权限），带图失败自动退回只发文字；「打开照片」的查库补上整段目录名精筛，同前缀目录的同名照片不会再被当成这条记录那张。",
-  "changelog": "575: 分享记录连图一起发；打开照片的查库按整段目录名精筛",
+  "versionCode": 576,
+  "versionName": "1.0.576",
+  "notes": "576: 日报跨天（近7天、补拍漏到第二天）时「时间」列改印「MM-dd HH:mm」并把表头改成「日期时间」、该列加宽 8pt，修掉七天册子里每行都是 08:30:00 分不清是哪天的问题；单日册子仍是 HH:mm:ss。",
+  "changelog": "576: 跨天日报的时间列带日期（MM-dd HH:mm），单日不变",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1230254,
   "date": "2026-12-29"

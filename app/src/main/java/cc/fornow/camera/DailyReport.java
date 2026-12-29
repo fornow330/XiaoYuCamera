@@ -58,12 +58,16 @@ public class DailyReport {
         SimpleDateFormat dateFmt = new SimpleDateFormat("yyyy年MM月dd日 EEEE", Locale.CHINA);
         SimpleDateFormat shortDay = new SimpleDateFormat("yyyy年MM月dd日", Locale.CHINA);
         SimpleDateFormat fileDay = new SimpleDateFormat("yyyyMMdd", Locale.US);
-        SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss", Locale.CHINA);
         // 区间可能跨天（补拍漏拍到第二天，或者直接按「近 7 天」出册）：只写 from 那一天的话，
         // 册子里明明摆着两天的记录，标题只标一天，甲方照着日期核对就对不上
-        String day = shortDay.format(new Date(fromTs)).equals(shortDay.format(new Date(toTs)))
-                ? dateFmt.format(new Date(fromTs))
-                : shortDay.format(new Date(fromTs)) + " 至 " + shortDay.format(new Date(toTs));
+        boolean crossDay = !shortDay.format(new Date(fromTs)).equals(shortDay.format(new Date(toTs)));
+        // 跨天时「时间」列必须带日期：原来一律印 HH:mm:ss，七天册子里每行都是 08:30:00，
+        // 甲方拿到手根本分不清哪条是哪天的，逐条对照片就对错了
+        SimpleDateFormat timeFmt = new SimpleDateFormat(crossDay ? "MM-dd HH:mm" : "HH:mm:ss",
+                Locale.CHINA);
+        String day = crossDay
+                ? shortDay.format(new Date(fromTs)) + " 至 " + shortDay.format(new Date(toTs))
+                : dateFmt.format(new Date(fromTs));
 
         // 页眉的项目/单位要跟这一天的记录对得上：换过项目后，当前配置里的项目名
         // 可能已经是别人的工地，日报印上去就跟照片上的字不一致了。
@@ -128,12 +132,15 @@ public class DailyReport {
 
             // 表头
             // 七列：文件名和校验码是给甲方逐条对照片用的（按文件名能在相册里直接搜到）
-            float[] xs = {LEFT + 2, LEFT + 22, LEFT + 70, LEFT + 134, LEFT + 232, LEFT + 330, LEFT + 424};
+            // 跨天那版给时间列多留 8pt（日期和时间要挤在同一格里），区域列让出来一点，
+            // 后面几列的坐标不动，校验码那列的宽度和截断口径不受影响
+            float[] xs = {LEFT + 2, LEFT + 22, LEFT + (crossDay ? 78 : 70),
+                    LEFT + 134, LEFT + 232, LEFT + 330, LEFT + 424};
             p.setTextSize(8.5f);
             p.setFakeBoldText(true);
             p.setColor(0xFF5A6270);
             c.drawText("序", xs[0], 138, p);
-            c.drawText("时间", xs[1], 138, p);
+            c.drawText(crossDay ? "日期时间" : "时间", xs[1], 138, p);
             c.drawText("区域", xs[2], 138, p);
             c.drawText("施工内容", xs[3], 138, p);
             c.drawText("检查问题", xs[4], 138, p);
