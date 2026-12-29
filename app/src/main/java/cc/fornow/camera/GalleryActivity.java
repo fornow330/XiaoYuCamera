@@ -425,8 +425,14 @@ public class GalleryActivity extends Activity {
             toast("还没有照片");
             return;
         }
-        // 先按整段选，省得几十张一张张勾；想个别挑就进手动模式
-        final String[] scopes = {"全部照片", "近 7 天", "今天", "手动挑选（逐张勾）",
+        // 先按整段选，省得几十张一张张勾；想个别挑就进手动模式。
+        // 列表本来就是「当前筛选这一批」，筛着项目的时候「全部照片」是「本项目全部」，
+        // 文案必须跟着说清楚：以前一律写「全部照片」，用户会以为把别的项目也印进去了
+        final String inScope = subFilter == null ? "全部照片" : "本项目全部（" + subFilter + "）";
+        final String[] scopes = {inScope,
+                subFilter == null ? "近 7 天" : "本项目近 7 天",
+                subFilter == null ? "今天" : "本项目今天",
+                "手动挑选（逐张勾）",
                 "填写单位与编制人"};
         new AlertDialog.Builder(this)
                 .setTitle("生成影像记录报告")

@@ -1583,7 +1583,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private static final int[] INK_COLORS = {0xFFFF3B30, 0xFFFFD400, 0xFFFFFFFF};
     private GridOverlay camGrid;
     private boolean camFront = false;
-    private int flashMode = android.hardware.camera2.CaptureRequest.CONTROL_AE_MODE_ON;
 
     /** 当前取景框是不是横的（横拿手机时为 true，界面本身不转） */
 

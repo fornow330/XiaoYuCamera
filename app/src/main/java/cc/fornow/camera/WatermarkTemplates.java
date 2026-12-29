@@ -41,7 +41,7 @@ public class WatermarkTemplates {
     /* ---------------- 时间解析（缓存一帧） ---------------- */
 
     private static String tKey;
-    private static String tTime, tTimeSec, tDate, tWeek, tWeather;
+    private static String tTime, tTimeSec, tDate, tWeek;
 
     /**
      * 时间格式一次建好复用：视频加水印是逐帧画，水印时间每秒都在变，
