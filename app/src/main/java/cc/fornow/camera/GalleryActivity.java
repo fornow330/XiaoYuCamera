@@ -120,7 +120,7 @@ public class GalleryActivity extends Activity {
         normalBtns.add(report);
         normalBtns.add(selBtn);
 
-        delBtn = UiKit.text(this, "删除", 13, 0xFFE8453C, true);
+        delBtn = UiKit.text(this, "删除", 13, UiKit.danger(), true);
         delBtn.setPadding(d(10), d(4), d(8), d(4));
         delBtn.setVisibility(TextView.GONE);
         delBtn.setOnClickListener(v -> deleteSelected());

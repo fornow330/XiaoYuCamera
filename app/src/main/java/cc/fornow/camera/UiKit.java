@@ -57,6 +57,10 @@ public class UiKit {
     /** 可点击链接蓝 */
     public static int link() { return night ? 0xFF6FB0FF : 0xFF1677FF; }
 
+    /** 危险/警示红（删除按钮、有问题的记录）：深色底上要提亮一档，
+     *  直接用浅色那支 #E8453C 压在 #191E25 上发暗、读不清 */
+    public static int danger() { return night ? 0xFFFF7369 : 0xFFE8453C; }
+
     /** 提示文字色：深色底用白字，浅色底用深字 */
     public static int hintFg() { return night ? 0xFFFFFFFF : 0xFF14171B; }
 

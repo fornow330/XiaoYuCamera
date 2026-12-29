@@ -45,7 +45,9 @@ public class RecordListActivity extends Activity {
     private ListView list;
     private TextView empty;
     private Adapter adapter;
-    private final SimpleDateFormat dayFmt = new SimpleDateFormat("MM-dd", Locale.US);
+    // 带年份（省两位）：工地上的台账常常跨年，一册里去年 12 月和今年 12 月都只写「12-18」时
+    // 根本分不出是哪一年，翻回去核对就错行。左侧那列也因此加宽到 66dp
+    private final SimpleDateFormat dayFmt = new SimpleDateFormat("yy-MM-dd", Locale.US);
     private final SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm", Locale.US);
 
     @Override
@@ -904,7 +906,7 @@ public class RecordListActivity extends Activity {
                 TextView t2 = UiKit.text(RecordListActivity.this, "", 11, UiKit.fgSub(), false);
                 left.addView(t1);
                 left.addView(t2);
-                row.addView(left, new LinearLayout.LayoutParams(d(52), UiKit.WRAP));
+                row.addView(left, new LinearLayout.LayoutParams(d(66), UiKit.WRAP));
 
                 LinearLayout mid = new LinearLayout(RecordListActivity.this);
                 mid.setOrientation(LinearLayout.VERTICAL);
@@ -943,7 +945,7 @@ public class RecordListActivity extends Activity {
             StringBuilder sb = new StringBuilder(pj);
             if (r.problem != null && !r.problem.trim().isEmpty()) {
                 sb.append(sb.length() > 0 ? " · " : "").append("问题：").append(r.problem.trim());
-                h.sub.setTextColor(0xFFE8453C);
+                h.sub.setTextColor(UiKit.danger());
             } else if (manual) {
                 sb.append(sb.length() > 0 ? " · " : "").append("无照片");
                 h.sub.setTextColor(UiKit.fgSub());
