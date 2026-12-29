@@ -2558,19 +2558,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (camHint != null) camHint.setVisibility(land ? View.INVISIBLE : View.VISIBLE);
     }
 
-    private boolean isTabView(TextView tv) {
-        for (TextView t : tabs) if (t == tv) return true;
-        return false;
-    }
-
-    /** 超过 3 个字就拆两行，例如「水印编辑」→「水印\n编辑」 */
-    private String wrapLabel(String s) {
-        if (s.contains("\n")) return s;          // 本来就是两行的（比如左上角标题）不动
-        if (s.length() <= 2) return s;
-        int cut = (s.length() + 1) / 2;
-        return s.substring(0, cut) + "\n" + s.substring(cut);
-    }
-
     private void applyRotation(int rot) {
         deviceRotation = rot;
         if (imageCapture != null) imageCapture.setTargetRotation(rot);

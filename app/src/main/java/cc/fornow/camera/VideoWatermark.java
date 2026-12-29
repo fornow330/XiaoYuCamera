@@ -100,63 +100,6 @@ public class VideoWatermark {
     /** 记录最后一次失败原因，方便提示里带上 */
     private static volatile String lastFail;
 
-    static int probe(boolean software, int sizeMode) {
-        MediaCodec enc = null;
-        Bitmap bmp = null;
-        try {
-            String name = software ? pickSoftwareEncoder() : null;
-            enc = name != null ? MediaCodec.createByCodecName(name)
-                    : MediaCodec.createEncoderByType("video/avc");
-            int w = 160, h = 96;
-            MediaFormat f = MediaFormat.createVideoFormat("video/avc", w, h);
-            f.setInteger(MediaFormat.KEY_COLOR_FORMAT,
-                    MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
-            f.setInteger(MediaFormat.KEY_BIT_RATE, 1_000_000);
-            f.setInteger(MediaFormat.KEY_FRAME_RATE, 30);
-            f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
-            enc.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-            enc.start();
-            bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            new Canvas(bmp).drawColor(0xFF336699);
-            for (int i = 0; i < 3; i++) feedEncoder(enc, bmp, i * 30_000L, sizeMode);
-            for (int k = 0; k < 20; k++) {
-                int in = enc.dequeueInputBuffer(500);
-                if (in >= 0) {
-                    enc.queueInputBuffer(in, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
-                    break;
-                }
-            }
-            int samples = 0;
-            MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo();
-            long deadline = System.currentTimeMillis() + 3000;
-            while (System.currentTimeMillis() < deadline) {
-                int oi = enc.dequeueOutputBuffer(bi, 300);
-                if (oi >= 0) {
-                    if (bi.size > 0 && (bi.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) samples++;
-                    boolean eos = (bi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
-                    enc.releaseOutputBuffer(oi, false);
-                    if (eos) break;
-                }
-            }
-            return samples;
-        } catch (Throwable t) {
-            return -1;
-        } finally {
-            if (bmp != null && !bmp.isRecycled()) bmp.recycle();
-            if (enc != null) {
-                try {
-                    enc.stop();
-                } catch (Throwable ignored) {
-                }
-                try {
-                    enc.release();
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-    }
-
-
     /** 视频第一帧对应的真实时刻：水印上的时间要跟着画面走，不能是「处理这一刻」的钟点 */
     static long videoStartMs(Context ctx, Uri src, long durationUs) {
         try {
@@ -209,33 +152,6 @@ public class VideoWatermark {
         byte[] r = new byte[a.length + b.length];
         System.arraycopy(a, 0, r, 0, a.length);
         System.arraycopy(b, 0, r, a.length, b.length);
-        return r;
-    }
-
-    /** 按 Annex-B 起始码把码流参数拆成 SPS / PPS 两段，喂给封装头 */
-    private static byte[][] splitNal(byte[] buf) {
-        java.util.ArrayList<byte[]> out = new java.util.ArrayList<>();
-        int i = 0, n = buf.length;
-        int start = -1;
-        while (i + 2 < n) {
-            if (buf[i] == 0 && buf[i + 1] == 0 && (buf[i + 2] == 1
-                    || (i + 3 < n && buf[i + 2] == 0 && buf[i + 3] == 1))) {
-                int scLen = buf[i + 2] == 1 ? 3 : 4;
-                if (start >= 0) out.add(copyOf(buf, start, i));
-                start = i;
-                i += scLen;
-            } else {
-                i++;
-            }
-        }
-        if (start >= 0) out.add(copyOf(buf, start, n));
-        byte[][] r = new byte[out.size()][];
-        return out.toArray(r);
-    }
-
-    private static byte[] copyOf(byte[] b, int from, int to) {
-        byte[] r = new byte[to - from];
-        System.arraycopy(b, from, r, 0, r.length);
         return r;
     }
 
@@ -557,12 +473,17 @@ public class VideoWatermark {
                     Image img = dec.getOutputImage(dIdx);
                     if (img == null) throw new Exception("解码器没给出图像，这台机器不支持此方案");
                     int iw = img.getWidth(), ih = img.getHeight();
-                    if (rawBmp == null || rawBmp.getWidth() != iw || rawBmp.getHeight() != ih) {
+                    // 不需要旋转、解码尺寸又正好等于输出尺寸时，直接把色彩转换写进 out：
+                    // 原来先转进 rawBmp 再整屏 drawBitmap 到 out，每帧白拷一遍 8MB（1080p）。
+                    // 之后画水印是在 out 上贴 wmLayer（另一个位图），自绘自不会发生
+                    boolean direct = rot == 0 && iw == outW && ih == outH;
+                    Bitmap target = direct ? out : rawBmp;
+                    if (!direct && (rawBmp == null || rawBmp.getWidth() != iw || rawBmp.getHeight() != ih)) {
                         if (rawBmp != null) rawBmp.recycle();
                         rawBmp = Bitmap.createBitmap(iw, ih, Bitmap.Config.ARGB_8888);
                     }
-                    yuvToBitmapInto(img, rawBmp);
-                    frame = rawBmp;
+                    yuvToBitmapInto(img, target);
+                    frame = target;
                 }
                 dec.releaseOutputBuffer(dIdx, false);
 
@@ -581,7 +502,9 @@ public class VideoWatermark {
                         rotateInto(frame, rot, rotBmp, rotPaint);
                         frame = rotBmp;
                     }
-                    if (frame.getWidth() == outW && frame.getHeight() == outH) {
+                    if (frame == out) {
+                        // 解码已经直接写进 out，这一帧不用再拷
+                    } else if (frame.getWidth() == outW && frame.getHeight() == outH) {
                         cv.drawBitmap(frame, 0f, 0f, null);   // 正好铺满，省掉一次整屏清黑
                     } else {
                         cv.drawColor(0xFF000000);
@@ -1139,38 +1062,6 @@ public class VideoWatermark {
             ARGB_BUF.set(a);
         }
         return a;
-    }
-
-    static Bitmap yuvToBitmap(Image img, int w, int h) {
-        int[] argb = argbBuf(w * h);
-        Image.Plane[] planes = img.getPlanes();
-        ByteBuffer yb = planes[0].getBuffer();
-        ByteBuffer ub = planes[1].getBuffer();
-        ByteBuffer vb = planes[2].getBuffer();
-        int yRow = planes[0].getRowStride();
-        int yPix = planes[0].getPixelStride();
-        int uRow = planes[1].getRowStride();
-        int uPix = planes[1].getPixelStride();
-        int vRow = planes[2].getRowStride();
-        int vPix = planes[2].getPixelStride();
-
-        int idx = 0;
-        for (int y = 0; y < h; y++) {
-            int yOff = y * yRow;
-            int uOff = (y / 2) * uRow;
-            int vOff = (y / 2) * vRow;
-            for (int x = 0; x < w; x++) {
-                int Y = (yb.get(yOff + x * yPix) & 0xFF) - 16;
-                int U = (ub.get(uOff + (x / 2) * uPix) & 0xFF) - 128;
-                int V = (vb.get(vOff + (x / 2) * vPix) & 0xFF) - 128;
-                if (Y < 0) Y = 0;
-                int r = (int) ((298 * Y + 409 * V + 128) >> 8);
-                int g = (int) ((298 * Y - 100 * U - 208 * V + 128) >> 8);
-                int b = (int) ((298 * Y + 516 * U + 128) >> 8);
-                argb[idx++] = 0xFF000000 | (clamp(r) << 16) | (clamp(g) << 8) | clamp(b);
-            }
-        }
-        return Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888);
     }
 
     /** 同上，但把结果写进已有的位图：整段视频只分配一块，省掉每帧 3MB 的新建/回收 */

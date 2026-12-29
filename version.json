@@ -1,8 +1,8 @@
 {
-  "versionCode": 576,
-  "versionName": "1.0.576",
-  "notes": "576: 日报跨天（近7天、补拍漏到第二天）时「时间」列改印「MM-dd HH:mm」并把表头改成「日期时间」、该列加宽 8pt，修掉七天册子里每行都是 08:30:00 分不清是哪天的问题；单日册子仍是 HH:mm:ss。",
-  "changelog": "576: 跨天日报的时间列带日期（MM-dd HH:mm），单日不变",
+  "versionCode": 577,
+  "versionName": "1.0.577",
+  "notes": "577: 视频加水印热路径：不旋转且尺寸对齐时把色彩转换直接写进输出位图，省掉每帧一次整屏 8MB 拷贝；同时删掉长期没人调用的三条死代码（编码器探测 probe、NALU 拆分、旧的非复用版 yuvToBitmap，共 115 行）。查表方案实测 0.97x（JVM 乘法本就不贵，多一次查表反而不划算）已放弃。",
+  "changelog": "577: 视频热路径省掉每帧一次整屏拷贝；清理 115 行死代码",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1230254,
   "date": "2026-12-29"
