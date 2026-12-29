@@ -1199,18 +1199,31 @@ public class WatermarkEditPage extends LinearLayout {
         TextView t2 = UiKit.text(ctx, "清掉内容与问题", 12, UiKit.fgSub(), false);
         box.addView(t2);
         box.setOnClickListener(v -> {
-            cfg.content = "";
-            cfg.problem = "";
-            for (WmConfig.Row r : cfg.rows) {
-                if (r == null) continue;
-                if (WmConfig.ID_CONTENT.equals(r.id) || WmConfig.ID_PROBLEM.equals(r.id)) r.value = "";
-            }
-            cfg.save(ctx);
-            rebuildList();
-            host.onCfgChanged();
-            UiKit.hint(ctx, "内容已清空" );
+            // 这一下会把两个栏位的字一起抹掉，现场点偏一次就得重新敲一遍，
+            // 所以先问一句再动手；问的时候把「哪些保留」写清楚，免得以为连项目名一起清空了
+            new AlertDialog.Builder(ctx)
+                    .setTitle("清空内容与问题？")
+                    .setMessage("「施工内容」「检查问题」两栏会清空，项目、区域、单位、拍摄时间等其它栏保留。"
+                            + "清空后照片上这两栏不再印字。")
+                    .setPositiveButton("清空", (d1, w1) -> doClearValues())
+                    .setNegativeButton("取消", null)
+                    .show();
         });
         return box;
+    }
+
+    /** 真的把施工内容/检查问题清掉（含行内的值），其它栏一律不动 */
+    private void doClearValues() {
+        cfg.content = "";
+        cfg.problem = "";
+        for (WmConfig.Row r : cfg.rows) {
+            if (r == null) continue;
+            if (WmConfig.ID_CONTENT.equals(r.id) || WmConfig.ID_PROBLEM.equals(r.id)) r.value = "";
+        }
+        cfg.save(ctx);
+        rebuildList();
+        host.onCfgChanged();
+        UiKit.hint(ctx, "内容已清空");
     }
 
     /* ---------------- 输入历史候选 ---------------- */
@@ -1477,6 +1490,13 @@ public class WatermarkEditPage extends LinearLayout {
             note.setGravity(Gravity.CENTER);
             note.setPadding(d(16), d(14), d(16), d(12));
             wrap.addView(note);
+        }
+
+        // 「一键清空内容与问题」：这个方法早写好了，但一直没挂到页面上，等于没有入口。
+        // 一个工地换检查部位时，最常做的就是「内容、问题清掉重填」，逐行删字太慢。
+        // 没有这两栏的版式不摆，免得点了才发现没东西可清
+        if (cfg.hasRow(WmConfig.ID_CONTENT) || cfg.hasRow(WmConfig.ID_PROBLEM)) {
+            wrap.addView(rowClearValues());
         }
 
         list.addView(wrap);

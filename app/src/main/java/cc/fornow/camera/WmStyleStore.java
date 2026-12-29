@@ -686,29 +686,7 @@ public class WmStyleStore {
         return shown * 100 + filled * 10 + (unit ? 1 : 0);
     }
 
-    /** 用 s 的内容覆盖 target，保留 target 原来的名字与序号 */
-    private static void copyInto(Style target, Style s) {
-        target.project = s.project;
-        target.area = s.area;
-        target.content = s.content;
-        target.unit = s.unit;
-        target.showLogo = s.showLogo;
-        target.showProject = s.showProject;
-        target.showUnit = s.showUnit;
-        // 「照片上印校验码」也是样式内容的一部分（sameContent 就在比这一项）：
-        // 这里漏掉的话，按内容覆盖时开关会留着目标那份旧值，跟刚覆盖进来的样式对不上
-        target.verifyOnPhoto = s.verifyOnPhoto;
-        target.cardAlpha = s.cardAlpha;
-        target.rowsJson = s.rowsJson;
-        target.template = s.template;
-        target.widthRatio = s.widthRatio;
-        target.opacity = s.opacity;
-        target.colorPrimary = s.colorPrimary;
-        target.colorAccent = s.colorAccent;
-        target.posX = s.posX;
-        target.posY = s.posY;
-    }
-
+    
     public static Style find(List<Style> list, String name) {
         if (name == null) return null;
         for (Style s : list) if (s.name.equals(name)) return s;

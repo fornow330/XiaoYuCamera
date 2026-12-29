@@ -591,29 +591,7 @@ public class GalleryActivity extends Activity {
         });
     }
 
-    /** 导出台账 CSV（拍摄时间/项目/区域/内容/校验码），先选时间范围，Excel 双击就能开 */
-    private void exportLedger() {
-        final List<RecordStore.Rec> recs = RecordStore.list(this);
-        if (recs.isEmpty()) {
-            toast("还没有台账记录，先拍几张照片");
-            return;
-        }
-        final long now = System.currentTimeMillis();
-        final String[] rangeName = {"照片台账_今天", "照片台账_近7天", "照片台账_全部"};
-        String[] rangeLabel = {"今天", "近 7 天", "全部"};
-        new AlertDialog.Builder(this)
-                .setTitle("导出台账（共 " + recs.size() + " 条）")
-                .setItems(rangeLabel, (d, which) -> {
-                    long from;
-                    if (which == 0) from = startOfToday();
-                    else if (which == 1) from = UiKit.dayStart(6);
-                    else from = 0L;
-                    pickProjectThenExport(from, now, rangeName[which], recs);
-                })
-                .setNegativeButton("取消", null)
-                .show();
-    }
-
+    
     /** 这个范围里有多个项目就再问一次按哪个项目导 */
     private void pickProjectThenExport(long from, long to, String baseName,
                                        List<RecordStore.Rec> recs) {
@@ -1022,57 +1000,7 @@ public class GalleryActivity extends Activity {
                 .show();
     }
 
-    private void confirmDelete(Uri uri) {
-        new AlertDialog.Builder(this)
-                .setTitle("删除这张照片？")
-                // 实际会同时把台账里这条记录删掉，原来写「不影响归档」会让人以为台账还在
-                .setMessage("照片和台账里的这条记录都会删掉；已经导出到电脑的 CSV/PDF 不受影响。")
-                .setPositiveButton("删除", (d, w) -> {
-                    // 单张也一样：Android 11 起不是本应用创建的照片，直接 delete 会被系统拦下
-                    if (Build.VERSION.SDK_INT >= 30) {
-                        pendingDelNames.clear();
-                        pendingDelNames.add(nameFor(uri));
-                        try {
-                            java.util.List<Uri> one = new java.util.ArrayList<>();
-                            one.add(uri);
-                            android.app.PendingIntent pi = MediaStore.createDeleteRequest(
-                                    getContentResolver(), one);
-                            startIntentSenderForResult(pi.getIntentSender(), REQ_DEL_PICKED,
-                                    null, 0, 0, 0);
-                            return;
-                        } catch (Throwable ignored) {
-                        }
-                    }
-                    final String nm = nameFor(uri);
-                    // 以前删除在主线程做跨进程调用，接着立刻 reload——删的动作还没落地，
-                    // 查回来的列表里这张还在，看着就是「删了又出现」
-                    pool.execute(() -> {
-                        // 删成功与否要分清：部分机型/权限受限时 delete 返回 0 且不抛异常，
-                        // 以前不管结果一律清台账并提示「已删除」，照片其实还在相簿里，
-                        // 台账那条却没了 —— 正是别处一直在防的「有照片、没台账」
-                        int n = -1;
-                        try {
-                            n = getContentResolver().delete(uri, null, null);
-                        } catch (Throwable ignored) { }
-                        final boolean gone = n > 0 || !stillInAlbum(nm);
-                        if (gone) {
-                            try {
-                                RecordStore.removeByName(this, nm);
-                            } catch (Throwable ignored) { }
-                        }
-                        runOnUiThread(() -> {
-                            if (isFinishing() || isDestroyed()) return;
-                            lastReloadMs = 0;      // 这次必须真刷新
-                            reload();
-                            toast(gone ? "已删除这张照片"
-                                    : "系统没让删这张，照片和台账里的记录都还在");
-                        });
-                    });
-                })
-                .setNegativeButton("取消", null)
-                .show();
-    }
-
+    
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
