@@ -419,10 +419,16 @@ public class WatermarkEditPage extends LinearLayout {
 
         // 卡底浓度：配色自带的半透明固定不变，但强光下的水泥地、浅色白墙常常要另调一档
         LinearLayout capRow = baseRow();
-        capRow.addView(UiKit.text(ctx, "卡底浓度", 16, UiKit.fg(), false),
-                new LayoutParams(0, UiKit.WRAP, 1f));
         final int[] capVals = {0, 0xFF, 0xD9, 0xB3, 0x8C};
         final String[] capNames = {"默认", "浓", "中", "淡", "极淡"};
+        // 导进来的样式包（或旧版本）里的浓度值不一定落在这五档上：
+        // 以前五个 chip 全不高亮，用户看不出当前到底多浓，点一下还以为是「没效果」
+        boolean capOffGrid = cfg.cardAlpha != 0;
+        for (int v : capVals) if (v == cfg.cardAlpha) capOffGrid = false;
+        capRow.addView(UiKit.text(ctx, capOffGrid
+                ? "卡底浓度 · 当前 " + Math.round(cfg.cardAlpha * 100f / 255f) + "%"
+                : "卡底浓度", 16, UiKit.fg(), false),
+                new LayoutParams(0, UiKit.WRAP, 1f));
         for (int i = 0; i < capVals.length; i++) {
             final int v = capVals[i];
             final boolean on = cfg.cardAlpha == v;

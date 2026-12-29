@@ -889,38 +889,89 @@ public class GalleryActivity extends Activity {
             // 台账却没这条了，日报/CSV 再也对不上，正是别处一直在防的「有照片、没台账」。
             // 现在逐张回查相簿：确实不在的才清台账。
             if (resultCode == RESULT_OK && !pendingDelNames.isEmpty()) {
-                int gone = 0;
-                int unknown = 0;
-                java.util.List<String> really = new java.util.ArrayList<>();
-                for (String n : pendingDelNames) {
-                    if (n == null || n.isEmpty()) {
-                        // 名字取不到就没法回查相簿：既不能清台账（照片可能还在），也不算「没删」
-                        unknown++;
-                        continue;
+                final java.util.List<String> pend = new java.util.ArrayList<>(pendingDelNames);
+                pendingDelNames.clear();
+                // 回查要查库：以前在主线程里逐张调一次 MediaStore（每张一次跨进程 query），
+                // 多选删三十张时删完界面要白一下才回来。这里整段搬到后台，而且只查一次库拿全部文件名
+                pool.execute(() -> {
+                    final java.util.Set<String> alive = albumNames();
+                    int gone = 0;
+                    int unknown = 0;
+                    java.util.List<String> really = new java.util.ArrayList<>();
+                    for (String n : pend) {
+                        if (n == null || n.isEmpty()) {
+                            // 名字取不到就没法回查相簿：既不能清台账（照片可能还在），也不算「没删」
+                            unknown++;
+                            continue;
+                        }
+                        // 一次查库失败（相册服务异常、权限刚被收回）：没法断定谁被删了，
+                        // 整批都按「未知」处理，台账原样留着，别趁一次异常把记录清空
+                        if (alive == null) {
+                            unknown++;
+                            continue;
+                        }
+                        if (!alive.contains(n)) {
+                            really.add(n);      // 只放真正不在相簿里的名字，绝不能放 ""
+                            gone++;
+                        }
                     }
-                    if (!stillInAlbum(n)) {
-                        really.add(n);      // 只放真正不在相簿里的名字，绝不能放 ""
-                        gone++;
+                    if (!really.isEmpty()) {
+                        try {
+                            RecordStore.removeByNames(this, really);
+                        } catch (Throwable ignored) {
+                        }
                     }
-                }
-                if (!really.isEmpty()) {
-                    try {
-                        RecordStore.removeByNames(this, really);
-                    } catch (Throwable ignored) {
-                    }
-                }
-                int left = pendingDelNames.size() - gone - unknown;
-                if (gone == 0) toast(unknown > 0 ? "取不到照片名，台账先留着" : "照片还在，没有删除");
-                else if (left == 0) toast("已删除 " + gone + " 张");
-                else toast("删掉 " + gone + " 张，有 " + left + " 张没删（台账保留）");
+                    final int gf = gone, uf = unknown, left = pend.size() - gone - unknown;
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (gf == 0) toast(uf > 0 ? "没法确认哪几张真删掉了，台账先留着" : "照片还在，没有删除");
+                        else if (left == 0) toast("已删除 " + gf + " 张");
+                        else toast("删掉 " + gf + " 张，有 " + left + " 张没删（台账保留）");
+                        lastReloadMs = 0;
+                        setSelectMode(false);
+                        reload();
+                    });
+                });
             } else {
                 toast("没有删除");
+                pendingDelNames.clear();
+                lastReloadMs = 0;
+                setSelectMode(false);
+                reload();
             }
-            pendingDelNames.clear();
-            lastReloadMs = 0;
-            setSelectMode(false);
-            reload();
         }
+    }
+
+    /**
+     * 本相簿里现存的全部文件名，一次查完。
+     * 删除确认框回来时要逐张判断「还在不在相簿里」：以前每张单独查一次库，
+     * 多选删几十张就是几十次跨进程查询，全压在主线程上。改成一次查全量再比对。
+     * 查询失败返回 null（而不是空集）：空集会被当成「全都删掉了」，
+     * 一次相册服务异常就会把整批台账清掉。
+     */
+    private java.util.Set<String> albumNames() {
+        java.util.HashSet<String> out = new java.util.HashSet<>();
+        android.database.Cursor c = null;
+        boolean ok = false;
+        try {
+            String[] proj = new String[]{android.provider.MediaStore.Images.Media.DISPLAY_NAME};
+            String where = Build.VERSION.SDK_INT >= 29
+                    ? android.provider.MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
+                    : android.provider.MediaStore.Images.Media.DATA + " LIKE ?";
+            c = getContentResolver().query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    proj, where, new String[]{"%" + ImageSaver.ALBUM + "%"}, null);
+            if (c != null) {
+                while (c.moveToNext()) {
+                    String n = c.getString(0);
+                    if (n != null && !n.isEmpty()) out.add(n);
+                }
+                ok = true;
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        return ok ? out : null;
     }
 
     /** 这张照片现在还在这台手机的相簿里吗（按文件名回查，删除确认框回来时用） */
