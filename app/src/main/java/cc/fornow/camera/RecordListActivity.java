@@ -601,14 +601,15 @@ public class RecordListActivity extends Activity {
 
     /** 长按一条：看详情 / 改记录 / 打开照片 / 复制信息（现场直接粘到微信里发给施工方核对） */
     private void itemMenu(final RecordStore.Rec r) {
-        String[] items = {"查看详情", "修改记录", "打开照片", "复制这条信息"};
+        String[] items = {"查看详情", "修改记录", "打开照片", "复制这条信息", "分享这条记录"};
         new AlertDialog.Builder(this)
                 .setTitle("这条记录")
                 .setItems(items, (d, which) -> {
                     if (which == 0) detail(r);
                     else if (which == 1) edit(r);
                     else if (which == 2) openRecord(r);
-                    else copyRecord(r);
+                    else if (which == 3) copyRecord(r);
+                    else shareRecord(r);
                 })
                 .setNegativeButton("取消", null)
                 .show();
@@ -647,6 +648,27 @@ public class RecordListActivity extends Activity {
             if (Build.VERSION.SDK_INT < 33) toast("已复制，去微信/文档里粘贴就行");
         } catch (Throwable t) {
             toast("复制失败：" + (t.getMessage() == null ? "系统剪贴板不可用" : t.getMessage()));
+        }
+    }
+
+    /**
+     * 把这条记录整条发出去（微信、钉钉、邮件、备忘录都能接）。
+     * 以前只能先「复制这条信息」再自己找地方粘贴：临时给施工方发一条、
+     * 或往监理群里报一条，手上没有输入法可用的时候就很别扭。
+     */
+    private void shareRecord(RecordStore.Rec r) {
+        try {
+            Intent it = new Intent(Intent.ACTION_SEND);
+            it.setType("text/plain");
+            // 主题带上日期：收到邮件/消息列表里一眼能认出是哪一天的哪条
+            it.putExtra(Intent.EXTRA_SUBJECT, "水印记录 "
+                    + new SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                    .format(new java.util.Date(r.ts)));
+            it.putExtra(Intent.EXTRA_TEXT, summaryOf(r));
+            startActivity(Intent.createChooser(it, "分享这条记录"));
+        } catch (Throwable t) {
+            // 没装任何能收文本的应用时 createChooser 会抛 ActivityNotFoundException
+            toast("这台手机没有能接收文本的应用");
         }
     }
 
