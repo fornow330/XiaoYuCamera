@@ -242,15 +242,19 @@ public class RecordListActivity extends Activity {
         java.util.HashSet<String> set = new java.util.HashSet<>();
         android.database.Cursor c = null;
         try {
-            String where = Build.VERSION.SDK_INT >= 29
-                    ? android.provider.MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
-                    : android.provider.MediaStore.Images.Media.DATA + " LIKE ?";
+            String col = Build.VERSION.SDK_INT >= 29
+                    ? android.provider.MediaStore.Images.Media.RELATIVE_PATH
+                    : android.provider.MediaStore.Images.Media.DATA;
             c = getContentResolver().query(
                     android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    new String[]{android.provider.MediaStore.Images.Media.DISPLAY_NAME},
-                    where, new String[]{"%" + ImageSaver.ALBUM + "%"}, null);
+                    new String[]{android.provider.MediaStore.Images.Media.DISPLAY_NAME, col},
+                    col + " LIKE ?", new String[]{"%" + ImageSaver.ALBUM + "%"}, null);
             if (c != null) {
                 while (c.moveToNext()) {
+                    // 粗筛之外按整段目录名再判一次：「小羽水印相机备份」这类同前缀目录里的
+                    // 同名照片不能算成本相簿里还在，否则台账那条「已删」永远标不出来
+                    String path = c.getString(1);
+                    if (path != null && !path.isEmpty() && !ImageSaver.inOurAlbum(path)) continue;
                     String n = c.getString(0);
                     if (n != null && !n.isEmpty()) set.add(n);
                 }

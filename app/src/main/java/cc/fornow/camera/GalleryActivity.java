@@ -282,6 +282,13 @@ public class GalleryActivity extends Activity {
                         MediaStore.Images.Media.DATE_ADDED + " DESC");
                 if (c != null) {
                     while (c.moveToNext()) {
+                        // SQL 只按「LIKE %小羽水印相机%」粗筛，会把「小羽水印相机备份」这类
+                        // 前缀相近的目录也兜进来；这里按整段目录名再判一次（第 1 列就是
+                        // RELATIVE_PATH，老系统是 DATA）
+                        // 路径列取不到（个别 ROM 不给这一列）时按「在本相簿」处理：
+                        // 少判一次只会多列一张，错判成「不在」照片就直接消失了
+                        String path = c.getString(1);
+                        if (path != null && !path.isEmpty() && !ImageSaver.inOurAlbum(path)) continue;
                         long id = c.getLong(0);
                         li.add(ContentUris.withAppendedId(q, id));
                         String n = c.getString(2);
@@ -995,14 +1002,19 @@ public class GalleryActivity extends Activity {
         android.database.Cursor c = null;
         boolean ok = false;
         try {
-            String[] proj = new String[]{android.provider.MediaStore.Images.Media.DISPLAY_NAME};
-            String where = Build.VERSION.SDK_INT >= 29
-                    ? android.provider.MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
-                    : android.provider.MediaStore.Images.Media.DATA + " LIKE ?";
+            String col = Build.VERSION.SDK_INT >= 29
+                    ? android.provider.MediaStore.Images.Media.RELATIVE_PATH
+                    : android.provider.MediaStore.Images.Media.DATA;
+            String[] proj = new String[]{android.provider.MediaStore.Images.Media.DISPLAY_NAME, col};
+            String where = col + " LIKE ?";
             c = getContentResolver().query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                     proj, where, new String[]{"%" + ImageSaver.ALBUM + "%"}, null);
             if (c != null) {
                 while (c.moveToNext()) {
+                    // 同 reload：粗筛之外再按整段目录名判一次，别把同前缀目录的照片算进来；
+                    // 路径列为空时按「在本相簿」处理
+                    String path = c.getString(1);
+                    if (path != null && !path.isEmpty() && !ImageSaver.inOurAlbum(path)) continue;
                     String n = c.getString(0);
                     if (n != null && !n.isEmpty()) out.add(n);
                 }
@@ -1022,19 +1034,24 @@ public class GalleryActivity extends Activity {
         try {
             // 必须限定在本相簿里查：别的目录如果也有同名照片（导进来的、别的相机存的），
             // 只按文件名查会当成「这张还在」——本相簿里其实已经删了，台账那条永远清不掉
-            String[] proj = new String[]{android.provider.MediaStore.Images.Media._ID};
-            String where;
-            if (Build.VERSION.SDK_INT >= 29) {
-                where = android.provider.MediaStore.Images.Media.DISPLAY_NAME + "=? AND "
-                        + android.provider.MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?";
-            } else {
-                where = android.provider.MediaStore.Images.Media.DISPLAY_NAME + "=? AND "
-                        + android.provider.MediaStore.Images.Media.DATA + " LIKE ?";
-            }
+            String col = Build.VERSION.SDK_INT >= 29
+                    ? android.provider.MediaStore.Images.Media.RELATIVE_PATH
+                    : android.provider.MediaStore.Images.Media.DATA;
+            String[] proj = new String[]{android.provider.MediaStore.Images.Media._ID, col};
+            String where = android.provider.MediaStore.Images.Media.DISPLAY_NAME + "=? AND "
+                    + col + " LIKE ?";
             c = getContentResolver().query(
                     android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                     proj, where, new String[]{name, "%" + ImageSaver.ALBUM + "%"}, null);
-            return c != null && c.getCount() > 0;
+            if (c != null) {
+                while (c.moveToNext()) {
+                    // 同名照片可能落在同前缀的别的目录里，逐个看路径，只有真在本相簿里才算还在；
+                    // 路径取不到就保守算「还在」，宁可台账多留一条，也不替用户判成已删
+                    String path = c.getString(1);
+                    if (path == null || path.isEmpty() || ImageSaver.inOurAlbum(path)) return true;
+                }
+            }
+            return false;
         } catch (Throwable t) {
             // 查不到就别替用户做主：宁可台账留着（列表里会显示「已删」），也不要错删
             return true;

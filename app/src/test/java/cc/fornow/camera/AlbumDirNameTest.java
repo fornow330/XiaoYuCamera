@@ -38,6 +38,24 @@ public class AlbumDirNameTest {
     }
 
     @Test
+    public void ourAlbumPathIsExactDir() {
+        // RELATIVE_PATH：根相簿与项目子目录都算
+        assertTrue(ImageSaver.inOurAlbum("Pictures/小羽水印相机/"));
+        assertTrue(ImageSaver.inOurAlbum("Pictures/小羽水印相机/宜昌市安置房项目/"));
+        // 老系统的 DATA 带文件名
+        assertTrue(ImageSaver.inOurAlbum("/storage/emulated/0/Pictures/小羽水印相机/小羽水印_1.jpg"));
+        // 前缀相近的别的目录不能算：混进来会出现「删不掉也映不进报告」的幽灵照片
+        assertFalse(ImageSaver.inOurAlbum("Pictures/小羽水印相机备份/"));
+        assertFalse(ImageSaver.inOurAlbum("Pictures/小羽水印相机2/"));
+        assertFalse(ImageSaver.inOurAlbum("DCIM/小羽水印相机备份/小羽水印_1.jpg"));
+        // 反斜杠与空值
+        assertTrue(ImageSaver.inOurAlbum("Pictures\\小羽水印相机\\a.jpg"));
+        assertFalse(ImageSaver.inOurAlbum(""));
+        assertFalse(ImageSaver.inOurAlbum(null));
+        assertFalse(ImageSaver.inOurAlbum("Pictures/Camera/"));
+    }
+
+    @Test
     public void emptyAndNullAreEmpty() {
         assertEquals("", UiKit.albumDirName(null, 14));
         assertEquals("", UiKit.albumDirName("", 14));

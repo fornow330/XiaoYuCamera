@@ -18,6 +18,35 @@ public class ImageSaver {
 
     public static final String ALBUM = "小羽水印相机";
 
+    /**
+     * 这条路径是否真落在本相簿目录（或其子目录）里。
+     * <p>
+     * 查库一律只按 {@code LIKE '%小羽水印相机%'} 做粗筛（省得全表扫），但那样也会把
+     * 「小羽水印相机备份」「小羽水印相机2」这类前缀相近的目录一起兜进来：别的目录里
+     * 的照片会混进「我的照片」，删除后又因为同名判定成「还在」，台账里那条永远清不掉。
+     * 所以取到路径后再按整段目录名判一次：必须出现 {@code /小羽水印相机} 且其后紧跟
+     * 路径分隔符（或直接到结尾），才算这一级目录。
+     * <p>
+     * 兼容三种写法：RELATIVE_PATH（{@code Pictures/小羽水印相机/}，或带子目录
+     * {@code Pictures/小羽水印相机/项目A/}）、老系统的 DATA（绝对路径含文件名）、
+     * 以及个别设备把 RELATIVE_PATH 补成不带尾斜杠的写法。
+     */
+    public static boolean inOurAlbum(String path) {
+        if (path == null || path.isEmpty()) return false;
+        String p = path.replace('\\', '/');
+        String key = "/" + ALBUM;
+        int at = p.indexOf(key);
+        while (at >= 0) {
+            // key 自带前导斜杠，命中处就是目录分隔符；ALBUM 之后必须紧跟分隔符或到结尾，
+            // 「…/小羽水印相机备份/」这种前缀相近的目录就落不进来
+            int next = at + key.length();
+            if (next >= p.length() || p.charAt(next) == '/') return true;
+            at = p.indexOf(key, at + 1);
+        }
+        // RELATIVE_PATH 恰好就是「小羽水印相机」（没有 Pictures 前缀、没有尾斜杠）
+        return p.equals(ALBUM);
+    }
+
     public static boolean saveJpeg(Context ctx, Bitmap bmp, String fileName, int quality) throws Exception {
         return saveJpeg(ctx, bmp, fileName, quality, null);
     }
