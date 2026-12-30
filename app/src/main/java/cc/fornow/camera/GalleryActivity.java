@@ -401,6 +401,12 @@ public class GalleryActivity extends Activity {
         names.addAll(nm);
         times.clear();
         times.addAll(tm);
+        // 当前这一批里今天入库的有几张：和台账标题「今日 N」同一口径，
+        // 现场收工前想知道「今天拍了多少」，不用再翻台账
+        long dayStart0 = UiKit.dayStart(0);
+        int tc = 0;
+        for (long ts : times) if (ts >= dayStart0) tc++;
+        todayCount = tc;
         adapter.notifyDataSetChanged();
         empty.setText(items.isEmpty() ? "还没有拍过照片，在相机页拍一张就行" : "");
         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
@@ -760,6 +766,9 @@ public class GalleryActivity extends Activity {
         super.onBackPressed();
     }
 
+    /** 当前这一批里今天入库的照片张数（reload 时算，标题用） */
+    private int todayCount;
+
     private void setSelectMode(boolean on) {
         selectMode = on;
         if (!on) sel.clear();
@@ -887,7 +896,9 @@ public class GalleryActivity extends Activity {
             if (shareBtn != null) shareBtn.setText(sel.isEmpty() ? "分享" : "分享(" + sel.size() + ")");
         } else {
             String t = subFilter == null ? "我的照片" : subFilter;
-            titleView.setText(items.size() == 0 ? t : t + " " + items.size());
+            // 只有真有今天的照片才带上，零张时标题保持干净
+            String today = todayCount > 0 ? "（今日 " + todayCount + "）" : "";
+            titleView.setText(items.size() == 0 ? t : t + " " + items.size() + today);
         }
     }
 
