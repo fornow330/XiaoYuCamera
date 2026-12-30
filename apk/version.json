@@ -1,9 +1,9 @@
 {
-  "versionCode": 602,
-  "versionName": "1.0.602",
-  "notes": "录像模式下按「拼3」现在会提示先切回拍照，不再进拼图模式",
-  "changelog": "1. 录像模式下点「拼3」不再进入拼图模式（原来按快门会变成开始录像，界面却写着拼图模式），改为提示先切回拍照。",
+  "versionCode": 603,
+  "versionName": "1.0.603",
+  "notes": "照片台账新增「昨天」筛选，与导出的昨天范围同一口径",
+  "changelog": "1. 照片台账筛选条新增「昨天」，区间是昨天 0 点到今天 0 点前，和导出里的「昨天」完全同一口径。",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
-  "size": 1223242,
+  "size": 1223238,
   "date": "2026-12-30"
 }

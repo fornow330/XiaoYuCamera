@@ -139,11 +139,14 @@ public class RecordListActivity extends Activity {
                 .getString(SP_PROJECT, "");
         if (projectFilter != null && projectFilter.trim().isEmpty()) projectFilter = null;
         scope = getSharedPreferences(SP_STATE, MODE_PRIVATE).getInt(SP_SCOPE, 0);
-        if (scope < 0 || scope > 2) scope = 0;
+        if (scope < 0 || scope > 3) scope = 0;
 
         addChip(bar, "全部", () -> { scope = 0; projectFilter = null; saveFilterState(); applyFilter(); });
         addChip(bar, "今日", () -> { scope = 1; projectFilter = null; saveFilterState(); applyFilter(); });
         addChip(bar, "有问题", () -> { scope = 2; projectFilter = null; saveFilterState(); applyFilter(); });
+        // 「昨天」跟导出里的「昨天」同一口径（昨天 0 点到今天 0 点前），
+        // 现场白天在工地、晚上回来复盘昨天，是最常用的一个范围
+        addChip(bar, "昨天", () -> { scope = 3; projectFilter = null; saveFilterState(); applyFilter(); });
         addChip(bar, "项目", () -> pickProject());
         root.addView(bar, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
@@ -340,10 +343,12 @@ public class RecordListActivity extends Activity {
         if (!loaded) return;
         rows.clear();
         long start = startOfToday();
+        long startY = UiKit.dayStart(1);
         String q = query == null ? "" : query.toLowerCase(Locale.US);
         for (RecordStore.Rec r : all) {
             if (scope == 1 && r.ts < start) continue;
             if (scope == 2 && (r.problem == null || r.problem.trim().isEmpty())) continue;
+            if (scope == 3 && (r.ts < startY || r.ts >= start)) continue;
             if (projectFilter != null && !projectFilter.equals(
                     r.project == null ? "" : r.project.trim())) continue;
             if (!q.isEmpty() && !hit(r, q)) continue;
@@ -366,7 +371,7 @@ public class RecordListActivity extends Activity {
         // 筛选按钮高亮
         for (int i = 0; i < chips.size(); i++) {
             TextView t = chips.get(i);
-            if (i < 3) {
+            if (i < 4) {
                 boolean on = (scope == i);
                 t.setTextColor(on ? UiKit.link() : UiKit.fgSub());
                 t.setBackground(UiKit.round(on ? UiKit.chipSelBg() : UiKit.chipBg(), d(11)));
