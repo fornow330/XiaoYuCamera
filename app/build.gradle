@@ -17,8 +17,8 @@ android {
         applicationId "cc.fornow.camera"
         minSdk 24
         targetSdk 33
-        versionCode 600
-        versionName "1.0.600"
+        versionCode 601
+        versionName "1.0.601"
 
         // 只留中文和英文资源，砍掉 AndroidX 自带的几十种翻译
         resourceConfigurations += ["zh", "en"]
@@ -57,6 +57,21 @@ android {
     }
 
     buildFeatures { buildConfig true }
+
+    // 打包时剔掉运行期用不到的东西：coroutines 的调试探针、Kotlin 元数据、库版本标记、
+    // 依赖声明与 NOTICE。这些都不参与代码路径，只是把 zip 撑大
+    packaging {
+        resources {
+            excludes += [
+                    'DebugProbesKt.bin',
+                    'META-INF/*.kotlin_module',
+                    'META-INF/*.version',
+                    'META-INF/DEPENDENCIES',
+                    'META-INF/NOTICE*',
+                    'META-INF/com/android/build/gradle/app-metadata.properties'
+            ]
+        }
+    }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

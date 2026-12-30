@@ -285,6 +285,7 @@ public class GalleryActivity extends Activity {
             final List<String> nm = new ArrayList<>();
             final List<Long> tm = new ArrayList<>();
             final java.util.LinkedHashSet<String> dirs = new java.util.LinkedHashSet<>();
+            final java.util.Map<String, Integer> counts = new java.util.HashMap<>();
             Cursor c = null;
             boolean scanned = false;
             try {
@@ -313,7 +314,13 @@ public class GalleryActivity extends Activity {
                         // 项目名单要一直是「相簿里有哪些项目」的完整清单，否则切到项目A以后
                         // 就再也切不回来了
                         String sub = ImageSaver.subOf(path);
-                        if (!sub.isEmpty()) dirs.add(sub);
+                        if (!sub.isEmpty()) {
+                            dirs.add(sub);
+                            // 每个项目有几张：切到某个项目以后也要按全量算，
+                            // 所以计数放在「被 wantSub 筛掉」之前
+                            Integer prev = counts.get(sub);
+                            counts.put(sub, prev == null ? 1 : prev + 1);
+                        }
                         if (wantSub != null && !wantSub.equals(sub)) continue;
                         long id = c.getLong(0);
                         li.add(ContentUris.withAppendedId(q, id));
@@ -354,6 +361,8 @@ public class GalleryActivity extends Activity {
                 }
                 subDirs.clear();
                 subDirs.addAll(dirs);
+                subCounts.clear();
+                subCounts.putAll(counts);
                 // 上次筛的（或刚选的）项目在相簿里一张都没有了（照片被删/换了项目名）：
                 // 退回全部并立刻重扫一遍，否则会一直停在一个空项目上，看着像照片全没了。
                 // 退回后 subFilter 已是 null，下一趟不会再触发这里
@@ -872,9 +881,17 @@ public class GalleryActivity extends Activity {
             int at = names.indexOf(subFilter);
             if (at > 0) checked = at;
         }
+        // 菜单上带张数，选的时候仍按纯项目名索引（否则「3号楼（12 张）」这种标签对不上记录）
+        String[] labels = new String[names.size()];
+        labels[0] = names.get(0);
+        for (int i = 1; i < names.size(); i++) {
+            String n = names.get(i);
+            Integer total = subCounts.get(n);
+            labels[i] = total == null || total <= 0 ? n : n + "（" + total + " 张）";
+        }
         new AlertDialog.Builder(this)
                 .setTitle("按项目筛选")
-                .setSingleChoiceItems(names.toArray(new String[0]), checked, (d, which) -> {
+                .setSingleChoiceItems(labels, checked, (d, which) -> {
                     // 选中的项目在这期间可能已经被删光了：那就退回全部，
                     // 否则会停在一个不存在的项目上、列表永远是空的
                     if (which > 0 && !subDirs.contains(names.get(which))) which = 0;
@@ -1147,6 +1164,8 @@ public class GalleryActivity extends Activity {
     }
     /** 相簿里现有的项目目录名（标题点击时可选），每次重扫顺手重建 */
     private final java.util.LinkedHashSet<String> subDirs = new java.util.LinkedHashSet<>();
+    /** 每个项目子目录里有几张照片（按项目筛选的菜单里显示） */
+    private final java.util.Map<String, Integer> subCounts = new java.util.HashMap<>();
 
     private android.util.Size thumbSize;
 
