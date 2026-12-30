@@ -558,14 +558,16 @@ public class GalleryActivity extends Activity {
         genExec.execute(() -> {
             String msg;
             boolean ok = false;
+            boolean blank = true;
             Uri out = null;
             String print = "";
             try {
                 DailyReport.Result r = DailyReport.generate(this, cfg, from, to);
                 out = r.uri;
                 print = r.print;
-                msg = r.rows == 0
-                        ? "这条时间范围还没有记录，生成了空白日报"
+                blank = r.rows == 0;
+                msg = blank
+                        ? "这条时间范围还没有记录，生成了空白日报（没往甲方发）"
                         : "日报已生成：" + r.rows + " 条，整册指纹 " + print;
                 ok = true;
             } catch (Throwable t) {
@@ -575,6 +577,7 @@ public class GalleryActivity extends Activity {
             }
             final String m = msg;
             final boolean done = ok;
+            final boolean noRows = blank;   // 别叫 empty：类里已有同名字段（空列表提示）
             final Uri u = out;
             runOnUiThread(() -> {
                 // 先关掉「正在排版…」这个不可取消的框再判页面状态：页面已经走了就直接 return，
@@ -582,7 +585,9 @@ public class GalleryActivity extends Activity {
                 try { if (dlg.isShowing()) dlg.dismiss(); } catch (Throwable ignored) { }
                 if (isFinishing() || isDestroyed()) return;
                 toast(m);
-                if (!done || u == null) return;
+                // 一份没有任何记录的空白日报，没必要弹「交给甲方留底」：
+                // 真发了甲方只会问「这天怎么是空的」，册子留在下载目录里自己找就行
+                if (!done || u == null || noRows) return;
                 // 一页册子交给甲方留底，这是验收时能逐条对照片的那份
                 new AlertDialog.Builder(this)
                         .setTitle("交给甲方留底")
@@ -597,51 +602,6 @@ public class GalleryActivity extends Activity {
     }
 
     
-    /** 这个范围里有多个项目就再问一次按哪个项目导 */
-    private void pickProjectThenExport(long from, long to, String baseName,
-                                       List<RecordStore.Rec> recs) {
-        final List<String> projs = new ArrayList<>();
-        for (RecordStore.Rec r : recs) {
-            if (r.ts < from || r.ts > to) continue;
-            String p = r.project == null ? "" : r.project.trim();
-            if (p.isEmpty()) continue;
-            if (!projs.contains(p)) projs.add(p);
-        }
-        if (projs.size() <= 1) {
-            doExport(from, to, null, baseName);
-            return;
-        }
-        final String[] labels = new String[projs.size() + 1];
-        labels[0] = "全部项目";
-        for (int i = 0; i < projs.size(); i++) labels[i + 1] = projs.get(i);
-        new AlertDialog.Builder(this)
-                .setTitle("按项目导出")
-                .setItems(labels, (d, which) -> {
-                    String proj = which == 0 ? null : projs.get(which - 1);
-                    doExport(from, to, proj, baseName);
-                })
-                .setNegativeButton("取消", null)
-                .show();
-    }
-
-    private long startOfToday() {
-        return UiKit.dayStart(0);
-    }
-
-    private void doExport(final long from, final long to, final String project,
-                          final String baseName) {
-        final String name = project == null || project.isEmpty()
-                ? baseName : baseName + "_" + project;
-        genExec.execute(() -> {
-            final int n = RecordStore.exportCsv(this, from, to, project, name);
-            runOnUiThread(() -> {
-                if (n > 0) toast("已导出 " + n + " 条 · 下载/小羽水印相机/" + name + "_*.csv");
-                else if (n == 0) toast("这个时间段没有记录");
-                else toast("导出失败，检查存储权限");
-            });
-        });
-    }
-
     /** 封面上的监理单位 / 编制人，填一次就记住，以后自动带上 */
     private void askMeta() {
         final ReportMeta meta = ReportMeta.load(this);
