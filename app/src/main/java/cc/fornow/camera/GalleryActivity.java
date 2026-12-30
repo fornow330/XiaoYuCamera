@@ -330,7 +330,9 @@ public class GalleryActivity extends Activity {
             }
             final boolean okScan = scanned;
             runOnUiThread(() -> {
-                lastScanMs = System.currentTimeMillis();
+                // 查库失败时别记「刚扫过」：记了之后 onResume 的 30 秒免扫会把它挡掉，
+                // 用户看到「读取相簿失败」后重进一次也刷不出来，只能干等半分钟
+                if (okScan) lastScanMs = System.currentTimeMillis();
                 // 扫库过程中又有新照片落下（拍完立刻进相册很常见）：这一趟查的是拍照前的库，
                 // 脏标记却已经在开头清掉了，30 秒内再进来就会被「刚扫过」挡住，
                 // 新照片一直不出现。扫完发现又脏了就再补扫一趟。

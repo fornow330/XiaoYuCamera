@@ -93,9 +93,14 @@ public class PdfReport {
         java.util.HashMap<String, Integer> unitVotes = new java.util.HashMap<>();
         int bestUnit = 0;
         long minTs = Long.MAX_VALUE, maxTs = 0L;
+        // 封面顺手报一下「有几条带检查问题」：甲方拿到册子最先问的就是「有几处问题」，
+        // 以前得自己从第一页翻到最后一页数。口径与照片页一致——没有台账的照片按当前配置算，
+        // 照片页印的是什么字，这里就算不算一条
+        int probCount = 0;
         for (int ci = 0; ci < uris.size(); ci++) {
             String cn = names.get(ci);
             RecordStore.Rec r = recMap.get(cn == null ? "" : cn);
+            if (!(r == null ? nz(cfg.problem) : nz(r.problem)).trim().isEmpty()) probCount++;
             if (r == null) continue;
             if (r.project != null && !r.project.trim().isEmpty()) {
                 int n = projVotes.containsKey(r.project) ? projVotes.get(r.project) + 1 : 1;
@@ -154,12 +159,20 @@ public class PdfReport {
         p.setColor(0xFF8A919E);
         p.setTextSize(10);
         cv.drawText("照片数量：" + uris.size() + " 张", 56, y, p);
-        cv.drawText("生成时间：" + now.format(new Date()), 56, y + 18, p);
+        int ny = y + 18;
+        if (probCount > 0) {
+            // 有问题就用提醒色，别和「照片数量」一样灰：甲方一眼能看到这本册子里有几处
+            p.setColor(0xFFB3261E);
+            cv.drawText("检查问题：" + probCount + " 条（每页「检查问题」栏已填的条目）", 56, ny, p);
+            p.setColor(0xFF8A919E);
+            ny += 18;
+        }
+        cv.drawText("生成时间：" + now.format(new Date()), 56, ny, p);
         // 封面只说「本册一定有」的东西：每张照片页上的校验码来自台账记录，补录记录本来没有码。
         // 以前这里按「当前版式」断言照片上含校验码，册子里若是换版式之前拍的就没有，
         // 甲方照着封面去照片上找找不到，反而怀疑册子造假
         wrapDraw(cv, p, "生成工具：小羽水印相机 · 照片页附台账校验码，可与照片逐条对应",
-                56, y + 36, W - 112, 13);
+                56, ny + 18, W - 112, 13);
 
         p.setColor(0xFFE9EBEE);
         cv.drawRect(56, H - 90, W - 56, H - 89, p);

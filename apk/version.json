@@ -1,10 +1,10 @@
 {
-  "versionCode": 588,
-  "versionName": "1.0.588",
-  "notes": "视频加水印音轨时间戳防重复崩溃（主路径+GL 备用路径）",
+  "versionCode": 589,
+  "versionName": "1.0.589",
+  "notes": "报告封面报问题条数；相簿查询失败后不再被 30 秒免扫挡住",
   "changelog": [
-    "视频加水印搬运原音轨时，时间戳强制严格递增：机型自带重复 pts、或比视频早的一截被裁成 0 后连着多个 0，都会让 MediaMuxer 抛 IllegalArgumentException、整段视频白转，现在统一往后顶 1ms",
-    "主路径与 GL 备用路径同时修（备用路径原来也有同样问题）"
+    "影像记录 PDF 封面新增「检查问题：N 条」（红字），口径与照片页一致：每页检查问题栏已填的都算一条，甲方不用从头翻到尾数",
+    "相簿查询失败时不再记「刚扫过」：以前失败也记时，onResume 的 30 秒免扫会把它挡掉，用户重进也刷不出来"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1230254,
