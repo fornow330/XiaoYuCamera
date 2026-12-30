@@ -1,12 +1,12 @@
 {
-  "versionCode": 591,
-  "versionName": "1.0.591",
-  "notes": "台账条目可在地图上查看拍摄位置",
+  "versionCode": 592,
+  "versionName": "1.0.592",
+  "notes": "修「昨天」日报把今天照片也印进去",
   "changelog": [
-    "台账条目菜单新增「在地图上查看位置」（带 ↗）——这条记录的地点栏是「北纬xx.xxxxx 东经xxx.xxxxx」时，一键用系统地图打开该坐标，标签用施工区域（没填则用项目名）",
-    "坐标解析新增 WeatherFetcher.parseGeo，覆盖南纬/西经、三位小数（大致位置）、越界与纯文字地址；新增 GeoParseTest 4 项断言"
+    "修 bug：生成工作记录日报选「昨天」时，区间右端错用了「明天 0 点」，今天拍的照片会混进昨天那份日报——标题写昨天、册子里有今天的记录，逐条核对对不上；现在「昨天」只到今天 0 点",
+    "新增 DayRangeTest 断言锁住这个区间（单测 60 项）；README 功能列表补齐台账 / 日报 / 影像记录报告 / 视频加水印 / 环拍 / 校验码等已上线能力"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
-  "size": 1230250,
+  "size": 1230254,
   "date": "2026-12-30"
 }

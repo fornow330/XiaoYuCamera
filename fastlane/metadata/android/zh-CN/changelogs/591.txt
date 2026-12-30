@@ -1,2 +1,0 @@
-台账条目菜单新增「在地图上查看位置」：一键用地图打开这条记录的拍摄坐标
-新增 WeatherFetcher.parseGeo 与 GeoParseTest（南纬西经、三位小数、越界、纯文字地址）

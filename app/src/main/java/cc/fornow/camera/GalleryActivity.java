@@ -513,9 +513,12 @@ public class GalleryActivity extends Activity {
                     // 昨天按日历回退整天取，不再「今天 0 点 - 24 小时」：
                     // 时区带夏令时那天只有 23 或 25 小时，减固定 24 小时会把区间错开一小时
                     long dayStart = which == 2 ? UiKit.dayStart(6) : UiKit.dayStart(which);
-                    // 区间的右端取下一天的 0 点减 1 毫秒（dayStart(-1) 就是明天 0 点）：
-                    // 用日历推下一天，夏令时那天 23/25 小时也不会串天
-                    genDaily(dayStart, UiKit.dayStart(-1) - 1L);
+                    // 区间的右端取「当天的下一天 0 点减 1 毫秒」（dayStart(-1) 就是明天 0 点）：
+                    // 用日历推下一天，夏令时那天 23/25 小时也不会串天。
+                    // 选「昨天」时右端必须是今天 0 点——以前一律用明天 0 点，昨天那份日报
+                    // 会把今天的照片也印进去，标题写着昨天、册子里混着今天的记录
+                    long dayEnd = which == 1 ? UiKit.dayStart(0) - 1L : UiKit.dayStart(-1) - 1L;
+                    genDaily(dayStart, dayEnd);
                 })
                 .setNegativeButton("取消", null)
                 .show();
