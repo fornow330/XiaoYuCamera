@@ -75,6 +75,9 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private final java.util.concurrent.atomic.AtomicInteger savingCount =
             new java.util.concurrent.atomic.AtomicInteger();
     /** 加图页「保存到相册」是否正在保存：连点会存出好几张、台账也记好几条 */
+    /** 系统重建前用户手动改过的拍摄时间（null = 没改过），loadPhotoForAdd 用一次就清 */
+    private volatile Date restoredTimeOverride;
+
     private final java.util.concurrent.atomic.AtomicBoolean addSaving =
             new java.util.concurrent.atomic.AtomicBoolean(false);
     /** 单次拍照的兜底定时器：相机回调没回来也不会把快门永久锁死 */
@@ -995,7 +998,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
             }
             // 相册里的照片方向记在 EXIF 里，直接显示经常是横的/反的
             final Bitmap fixed = orient(bmp, exifOrientation(uri));
-            final Date dt = shotDate != null ? shotDate : new Date();
+            // 系统重建（内存紧张、切外部应用回来）前用户手动改过的拍摄时间要接住：
+            // 重建后是重新读 EXIF 的，不改就等于把用户改好的时间悄悄退回原图时间
+            final Date rawDate = shotDate != null ? shotDate : new Date();
+            final Date keepTime = restoredTimeOverride;
+            restoredTimeOverride = null;
+            final Date dt = keepTime != null ? keepTime : rawDate;
             main.post(() -> {
                 if (isFinishing() || isDestroyed() || gen != photoLoadGen) {
                     // 已经不是最后一次选的那张：直接丢掉，别把用户刚选的新图顶掉
@@ -1006,7 +1014,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
                 if (drawLayer != null) { drawLayer.clearAll(); setInkMode(false); }
                 photoView.setBmp(fixed);
                 photoView.time = dt;
-                originalShotTime = dt;
+                // 「已改」标记要跟原图时间比：原图 EXIF 时间是 rawDate，用户改过的时间是 dt
+                originalShotTime = rawDate;
                 updateTimeChip();
                 // 预览上就按这张图的实际尺寸把校验码算出来：预览看到的码 = 存出来的码
                 if (fixed != null) {
@@ -1145,6 +1154,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
         // 从「加水印」页点进编辑的用户会被踢到拍照页
         out.putInt("editReturn", editReturn);
         if (lastPhotoUri != null) out.putString("photoUri", lastPhotoUri.toString());
+        // 手动改过的拍摄时间也存一份：重建后 loadPhotoForAdd 会重新读 EXIF，
+        // 不存这个的话用户改好的时间会退回原图时间
+        if (photoView != null && photoView.time != null && originalShotTime != null
+                && Math.abs(photoView.time.getTime() - originalShotTime.getTime()) > 1000) {
+            out.putLong("photoTime", photoView.time.getTime());
+        }
     }
 
     @Override
@@ -1157,6 +1172,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
         // 或者系统重建界面，用户会莫名其妙看到一张很旧的照片，而不是相机取景。
         if (page == PAGE_ADD && uriStr != null) {
             try {
+                long pt = in.getLong("photoTime", 0L);
+                if (pt > 0L) restoredTimeOverride = new Date(pt);
                 lastPhotoUri = Uri.parse(uriStr);
                 showPage(PAGE_ADD);
                 loadPhotoForAdd(lastPhotoUri);
