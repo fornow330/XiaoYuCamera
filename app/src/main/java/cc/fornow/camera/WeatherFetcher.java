@@ -86,6 +86,28 @@ public class WeatherFetcher {
         return s == null ? "" : s;
     }
 
+    /**
+     * 把水印/台账里的「北纬30.12345 东经111.23456 海拔52m」解析回 {纬度, 经度}，解析不出返回 null。
+     * 精度只给了三位（大致位置）的也照样能解析——那本来就是「约百米」，地图上定位到街区就够用。
+     */
+    public static double[] parseGeo(String text) {
+        if (text == null || text.isEmpty()) return null;
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                    "([北南])纬\\s*([0-9]+(?:\\.[0-9]+)?)\\s*([东西])经\\s*([0-9]+(?:\\.[0-9]+)?)")
+                    .matcher(text);
+            if (!m.find()) return null;
+            double lat = Double.parseDouble(m.group(2));
+            double lng = Double.parseDouble(m.group(4));
+            if ("南".equals(m.group(1))) lat = -lat;
+            if ("西".equals(m.group(3))) lng = -lng;
+            if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+            return new double[]{lat, lng};
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /** 这份坐标文本是什么时候取的（毫秒）；0 表示还没取过 */
     public static long geoStamp() {
         return geoCacheAt;

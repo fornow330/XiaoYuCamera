@@ -544,7 +544,13 @@ public class RecordListActivity extends Activity {
 
     /** 长按一条：看详情 / 改记录 / 打开照片 / 复制信息（现场直接粘到微信里发给施工方核对） */
     private void itemMenu(final RecordStore.Rec r) {
-        String[] items = {"查看详情", "修改记录", "打开照片", "复制这条信息", "分享这条记录"};
+        // 这条记录带着能解析的坐标时才多给一项「地图上查看位置」：老记录、没给定位权限时
+        // 地点栏是空的或者只有地址文字，摆个点了就报错的菜单项没意义
+        final double[] geo = WeatherFetcher.parseGeo(r.loc);
+        final String[] items = geo == null
+                ? new String[]{"查看详情", "修改记录", "打开照片", "复制这条信息", "分享这条记录"}
+                : new String[]{"查看详情", "修改记录", "打开照片", "复制这条信息", "分享这条记录",
+                "在地图上查看位置"};
         new AlertDialog.Builder(this)
                 .setTitle("这条记录")
                 .setItems(items, (d, which) -> {
@@ -552,10 +558,29 @@ public class RecordListActivity extends Activity {
                     else if (which == 1) edit(r);
                     else if (which == 2) openRecord(r);
                     else if (which == 3) copyRecord(r);
-                    else shareRecord(r);
+                    else if (which == 4) shareRecord(r);
+                    else openMap(r, geo);
                 })
                 .setNegativeButton("取消", null)
                 .show();
+    }
+
+    /**
+     * 用台账里记下的坐标打开地图：现场核对「这张到底在哪个位置拍的」时，
+     * 以前只能把「北纬30.12345 东经111.23456」自己复制出去找地图输一遍
+     */
+    private void openMap(final RecordStore.Rec r, double[] geo) {
+        if (geo == null) return;
+        String label = raw(r.area).isEmpty() ? raw(r.project) : raw(r.area);
+        // 只编码标签文字，经纬度和 q= 里的逗号保持原样：整个 q 一起编码，有些地图 App 认不出来
+        String uri = "geo:" + geo[0] + "," + geo[1] + "?q=" + geo[0] + "," + geo[1]
+                + (label.isEmpty() ? "" : "(" + Uri.encode(label) + ")");
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(uri)));
+        } catch (Throwable t) {
+            // 没装地图应用，或者系统把这台机器上的 geo: 拦掉了
+            toast("这台手机没有能打开地图的应用");
+        }
     }
 
     /** 一条记录的可粘贴文本：时间、项目、区域、内容、问题、照片名、校验码，一眼能对 */
