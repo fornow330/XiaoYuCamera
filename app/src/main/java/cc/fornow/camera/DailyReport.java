@@ -78,9 +78,12 @@ public class DailyReport {
 
         // 台账文字在拍完之后被改过的记录：册子上印的是「改过的文字 + 照片上原来的码」，
         // 甲方对着照片核对时看不出为什么对不上，得在这一行标出来
+        // 同一趟顺手数「有几条带检查问题」：页眉要报这个数，别再遍历一遍
         boolean anyEdited = false;
+        int probM = 0;
         for (RecordStore.Rec r : rows) {
-            if (!RecordStore.consistent(r)) { anyEdited = true; break; }
+            if (!RecordStore.consistent(r)) anyEdited = true;
+            if (!blank(r.problem).isEmpty()) probM++;
         }
 
         int pageNo = 1;
@@ -111,7 +114,10 @@ public class DailyReport {
             // 页眉左边是项目/单位，右边同一行挂着「共 N 条」和整册指纹。
             // 项目名一长（「宜昌市XX区XX安置房项目（二期）配套工程」这种）就会一路画过去，
             // 压在右边那两串上，两边都看不清。先按右边实际占的宽度给左边留出位置再截断
-            String rightA = "共 " + rows.size() + " 条";
+            // 页眉顺手报「有几条带检查问题」：甲方拿到日报第一句常问「今天有几处问题」，
+            // 以前得把整页逐行看一遍。有问题才带这一段，没有就不占位置
+            String rightA = "共 " + rows.size() + " 条"
+                    + (probM > 0 ? " · 问题 " + probM + " 条" : "");
             String rightB = "整册指纹 " + print;
             float rightEdge = RIGHT - Math.max(p.measureText(rightA), p.measureText(rightB)) - 12f;
             String pre1 = "项目：", pre2 = "单位：";
@@ -120,7 +126,7 @@ public class DailyReport {
             c.drawText(pre1 + ellipsis(headProj, w1, p), LEFT, 94, p);
             c.drawText(pre2 + ellipsis(headUnit, w2, p), LEFT, 108, p);
             p.setTextAlign(Paint.Align.RIGHT);
-            c.drawText("共 " + rows.size() + " 条", RIGHT, 94, p);
+            c.drawText(rightA, RIGHT, 94, p);
             // 整册指纹：交给甲方存底的那一份，事后改了册子就会对不上
             p.setColor(0xFF2B47A8);
             c.drawText("整册指纹 " + print, RIGHT, 108, p);
@@ -223,9 +229,13 @@ public class DailyReport {
         }
     }
 
+    /** 空的栏目给空串，别用占位符冒充内容 */
+    private static String blank(String s) {
+        return s == null ? "" : s.trim();
+    }
+
     /** 取记录里出现次数最多的项目（project=true）或单位，空串表示这些记录都没填 */
-    private static String dominant(List<RecordStore.Rec> rows, boolean project) {
-        java.util.HashMap<String, Integer> votes = new java.util.HashMap<>();
+    private static String dominant(List<RecordStore.Rec> rows, boolean project) {        java.util.HashMap<String, Integer> votes = new java.util.HashMap<>();
         String best = "";
         int bestN = 0;
         for (RecordStore.Rec r : rows) {
@@ -259,21 +269,14 @@ public class DailyReport {
         return s;
     }
 
-    private static String nz(String s) {
-        return s == null || s.trim().isEmpty() ? "—" : s.trim();
-    }
-
-    /** 空的栏目给空串，别用占位符冒充内容 */
-    private static String blank(String s) {
-        return s == null ? "" : s.trim();
-    }
-
     private static String ellipsis(String s, float maxW, Paint p) {
         if (s == null) return "";
         if (p.measureText(s) <= maxW) return s;
+        // 按码点回退：施工内容里偶尔带 emoji，按字符砍会把代理对劈成半个，印出来是个方块
+        // （台账列表、影像记录报告那两处早就改成按码点截了）
         String t = s;
-        while (t.length() > 1 && p.measureText(t + "…") > maxW) {
-            t = t.substring(0, t.length() - 1);
+        while (t.codePointCount(0, t.length()) > 1 && p.measureText(t + "…") > maxW) {
+            t = t.substring(0, t.offsetByCodePoints(0, t.codePointCount(0, t.length()) - 1));
         }
         return t + "…";
     }
