@@ -2189,6 +2189,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private void toggleCombo() {
+        // 录像模式下开拼图只是把标志位置 true：按快门走的是录像（shoot() 里 videoMode 先命中），
+        // 屏幕上却写着「拼图模式：按 3 次快门自动拼成一张」，用户会一直等一张拼好的图。
+        // 环拍那边遇到录像模式是重新绑相机、老老实实切回拍照；拼图这里不动相机，直接说清楚
+        if (!comboMode && videoMode) {
+            tip("录像模式下不能拼图，先点右边「切换拍照」再按");
+            return;
+        }
         comboMode = !comboMode;
         clearComboBuf();
         comboBtn.setTextColor(comboMode ? 0xFF7FB4FF : 0xDDFFFFFF);
