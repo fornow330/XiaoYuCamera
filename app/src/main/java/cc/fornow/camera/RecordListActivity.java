@@ -227,6 +227,9 @@ public class RecordListActivity extends Activity {
 
     /** 照片已不在相簿里的记录：列表不显示，数量挂在标题上，点标题可手动清掉 */
     private final java.util.List<RecordStore.Rec> dead = new java.util.ArrayList<>();
+    /** 本相簿名字表的短期缓存（见 load 里的注释）：只用来少查几次 MediaStore，不落盘 */
+    private volatile java.util.Set<String> liveCache;
+    private volatile long liveCacheMs;
 
     private void load() {
         load(false);
@@ -256,7 +259,21 @@ public class RecordListActivity extends Activity {
             //   本相簿早删干净了这条却一直显示在列表里，永远清不掉；
             // ②用户改过名/老版本命名/从别处导入的照片——按全量名字比对一样能判准，
             //   不再需要「不在粗名单里就查一次全量」这条补丁
-            final java.util.Set<String> live = ImageSaver.albumNames(this);
+            // 本相簿名字表 5 秒内复用：台账在 相机↔台账 之间来回切时 onResume 都会刷一次，
+            // 每次都跨进程把整本相簿名字查一遍，照片多的时候（几千张）切页明显顿一下。
+            // 真删了照片要立刻看到「已删」标记的，靠下拉刷新/重进页面即可，5 秒窗口不会瞒太久
+            java.util.Set<String> live = liveCache;
+            long cacheAge = System.currentTimeMillis() - liveCacheMs;
+            if (live == null || cacheAge > 5000L || cacheAge < 0L) {
+                live = ImageSaver.albumNames(this);
+                if (live != null) {
+                    liveCache = live;
+                    liveCacheMs = System.currentTimeMillis();
+                }
+            }
+            // 这份名单是什么时候查的：比它新的台账记录（刚拍完就切回台账）名字当然不在这份名单里，
+            // 绝不能因此判成「照片已删」而藏起来
+            final long liveMs = live != null ? liveCacheMs : 0L;
             final java.util.List<RecordStore.Rec> got = new java.util.ArrayList<>();
             final java.util.List<RecordStore.Rec> gone = new java.util.ArrayList<>();
             // 查不动（null）或一张都没查到（相册索引/权限异常）：都不做「已删」判断，
@@ -264,7 +281,7 @@ public class RecordListActivity extends Activity {
             final boolean canJudge = live != null && !live.isEmpty();
             for (RecordStore.Rec r : RecordStore.list(this)) {
                 // 照片在相簿里已经删掉的，台账列表里不再列（导出和日报仍用全量，留痕不丢）
-                if (canJudge && !r.file.isEmpty() && !live.contains(r.file)) {
+                if (canJudge && !r.file.isEmpty() && r.ts < liveMs && !live.contains(r.file)) {
                     gone.add(r);
                     continue;
                 }
