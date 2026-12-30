@@ -3056,10 +3056,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
         }
     }
 
-    private static String safe(String s) {
-        return s == null ? "" : s;
-    }
-
     /** 台账记录共用的字段填充 */
     private static void fillRec(RecordStore.Rec r, WmConfig c, String fileName) {
         if (r == null || c == null) return;

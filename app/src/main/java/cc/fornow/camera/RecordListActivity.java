@@ -422,10 +422,6 @@ public class RecordListActivity extends Activity {
         return low.contains(q);
     }
 
-    private static boolean has(String s, String q) {
-        return s != null && s.toLowerCase(Locale.US).contains(q);
-    }
-
     private static long startOfToday() {
         return UiKit.dayStart(0);
     }
@@ -855,10 +851,6 @@ public class RecordListActivity extends Activity {
                 load();
             });
         }).start();
-    }
-
-    private static String nz(String s) {
-        return s == null || s.trim().isEmpty() ? "—" : s.trim();
     }
 
     /** 原样返回（去掉首尾空白），空就是空字符串 */

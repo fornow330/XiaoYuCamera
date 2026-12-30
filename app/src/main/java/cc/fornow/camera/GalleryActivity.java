@@ -1029,21 +1029,17 @@ public class GalleryActivity extends Activity {
         }
     }
 
-    /** 这张照片现在还在这台手机的相簿里吗（删除确认框回来时用）。
-     *  限定在本相簿里查（别的目录有同名照片会误判成「还在」），实现见 ImageSaver.findInAlbum */
-    private boolean stillInAlbum(String name) {
-        if (name == null || name.isEmpty()) return false;
-        boolean[] unsure = new boolean[1];
-        Uri u = ImageSaver.findInAlbum(this, name, unsure);
-        // 查询本身没成功就别替用户做主：宁可台账留着（列表里会显示「已删」），也不要错删
-        return unsure[0] || u != null;
-    }
-
     private TextView hint;
     private Runnable hintHide;
 
     private void toast(String s) {
         if (s == null || s.isEmpty()) return;
+        // 生成 PDF、批量删除这些都跑在线程池里，谁漏一处 runOnUiThread 去碰 hint 视图就是一次
+        // CalledFromWrongThreadException 崩溃。这里统一挡一道，后台调用自动回主线程再提示
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            runOnUiThread(() -> toast(s));
+            return;
+        }
         if (hint == null) {
             android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show();
             return;

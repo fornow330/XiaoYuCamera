@@ -1,10 +1,10 @@
 {
-  "versionCode": 593,
-  "versionName": "1.0.593",
-  "notes": "空白日报不再弹「发给甲方」，清掉相簿里三处死代码",
+  "versionCode": 594,
+  "versionName": "1.0.594",
+  "notes": "提示不再怕后台线程；清掉六处死代码",
   "changelog": [
-    "没记录的时间段出日报时，不再弹「交给甲方留底」——一份空册子发给甲方只会被问「这天怎么是空的」；提示里直接写明「生成了空白日报（没往甲方发）」，PDF 仍在 下载/小羽水印相机 里",
-    "清掉相簿页三处只定义没人调用的私有方法（pickProjectThenExport / doExport / startOfToday，台账导出早已统一走台账页），1808 字符，行为不变"
+    "相簿提示条加了线程保护：生成 PDF、批量删除这些都在线程池里跑，任何一处漏掉回主线程去碰提示视图就会直接崩（CalledFromWrongThreadException），现在后台调用统一自动回主线程再弹",
+    "清掉六处只定义没人调用的私有方法（MainActivity.safe / RecordListActivity.has+nz / VideoWatermark.rotate / GalleryActivity.stillInAlbum / RecordStore.find），共 1006 字符，行为不变"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1230254,

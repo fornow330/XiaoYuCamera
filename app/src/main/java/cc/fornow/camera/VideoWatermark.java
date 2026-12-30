@@ -1173,13 +1173,6 @@ public class VideoWatermark {
         }
     }
 
-    private static Bitmap rotate(Bitmap src, int deg) {
-        android.graphics.Matrix m = new android.graphics.Matrix();
-        m.postRotate(deg);
-        Bitmap out = Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, true);
-        return out;
-    }
-
     private static int even(int v) {
         return v % 2 == 0 ? v : v - 1;
     }

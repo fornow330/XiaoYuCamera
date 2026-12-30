@@ -336,15 +336,6 @@ public class RecordStore {
         return new ArrayList<>(out);
     }
 
-    /** 按文件名找一条，给 PDF 报告用 */
-    public static Rec find(Context ctx, String fileName) {
-        if (fileName == null || fileName.isEmpty()) return null;
-        for (Rec r : list(ctx)) {
-            if (fileName.equals(r.file)) return r;
-        }
-        return null;
-    }
-
     /** 照片被删掉时把台账里对应的那条也去掉 */
     /** 批量删（相册多选删除用），只重写一次文件 */
     /** 清理前先归档一份，万一误清还能从 records_deleted.jsonl 里捞回来 */
