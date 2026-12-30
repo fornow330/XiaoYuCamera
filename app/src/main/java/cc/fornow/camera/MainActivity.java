@@ -1567,7 +1567,7 @@ public class MainActivity extends Activity implements LifecycleOwner {
     private Runnable motionAutoStop;
     private Runnable motionWarn;
     private Runnable pendingUnbind;
-    /** 录像停止后等 Finalize 的兜底计时：等不到就别再挂着「正在录像」 */
+    /** 相机绑定失败的重试次数（相机被别的应用占着时自动重试，给两次机会） */
     private int camRetry;
     private long lastLocSaveMs;
     private Runnable recLostGuard;
@@ -2811,6 +2811,8 @@ public class MainActivity extends Activity implements LifecycleOwner {
 
     /** 上次真的发起天气请求的时刻：强制刷新也至少隔 5 秒，免得切页/回前台连打好几次 */
     private long weatherAskMs = 0;
+    /** 天气请求的兜底解锁（见 refreshWeather） */
+    private Runnable weatherGuard;
 
     private void refreshWeatherIfNeeded() {
         refreshWeather(false);
@@ -2835,7 +2837,17 @@ public class MainActivity extends Activity implements LifecycleOwner {
         if (cur.isEmpty() && WeatherFetcher.isOff(this)) return;
         weatherAskMs = nowMs;
         weatherBusy = true;
+        // 兜底：请求线程被系统掐掉、回调迟迟不到时，weatherBusy 会一直锁在 true，
+        // 之后无论是回前台还是手动点刷新都不再取天气，水印上就一直挂着旧温度。
+        // 20 秒还没回调就把锁放开（正常请求最长 8+8 秒超时）
+        if (weatherGuard != null) main.removeCallbacks(weatherGuard);
+        weatherGuard = () -> { weatherGuard = null; weatherBusy = false; };
+        main.postDelayed(weatherGuard, 20000);
         WeatherFetcher.fetch(this, (text, ok) -> {
+            if (weatherGuard != null) {
+                main.removeCallbacks(weatherGuard);
+                weatherGuard = null;
+            }
             weatherBusy = false;
             if (ok && text != null && !text.isEmpty()) {
                 // 用户在这几秒里手填过，就别覆盖他刚改的内容
