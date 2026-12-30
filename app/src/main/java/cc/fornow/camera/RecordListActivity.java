@@ -802,15 +802,28 @@ public class RecordListActivity extends Activity {
 
     /** 导出还是走原来的范围 + 项目选择，这里只是给个入口 */
     private void promptExport() {
-        final String[] scopes = {"今天", "近7天", "全部"};
+        // 「昨天」单列：给甲方补一份前一天的台账时，以前只能导「近7天」再自己删掉今天的行
+        final String[] scopes = {"今天", "昨天", "近7天", "全部"};
         new AlertDialog.Builder(this)
                 .setTitle("导出 CSV 台账")
                 .setItems(scopes, (d, which) -> {
                     long now = System.currentTimeMillis();
-                    long from = which == 0 ? startOfToday()
-                            : which == 1 ? UiKit.dayStart(6) : 0L;
-                    final String tag = which == 0 ? "_今天" : which == 1 ? "_近7天" : "";
-                    doExport(from, now, tag);
+                    long from;
+                    long to = now;
+                    if (which == 0) {
+                        from = startOfToday();
+                    } else if (which == 1) {
+                        // 昨天 0 点到今天 0 点前 1 毫秒：和日报「昨天」同一口径，今天的记录不能混进来
+                        from = UiKit.dayStart(1);
+                        to = UiKit.dayStart(0) - 1L;
+                    } else if (which == 2) {
+                        from = UiKit.dayStart(6);
+                    } else {
+                        from = 0L;
+                    }
+                    final String tag = which == 0 ? "_今天"
+                            : which == 1 ? "_昨天" : which == 2 ? "_近7天" : "";
+                    doExport(from, to, tag);
                 })
                 .setNegativeButton("取消", null)
                 .show();

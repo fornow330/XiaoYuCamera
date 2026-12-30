@@ -3532,7 +3532,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
             boolean ledgerOk = true;
             String name = null;
             String fail = null;
-            String warn = null;
             Bitmap pano = null;
             Bitmap burn = null;
             final java.util.List<Bitmap> frames = new java.util.ArrayList<>();
@@ -3622,7 +3621,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
             final boolean good = ok;
             final boolean led = ledgerOk;
             final String msg = fail;
-            final String warnMsg = warn;
             main.post(() -> {
                 panoBusy = false;
                 exitPanoQuiet();
@@ -3632,7 +3630,6 @@ public class MainActivity extends Activity implements LifecycleOwner {
                     return;
                 }
                 if (!led) tip("全景已存相册，但这张没记进台账（存储空间或权限异常）");
-                else if (warnMsg != null) tip(warnMsg);
                 else tip("已拼成全景 · 相册 · " + albumPath());
                 loadLatestThumb();
             });

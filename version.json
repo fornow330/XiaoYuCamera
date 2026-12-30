@@ -1,12 +1,12 @@
 {
-  "versionCode": 594,
-  "versionName": "1.0.594",
-  "notes": "提示不再怕后台线程；清掉六处死代码",
+  "versionCode": 595,
+  "versionName": "1.0.595",
+  "notes": "台账导出可只导昨天；环拍清理一个死变量",
   "changelog": [
-    "相簿提示条加了线程保护：生成 PDF、批量删除这些都在线程池里跑，任何一处漏掉回主线程去碰提示视图就会直接崩（CalledFromWrongThreadException），现在后台调用统一自动回主线程再弹",
-    "清掉六处只定义没人调用的私有方法（MainActivity.safe / RecordListActivity.has+nz / VideoWatermark.rotate / GalleryActivity.stillInAlbum / RecordStore.find），共 1006 字符，行为不变"
+    "导出 CSV 台账新增「昨天」一项：给甲方补前一天的台账时，以前只能导「近7天」再自己删掉今天的行；现在昨天导出的范围只到昨天 24 点，今天的记录不会混进来（和日报「昨天」同一口径）",
+    "环拍拼接里删掉一个恒为 null 的变量及其死分支（行为不变）"
   ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
-  "size": 1230254,
+  "size": 1230250,
   "date": "2026-12-30"
 }
