@@ -61,7 +61,8 @@ public class VideoWatermark {
             return;
         } catch (Throwable t) {
             if (cancel != null && cancel.get()) {
-                cb.onDone(false, "视频加水印失败：" + UiKit.err(t), null);
+                // 用户自己点的取消：别把取消报成「失败」，那句话容易让人以为片子出了问题
+                cb.onDone(false, "已取消，原视频没有改动", null);
                 return;
             }
             first = t;
@@ -78,7 +79,7 @@ public class VideoWatermark {
             return;
         } catch (Throwable t2) {
             if (cancel != null && cancel.get()) {
-                cb.onDone(false, "视频加水印失败：" + UiKit.err(t2), null);
+                cb.onDone(false, "已取消，原视频没有改动", null);
                 return;
             }
             lastFail = lastFail + " ；Surface 路径 → " + UiKit.err(t2);

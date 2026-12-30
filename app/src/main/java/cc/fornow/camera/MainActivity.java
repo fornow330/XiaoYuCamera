@@ -3739,7 +3739,12 @@ public class MainActivity extends Activity implements LifecycleOwner {
         final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
                 .setTitle("视频加水印")
                 .setMessage("正在处理 0%")
-                .setNegativeButton("取消", (d, w) -> cancel.set(true))
+                .setNegativeButton("取消", (d, w) -> {
+                    cancel.set(true);
+                    // 这一小段要等当前帧收尾才停，框又不能关：不给个反馈用户会以为按钮没反应，
+                    // 反复点几下
+                    toast("正在取消…，等这一段收尾就停");
+                })
                 .setNeutralButton("后台处理", (d, w) -> {
                     d.dismiss();
                     toast("已转入后台处理，可以切走了，回来会弹结果");
