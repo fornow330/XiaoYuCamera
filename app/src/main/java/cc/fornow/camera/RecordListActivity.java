@@ -100,7 +100,7 @@ public class RecordListActivity extends Activity {
         search.setSingleLine(true);
         search.setBackground(null);
         search.setTextSize(13.5f);
-        search.setHint("搜区域 / 内容 / 项目 / 问题");
+        search.setHint("搜区域 / 内容 / 问题 / 地点 / 单位（多个词空格隔开）");
         search.setHintTextColor(UiKit.fgSub());
         search.setTextColor(UiKit.fg());
         search.setPadding(d(12), d(8), d(34), d(8));
@@ -344,14 +344,24 @@ public class RecordListActivity extends Activity {
         rows.clear();
         long start = startOfToday();
         long startY = UiKit.dayStart(1);
-        String q = query == null ? "" : query.toLowerCase(Locale.US);
+        // 多个关键词用空格隔开：现场想「3号楼 钢筋」这种交叉着找，
+        // 以前整串当一个子串去匹配，中间只要有空格就一条都搜不到
+        String q = query == null ? "" : query.trim().toLowerCase(Locale.US);
+        String[] tokens = q.isEmpty() ? new String[0] : q.split("\\s+");
         for (RecordStore.Rec r : all) {
             if (scope == 1 && r.ts < start) continue;
             if (scope == 2 && (r.problem == null || r.problem.trim().isEmpty())) continue;
             if (scope == 3 && (r.ts < startY || r.ts >= start)) continue;
             if (projectFilter != null && !projectFilter.equals(
                     r.project == null ? "" : r.project.trim())) continue;
-            if (!q.isEmpty() && !hit(r, q)) continue;
+            if (tokens.length > 0) {
+                boolean miss = false;
+                for (String tk : tokens) {
+                    if (tk.isEmpty()) continue;
+                    if (!hit(r, tk)) { miss = true; break; }
+                }
+                if (miss) continue;
+            }
             rows.add(r);
         }
         adapter.notifyDataSetChanged();
