@@ -573,6 +573,17 @@ public class RecordStore {
                     && !project.trim().equals((r.project == null ? "" : r.project).trim())) continue;
             all.add(r);
         }
+        return writeCsv(ctx, all, fileName);
+    }
+
+    /** 按调用方给好的记录集合导出（台账「当前筛选结果」用），返回写入条数；-1 表示失败 */
+    public static int exportCsv(Context ctx, List<Rec> subset, String fileName) {
+        List<Rec> all = subset == null ? new ArrayList<Rec>() : new ArrayList<>(subset);
+        if (all.isEmpty()) return 0;
+        return writeCsv(ctx, all, fileName);
+    }
+
+    private static int writeCsv(Context ctx, List<Rec> all, String fileName) {
         if (all.isEmpty()) return 0;
         StringBuilder sb = new StringBuilder();
         // 带 BOM，Excel 双击打开中文不乱码
@@ -652,6 +663,7 @@ public class RecordStore {
         } catch (Throwable t) {
             return -1;
         }
+
     }
 
     /** CSV 字段转义：逗号、引号、换行都要包起来 */

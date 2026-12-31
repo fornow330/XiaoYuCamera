@@ -1,9 +1,9 @@
 {
-  "versionCode": 605,
-  "versionName": "1.0.605",
-  "notes": "照片台账新增时间排序切换（新→旧 / 旧→新），选择会被记住",
-  "changelog": "1. 照片台账筛选条末尾新增时间排序按钮，默认「时间↓」（新→旧），点一下换「时间↑」（旧→新），排序和筛选一起生效，选择会被记住。",
+  "versionCode": 606,
+  "versionName": "1.0.606",
+  "notes": "台账导出新增「当前筛选结果」，筛完直接导出这一份",
+  "changelog": "1. 台账「导出」菜单第一项改为「当前筛选结果（N 条）」：按项目、问题、关键词筛过之后，可以直接把这一份导出交给甲方，不用再导全部回 Excel 删行；导出会打快照，导出期间改筛选不影响正在写的文件。",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
-  "size": 1223242,
+  "size": 1223238,
   "date": "2026-12-31"
 }

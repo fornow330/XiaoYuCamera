@@ -857,33 +857,44 @@ public class RecordListActivity extends Activity {
     /** 导出还是走原来的范围 + 项目选择，这里只是给个入口 */
     private void promptExport() {
         // 「昨天」单列：给甲方补一份前一天的台账时，以前只能导「近7天」再自己删掉今天的行
-        final String[] scopes = {"今天", "昨天", "近7天", "全部"};
+        // 第一项导「屏幕上这一份」：按项目/问题/关键词筛过之后，只想把这个子集交给甲方，
+        // 以前只能导全部再回 Excel 里删行
+        final String[] scopes = {"当前筛选结果（" + rows.size() + " 条）", "今天", "昨天", "近7天", "全部"};
         new AlertDialog.Builder(this)
                 .setTitle("导出 CSV 台账")
                 .setItems(scopes, (d, which) -> {
+                    if (which == 0) {
+                        // 主线程先拍一份快照：后台线程写文件期间用户还可能继续改筛选
+                        doExport(0L, Long.MAX_VALUE, "_筛选",
+                                new java.util.ArrayList<>(rows));
+                        return;
+                    }
+                    int w = which - 1;
                     long now = System.currentTimeMillis();
                     long from;
                     long to = now;
-                    if (which == 0) {
+                    if (w == 0) {
                         from = startOfToday();
-                    } else if (which == 1) {
+                    } else if (w == 1) {
                         // 昨天 0 点到今天 0 点前 1 毫秒：和日报「昨天」同一口径，今天的记录不能混进来
                         from = UiKit.dayStart(1);
                         to = UiKit.dayStart(0) - 1L;
-                    } else if (which == 2) {
+                    } else if (w == 2) {
                         from = UiKit.dayStart(6);
                     } else {
                         from = 0L;
                     }
-                    final String tag = which == 0 ? "_今天"
-                            : which == 1 ? "_昨天" : which == 2 ? "_近7天" : "";
-                    doExport(from, to, tag);
+                    final String tag = w == 0 ? "_今天"
+                            : w == 1 ? "_昨天" : w == 2 ? "_近7天" : "";
+                    doExport(from, to, tag, null);
                 })
                 .setNegativeButton("取消", null)
                 .show();
     }
 
-    private void doExport(final long from, final long to, final String tag) {
+    /** @param only 非空时按这份记录集合导出（当前筛选结果），忽略 from/to/projectFilter */
+    private void doExport(final long from, final long to, final String tag,
+                          final java.util.List<RecordStore.Rec> only) {
         final AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle("导出中")
                 .setMessage("正在写 CSV…")
@@ -897,14 +908,19 @@ public class RecordListActivity extends Activity {
                 // 导出的文件就变成「照片台账_今天_20261218_1243_20261218_1243.csv」
                 // 当前正在按项目筛选时，导出的也该是这一个项目：
                 // 以前传 null，界面上只看 A 项目，导出来的 CSV 里混着别的项目
-                String pj = projectFilter == null ? null : projectFilter.trim();
-                int n = RecordStore.exportCsv(this, from, to, pj, "照片台账" + tag);
+                String pj = only != null ? null
+                        : (projectFilter == null ? null : projectFilter.trim());
+                int n = only != null
+                        ? RecordStore.exportCsv(this, only, "照片台账" + tag)
+                        : RecordStore.exportCsv(this, from, to, pj, "照片台账" + tag);
                 // 0 条时 exportCsv 直接返回、根本没写文件，再说「已导出 0 条」会让人去下载目录里翻空文件；
                 // 写盘失败它返回 -1，以前和 0 一起被说成「没有记录」，用户会以为真没数据
-                msg = n == 0 ? "这个时间段没有记录，没有生成文件"
+                msg = n == 0 ? (only != null ? "当前筛选没有记录，没有生成文件"
+                        : "这个时间段没有记录，没有生成文件")
                         : n < 0 ? "导出失败：下载目录写不进去，检查一下存储权限和空间"
                         : "已导出 " + n + " 条 · 下载/小羽水印相机"
-                          + (pj == null ? "" : "（项目：" + pj + "）");
+                          + (pj == null ? "" : "（项目：" + pj + "）")
+                          + (only != null ? "（筛选结果）" : "");
             } catch (Throwable t) {
                 msg = "导出失败：" + UiKit.err(t);
             }
