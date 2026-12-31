@@ -1,8 +1,8 @@
 {
-  "versionCode": 614,
-  "versionName": "1.0.614",
-  "notes": "导出菜单新增「复制当前筛选结果（文字）」，整批记录一段话复制走",
-  "changelog": "- 导出菜单新增「复制当前筛选结果（文字）」，整批记录拼成一段直接粘贴\n- 拼文本复用同一个时间格式化器，整批复制不再逐条新建",
+  "versionCode": 615,
+  "versionName": "1.0.615",
+  "notes": "相册新增「只看今天」，收工前只过一遍当天拍的照片",
+  "changelog": "- 相册按项目筛选弹窗里新增「只看今天」开关，可切回全部日期\n- 标题显示「· 今天」，空列表给出对应提示",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1227334,
   "date": "2026-12-31"

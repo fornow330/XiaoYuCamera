@@ -91,6 +91,8 @@ public class GalleryActivity extends Activity {
     private TextView empty;
     private Adapter adapter;
     /** 多选删除：长按进入，点选勾选，头部按钮批量删 */
+    /** 只看今天入库的照片（收工前过一遍当天拍的） */
+    private boolean todayFilter;
     private boolean selectMode;
     // 存 uri 而不是下标：多选期间如果新拍的照片插到最前，下标会整体后移，
     // 以前就会「删掉显示勾选的那张、其实删了另一张」
@@ -146,6 +148,7 @@ public class GalleryActivity extends Activity {
         // 上次筛的项目接上；项目已经不在了的话，reload 回来会自动退回全部
         String lastSub = getSharedPreferences(SP_STATE, MODE_PRIVATE).getString(SP_SUB, "");
         subFilter = (lastSub == null || lastSub.trim().isEmpty()) ? null : lastSub;
+        todayFilter = getSharedPreferences(SP_STATE, MODE_PRIVATE).getBoolean(SP_TODAY, false);
 
         selBtn = UiKit.text(this, "选择", 13, UiKit.link(), false);
         selBtn.setPadding(d(10), d(4), d(2), d(4));
@@ -287,6 +290,8 @@ public class GalleryActivity extends Activity {
         sDirty = false;
         lastReloadMs = now;
         final String wantSub = subFilter;   // 后台线程别再读 UI 线程的字段
+        final boolean wantToday = todayFilter;
+        final long dayStartMs = UiKit.dayStart(0);
         loader.execute(() -> {
             final List<Uri> li = new ArrayList<>();
             final List<String> nm = new ArrayList<>();
@@ -329,12 +334,16 @@ public class GalleryActivity extends Activity {
                             counts.put(sub, prev == null ? 1 : prev + 1);
                         }
                         if (wantSub != null && !wantSub.equals(sub)) continue;
+                        // DATE_ADDED 是秒，转成毫秒，后面按今天切段
+                        final long added = c.getLong(3) * 1000L;
+                        // 「只看今天」：收工前只想过一遍今天拍的，以前得在整本相册里
+                        // 一天一天往上翻；这里直接按入库时间切掉更早的那些
+                        if (wantToday && added < dayStartMs) continue;
                         long id = c.getLong(0);
                         li.add(ContentUris.withAppendedId(q, id));
                         String n = c.getString(2);
                         nm.add(n == null ? "" : n);
-                        // DATE_ADDED 是秒，转成毫秒，后面按今天/近7天切段
-                        tm.add(c.getLong(3) * 1000L);
+                        tm.add(added);
                     }
                 }
                 scanned = true;
@@ -401,9 +410,7 @@ public class GalleryActivity extends Activity {
                 failed.clear();
                 adapter.notifyDataSetChanged();
             }
-            empty.setText(items.isEmpty()
-                ? (subFilter == null ? "还没有拍过照片，在相机页拍一张就行"
-                : "「" + subFilter + "」还没有照片；再点标题可以切回全部") : "");
+            empty.setText(emptyMsg());
             empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
             updateSelTitle();
             return;
@@ -424,7 +431,7 @@ public class GalleryActivity extends Activity {
         for (long ts : times) if (ts >= dayStart0) tc++;
         todayCount = tc;
         adapter.notifyDataSetChanged();
-        empty.setText(items.isEmpty() ? "还没有拍过照片，在相机页拍一张就行" : "");
+        empty.setText(emptyMsg());
         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
         // 列表变了（可能是删了照片），退出多选并清空越界的下标
         if (selectMode) {
@@ -944,8 +951,30 @@ public class GalleryActivity extends Activity {
                     lastReloadMs = 0;
                     reload();
                 })
+                // 日期这档和项目筛是两件事：同一个弹窗里给个开关，不额外占标题栏的位置
+                .setNeutralButton(todayFilter ? "看全部日期" : "只看今天", (d, w) -> {
+                    todayFilter = !todayFilter;
+                    getSharedPreferences(SP_STATE, MODE_PRIVATE).edit()
+                            .putBoolean(SP_TODAY, todayFilter).apply();
+                    sDirty = true;
+                    lastReloadMs = 0;
+                    reload();
+                    toast(todayFilter ? "只看今天入库的照片" : "已恢复全部日期");
+                })
                 .setNegativeButton("取消", null)
                 .show();
+    }
+
+    /** 列表空着时说什么：按「只看今天 / 某个项目 / 全部」三种口径各给一句 */
+    private String emptyMsg() {
+        if (!items.isEmpty()) return "";
+        if (todayFilter) {
+            return subFilter == null
+                    ? "今天还没有照片；点标题里的「看全部日期」可以看以前的"
+                    : "「" + subFilter + "」今天还没有照片；点标题可切项目或看全部日期";
+        }
+        return subFilter == null ? "还没有拍过照片，在相机页拍一张就行"
+                : "「" + subFilter + "」还没有照片；再点标题可以切回全部";
     }
 
     private void updateSelTitle() {
@@ -958,9 +987,10 @@ public class GalleryActivity extends Activity {
                 allBtn.setText(!items.isEmpty() && sel.size() >= items.size() ? "全不选" : "全选");
             }
         } else {
-            String t = subFilter == null ? "我的照片" : subFilter;
-            // 只有真有今天的照片才带上，零张时标题保持干净
-            String today = todayCount > 0 ? "（今日 " + todayCount + "）" : "";
+            String t = (subFilter == null ? "我的照片" : subFilter)
+                    + (todayFilter ? " · 今天" : "");
+            // 只有真有今天的照片才带上，零张时标题保持干净；已经只看今天了就不用再报一遍
+            String today = (!todayFilter && todayCount > 0) ? "（今日 " + todayCount + "）" : "";
             titleView.setText(items.size() == 0 ? t : t + " " + items.size() + today);
         }
     }
@@ -1203,6 +1233,7 @@ public class GalleryActivity extends Activity {
     /** 上次筛的项目记下来：每进一次相簿都要重新点一遍会很烦 */
     private static final String SP_STATE = "gallery_state";
     private static final String SP_SUB = "sub";
+    private static final String SP_TODAY = "today";
 
     private void saveSub(String v) {
         getSharedPreferences(SP_STATE, MODE_PRIVATE).edit()
