@@ -39,9 +39,22 @@ public class DailyReport {
     /** 只取当天（或指定时间范围）的记录 */
     public static Result generate(Context ctx, WmConfig cfg, long fromTs, long toTs)
             throws Exception {
+        return generate(ctx, cfg, fromTs, toTs, null);
+    }
+
+    /**
+     * @param project 非空时只出这个项目的记录：一台手机跑两个工地时，
+     *                一整天的册子里混着别人工地的照片，交给甲方没法看
+     */
+    public static Result generate(Context ctx, WmConfig cfg, long fromTs, long toTs,
+                                  String project) throws Exception {
         List<RecordStore.Rec> rows = new ArrayList<>();
+        final String want = project == null ? "" : project.trim();
         for (RecordStore.Rec r : RecordStore.list(ctx)) {
-            if (r.ts >= fromTs && r.ts <= toTs) rows.add(r);
+            if (r.ts < fromTs || r.ts > toTs) continue;
+            if (!want.isEmpty()
+                    && !want.equals((r.project == null ? "" : r.project).trim())) continue;
+            rows.add(r);
         }
         // 台账是倒序的，日报按时间正序才顺眼
         rows.sort((a, b) -> Long.compare(a.ts, b.ts));

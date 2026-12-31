@@ -533,7 +533,7 @@ public class GalleryActivity extends Activity {
                     // 选「昨天」时右端必须是今天 0 点——以前一律用明天 0 点，昨天那份日报
                     // 会把今天的照片也印进去，标题写着昨天、册子里混着今天的记录
                     long dayEnd = which == 1 ? UiKit.dayStart(0) - 1L : UiKit.dayStart(-1) - 1L;
-                    genDaily(dayStart, dayEnd);
+                    askProjectScope(dayStart, dayEnd);
                 })
                 .setNegativeButton("取消", null)
                 .show();
@@ -562,7 +562,27 @@ public class GalleryActivity extends Activity {
         }
     }
 
-    private void genDaily(final long from, final long to) {
+    /**
+     * 出日报前问一句「要不要只出当前项目」：多项目混在一台机器上时，
+     * 整本册子交给甲方，里面一半是别的工地。只有一个项目（或项目名为空）时不多问
+     */
+    private void askProjectScope(final long from, final long to) {
+        String pj = WmConfig.load(this).project;
+        pj = pj == null ? "" : pj.trim();
+        if (pj.isEmpty()) {
+            genDaily(from, to, null);
+            return;
+        }
+        final String p = pj;
+        new AlertDialog.Builder(this)
+                .setTitle("日报里放哪些记录")
+                .setItems(new String[]{"这段时间的全部记录", "只含「" + p + "」"}, (d, w) ->
+                        genDaily(from, to, w == 1 ? p : null))
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void genDaily(final long from, final long to, final String project) {
         final AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle("生成日报")
                 .setMessage("正在排版…")
@@ -577,12 +597,14 @@ public class GalleryActivity extends Activity {
             Uri out = null;
             String print = "";
             try {
-                DailyReport.Result r = DailyReport.generate(this, cfg, from, to);
+                DailyReport.Result r = DailyReport.generate(this, cfg, from, to, project);
                 out = r.uri;
                 print = r.print;
                 blank = r.rows == 0;
                 msg = blank
-                        ? "这条时间范围还没有记录，生成了空白日报（没往甲方发）"
+                        ? (project != null && !project.isEmpty()
+                            ? "这个范围里没有「" + project + "」的记录，生成了空白日报（没往甲方发）"
+                            : "这条时间范围还没有记录，生成了空白日报（没往甲方发）")
                         : "日报已生成：" + r.rows + " 条，整册指纹 " + print;
                 ok = true;
             } catch (Throwable t) {
