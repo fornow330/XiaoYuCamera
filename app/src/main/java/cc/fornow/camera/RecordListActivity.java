@@ -39,15 +39,20 @@ public class RecordListActivity extends Activity {
     private static final String SP_STATE = "ledger_state";
     private static final String SP_PROJECT = "project";
     private static final String SP_SCOPE = "scope";
+    private static final String SP_ASC = "timeAsc";
 
     private void saveFilterState() {
         getSharedPreferences(SP_STATE, MODE_PRIVATE).edit()
                 .putString(SP_PROJECT, projectFilter == null ? "" : projectFilter)
-                .putInt(SP_SCOPE, scope).apply();
+                .putInt(SP_SCOPE, scope)
+                .putBoolean(SP_ASC, timeAsc).apply();
     }
     private String query = "";
     private android.widget.EditText search;
     private final List<TextView> chips = new ArrayList<>();
+    /** 按时间正序（旧→新）看台账；默认新→旧，跟拍照的时间感一致 */
+    private boolean timeAsc;
+    private TextView orderBtn;
     private TextView titleView;
     private ListView list;
     private TextView empty;
@@ -140,6 +145,7 @@ public class RecordListActivity extends Activity {
         if (projectFilter != null && projectFilter.trim().isEmpty()) projectFilter = null;
         scope = getSharedPreferences(SP_STATE, MODE_PRIVATE).getInt(SP_SCOPE, 0);
         if (scope < 0 || scope > 3) scope = 0;
+        timeAsc = getSharedPreferences(SP_STATE, MODE_PRIVATE).getBoolean(SP_ASC, false);
 
         addChip(bar, "全部", () -> { scope = 0; projectFilter = null; saveFilterState(); applyFilter(); });
         addChip(bar, "今日", () -> { scope = 1; projectFilter = null; saveFilterState(); applyFilter(); });
@@ -148,6 +154,20 @@ public class RecordListActivity extends Activity {
         // 现场白天在工地、晚上回来复盘昨天，是最常用的一个范围
         addChip(bar, "昨天", () -> { scope = 3; projectFilter = null; saveFilterState(); applyFilter(); });
         addChip(bar, "项目", () -> pickProject());
+        // 排序：现场复盘常要从最早那张往后看，默认新→旧；点一下换向，选了就记住
+        orderBtn = UiKit.text(this, timeAsc ? "时间↑" : "时间↓", 12.5f, UiKit.fgSub(), false);
+        orderBtn.setGravity(Gravity.CENTER);
+        orderBtn.setPadding(d(12), d(5), d(12), d(5));
+        orderBtn.setBackground(UiKit.round(UiKit.chipBg(), d(11)));
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(UiKit.WRAP, UiKit.WRAP);
+        olp.rightMargin = d(7);
+        bar.addView(orderBtn, olp);
+        orderBtn.setOnClickListener(v -> {
+            timeAsc = !timeAsc;
+            orderBtn.setText(timeAsc ? "时间↑" : "时间↓");
+            saveFilterState();
+            applyFilter();
+        });
         root.addView(bar, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
         empty = UiKit.text(this, "还没有拍照记录，拍一张就有了", 15, UiKit.fgSub(), false);
@@ -364,6 +384,8 @@ public class RecordListActivity extends Activity {
             }
             rows.add(r);
         }
+        // RecordStore.list 出来就是新→旧，反一下就是旧→新
+        if (timeAsc) java.util.Collections.reverse(rows);
         adapter.notifyDataSetChanged();
         empty.setVisibility(rows.isEmpty() ? View.VISIBLE :
                 (all.isEmpty() ? View.VISIBLE : View.GONE));
