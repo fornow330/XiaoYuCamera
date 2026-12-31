@@ -1602,14 +1602,25 @@ public class WatermarkEditPage extends LinearLayout {
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void afterTextChanged(Editable s) {
                 String v = s == null ? "" : s.toString();
-                r.label = v;
                 nameEt.setTextSize(nameSize(v.length()));
+                // 全删光时不把空名写进配置：空栏目印出来就是一行孤零零的「：」，
+                // 列表里这一行也认不出是哪一栏了；等用户离手再把原名放回框里
+                if (v.trim().isEmpty()) return;
+                r.label = v;
                 save();
                 // 栏目名同时是样式的一部分：只写 cfg 的话，切到别的样式再切回来，
                 // 刚改的名字又变回旧的
                 saveHandler.removeCallbacks(rowsPersistRunnable);
                 saveHandler.postDelayed(rowsPersistRunnable, 500);
             }
+        });
+        nameEt.setOnFocusChangeListener((vv, hasFocus) -> {
+            if (hasFocus) return;
+            CharSequence now = nameEt.getText();
+            if (now != null && !now.toString().trim().isEmpty()) return;
+            // 名字被删空了：把原名字放回框里，别留一个空白栏目在照片上
+            nameEt.setText(r.label);
+            UiKit.hint(ctx, "栏目名不能空着，已放回原名");
         });
         row.addView(nameEt, new LayoutParams(d(96), d(46)));
         bindDrag(nameEt, r);

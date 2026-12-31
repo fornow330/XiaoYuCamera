@@ -1,8 +1,8 @@
 {
-  "versionCode": 612,
-  "versionName": "1.0.612",
-  "notes": "分享记录时照片已被删除会明确提示，不再静默只发文字",
-  "changelog": "- 分享台账记录时若照片已不在相册，明确提示改为只发文字\n- 与打开照片、重新加水印两处口径统一",
+  "versionCode": 613,
+  "versionName": "1.0.613",
+  "notes": "栏目名删空不再写进配置，离手自动放回原名",
+  "changelog": "- 栏目名全删空时不再存成空名字，照片上不会印出孤零零的冒号行\n- 离手自动把原名放回输入框并提示",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1227334,
   "date": "2026-12-31"
