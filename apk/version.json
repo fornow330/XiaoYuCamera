@@ -1,8 +1,8 @@
 {
-  "versionCode": 610,
-  "versionName": "1.0.610",
-  "notes": "相册多选新增「全选 / 全不选」",
-  "changelog": "1. 相册进入选择模式后，顶部多一个「全选」，一键选中当前列表的全部照片，选满后按钮变「全不选」；分享仍按 20 张上限拦截，删除仍要确认。\n2. 按钮显隐与多选/普通两种状态统一由同一处控制，重扫相册、切回普通模式时都会跟着收好，不会残留在顶部。",
+  "versionCode": 611,
+  "versionName": "1.0.611",
+  "notes": "修复历史记录「全部删除」后输入框失焦又把旧内容写回历史的问题",
+  "changelog": "- 修复水印栏目输入历史「全部删除」后自动回填一条的问题\n- 清空历史后给出明确提示",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1227334,
   "date": "2026-12-31"

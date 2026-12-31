@@ -1429,9 +1429,16 @@ public class WatermarkEditPage extends LinearLayout {
                     .setTitle("清空「" + label + "」的历史记录")
                     .setMessage("共 " + total + " 条，清空后不可恢复。")
                     .setNegativeButton("取消", null)
-                    .setPositiveButton("全部删除", (dd, w) -> {
+                    .setPositiveButton("全部删除", (dd, ww) -> {
                         ValueHistoryStore.clear(ctx, key);
+                        // 清空后输入框里那串字还在：失焦时会按当前文字自动再记一条，
+                        // 表现就是「全部删除」点了、过一会儿历史里又冒出一条一模一样的。
+                        // 借用点叉那套防回填窗口挡住这一条
+                        histDelKey = key;
+                        histDelVal = et.getText() == null ? "" : et.getText().toString().trim();
+                        histDelMs = System.currentTimeMillis();
                         hideHistory();
+                        UiKit.hint(ctx, "已清空「" + label + "」的全部历史");
                     })
                     .show();
         });
