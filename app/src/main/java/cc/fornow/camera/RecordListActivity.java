@@ -602,10 +602,13 @@ public class RecordListActivity extends Activity {
         // 这条记录带着能解析的坐标时才多给一项「地图上查看位置」：老记录、没给定位权限时
         // 地点栏是空的或者只有地址文字，摆个点了就报错的菜单项没意义
         final double[] geo = WeatherFetcher.parseGeo(r.loc);
+        // 「重新加水印」放最后：水印上项目名/时间写错了，重新套一遍比重新拍一张省事，
+        // 也不动原照片（新存的是一张新照片，老记录还留着）
         final String[] items = geo == null
-                ? new String[]{"查看详情", "修改记录", "打开照片", "复制这条信息", "分享这条记录"}
+                ? new String[]{"查看详情", "修改记录", "打开照片", "复制这条信息", "分享这条记录",
+                "重新加水印"}
                 : new String[]{"查看详情", "修改记录", "打开照片", "复制这条信息", "分享这条记录",
-                "在地图上查看位置"};
+                "在地图上查看位置", "重新加水印"};
         new AlertDialog.Builder(this)
                 .setTitle("这条记录")
                 .setItems(items, (d, which) -> {
@@ -614,7 +617,8 @@ public class RecordListActivity extends Activity {
                     else if (which == 2) openRecord(r);
                     else if (which == 3) copyRecord(r);
                     else if (which == 4) shareRecord(r);
-                    else openMap(r, geo);
+                    else if (which == 5 && geo != null) openMap(r, geo);
+                    else rewater(r);
                 })
                 .setNegativeButton("取消", null)
                 .show();
@@ -624,6 +628,28 @@ public class RecordListActivity extends Activity {
      * 用台账里记下的坐标打开地图：现场核对「这张到底在哪个位置拍的」时，
      * 以前只能把「北纬30.12345 东经111.23456」自己复制出去找地图输一遍
      */
+    /** 把这条记录的照片送回「加水印」页重新套一遍水印（改错的栏目不用重拍） */
+    private void rewater(final RecordStore.Rec r) {
+        if (r.file == null || r.file.isEmpty()) {
+            toast("这条是文字补录，没有照片，没法重新加水印");
+            return;
+        }
+        Uri u = uriOf(r.file);
+        if (u == null) {
+            toast("这张照片在相册里找不到了，可能已被删除");
+            return;
+        }
+        try {
+            Intent i = new Intent(this, MainActivity.class);
+            i.putExtra(MainActivity.EXTRA_ADD_PHOTO, u.toString());
+            // 复用已有的主界面实例，别在后台栈里再叠一个
+            i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(i);
+        } catch (Throwable t) {
+            toast("打不开加水印页");
+        }
+    }
+
     private void openMap(final RecordStore.Rec r, double[] geo) {
         if (geo == null) return;
         String label = raw(r.area).isEmpty() ? raw(r.project) : raw(r.area);

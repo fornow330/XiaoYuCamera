@@ -351,16 +351,31 @@ public class MainActivity extends Activity implements LifecycleOwner {
         return UiKit.dpi(this, v);
     }
 
+    /** 从台账点「重新加水印」进来时带的照片 uri 键 */
+    public static final String EXTRA_ADD_PHOTO = "cc.fornow.camera.addPhoto";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         UiKit.syncTheme(this);
+        // 外部（台账「重新加水印」）指定了照片：先记下来，等界面建好再放到「加水印」页。
+        // 取完立刻把 extra 抹掉——不抹的话，屏幕转个方向、系统重建 Activity 时
+        // getIntent() 还是这一个 Intent，会又跳一次加水印页
+        android.content.Intent it0 = getIntent();
+        pendingAddUri = it0 == null ? null : it0.getStringExtra(EXTRA_ADD_PHOTO);
+        if (it0 != null) it0.removeExtra(EXTRA_ADD_PHOTO);
         installCrashLog();      // 只装一个：以前这里又装了一次，把 files/crash.log 那份顶掉了
         lifecycleRegistry = new LifecycleRegistry(this);
         lifecycleRegistry.setCurrentState(Lifecycle.State.CREATED);
         cfg = WmConfig.load(this);
         logo = LogoStore.load(this);
         buildUi();
+        if (pendingAddUri != null) {
+            final String u0 = pendingAddUri;
+            pendingAddUri = null;
+            // 60ms 后再放：先让 onCreate/onRestoreInstanceState 收完，别跟状态恢复抢这张照片
+            main.postDelayed(() -> openAddWith(u0), 60);
+        }
         startOrientationTracking();
         main.postDelayed(this::checkUpdateOnLaunch, 1500);
         main.postDelayed(this::cleanOldCache, 2500);
@@ -933,6 +948,33 @@ public class MainActivity extends Activity implements LifecycleOwner {
     }
 
     private Uri lastPhotoUri = null;
+    /** onCreate 阶段从 Intent 取到的待打开照片，建完界面再消费 */
+    private String pendingAddUri;
+
+    /** 把外部指定的照片放进「加水印」页（台账「重新加水印」走这里） */
+    private void openAddWith(String uriStr) {
+        if (isFinishing() || isDestroyed() || uriStr == null || uriStr.isEmpty()) return;
+        try {
+            Uri u = Uri.parse(uriStr);
+            lastPhotoUri = u;
+            showPage(PAGE_ADD);
+            loadPhotoForAdd(u);
+        } catch (Throwable t) {
+            toast("这张照片打不开，可能已被删除");
+        }
+    }
+
+    @Override
+    protected void onNewIntent(android.content.Intent i) {
+        super.onNewIntent(i);
+        if (i == null) return;
+        String u = i.getStringExtra(EXTRA_ADD_PHOTO);
+        if (u != null) {
+            i.removeExtra(EXTRA_ADD_PHOTO);
+            setIntent(i);
+            openAddWith(u);
+        }
+    }
 
     /** 原来的拍摄时间，用来「恢复」 */
     private Date originalShotTime;
