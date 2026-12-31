@@ -1,8 +1,8 @@
 {
-  "versionCode": 615,
-  "versionName": "1.0.615",
-  "notes": "相册新增「只看今天」，收工前只过一遍当天拍的照片",
-  "changelog": "- 相册按项目筛选弹窗里新增「只看今天」开关，可切回全部日期\n- 标题显示「· 今天」，空列表给出对应提示",
+  "versionCode": 616,
+  "versionName": "1.0.616",
+  "notes": "相册日期筛选扩为「今天/近7天/全部」三档；换 logo 选择器加异常兜底",
+  "changelog": "- 相册日期筛选从「只看今天」扩为 今天 / 近 7 天 / 全部 三档循环\n- 换 logo 打开选择器加兜底，个别 ROM 缺文件选择器时不再闪退",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1227334,
   "date": "2026-12-31"

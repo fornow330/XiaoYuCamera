@@ -91,8 +91,8 @@ public class GalleryActivity extends Activity {
     private TextView empty;
     private Adapter adapter;
     /** 多选删除：长按进入，点选勾选，头部按钮批量删 */
-    /** 只看今天入库的照片（收工前过一遍当天拍的） */
-    private boolean todayFilter;
+    /** 日期筛选：0 全部、1 只看今天、7 只看近 7 天（含今天） */
+    private int dayFilter;
     private boolean selectMode;
     // 存 uri 而不是下标：多选期间如果新拍的照片插到最前，下标会整体后移，
     // 以前就会「删掉显示勾选的那张、其实删了另一张」
@@ -148,7 +148,10 @@ public class GalleryActivity extends Activity {
         // 上次筛的项目接上；项目已经不在了的话，reload 回来会自动退回全部
         String lastSub = getSharedPreferences(SP_STATE, MODE_PRIVATE).getString(SP_SUB, "");
         subFilter = (lastSub == null || lastSub.trim().isEmpty()) ? null : lastSub;
-        todayFilter = getSharedPreferences(SP_STATE, MODE_PRIVATE).getBoolean(SP_TODAY, false);
+        // 老版本存的是布尔（只看今天），读不到就按全部；读到 true 等同「今天」这一档
+        dayFilter = getSharedPreferences(SP_STATE, MODE_PRIVATE)
+                .getInt(SP_TODAY, getSharedPreferences(SP_STATE, MODE_PRIVATE)
+                        .getBoolean(SP_TODAY, false) ? 1 : 0);
 
         selBtn = UiKit.text(this, "选择", 13, UiKit.link(), false);
         selBtn.setPadding(d(10), d(4), d(2), d(4));
@@ -290,8 +293,10 @@ public class GalleryActivity extends Activity {
         sDirty = false;
         lastReloadMs = now;
         final String wantSub = subFilter;   // 后台线程别再读 UI 线程的字段
-        final boolean wantToday = todayFilter;
-        final long dayStartMs = UiKit.dayStart(0);
+        final int wantDay = dayFilter;
+        // 「今天」是今天 0 点，「近 7 天」是同口径往前推 6 天（含今天共 7 天）
+        final long dayFromMs = wantDay == 1 ? UiKit.dayStart(0)
+                : wantDay == 7 ? UiKit.dayStart(6) : 0L;
         loader.execute(() -> {
             final List<Uri> li = new ArrayList<>();
             final List<String> nm = new ArrayList<>();
@@ -338,7 +343,7 @@ public class GalleryActivity extends Activity {
                         final long added = c.getLong(3) * 1000L;
                         // 「只看今天」：收工前只想过一遍今天拍的，以前得在整本相册里
                         // 一天一天往上翻；这里直接按入库时间切掉更早的那些
-                        if (wantToday && added < dayStartMs) continue;
+                        if (dayFromMs > 0 && added < dayFromMs) continue;
                         long id = c.getLong(0);
                         li.add(ContentUris.withAppendedId(q, id));
                         String n = c.getString(2);
@@ -952,26 +957,39 @@ public class GalleryActivity extends Activity {
                     reload();
                 })
                 // 日期这档和项目筛是两件事：同一个弹窗里给个开关，不额外占标题栏的位置
-                .setNeutralButton(todayFilter ? "看全部日期" : "只看今天", (d, w) -> {
-                    todayFilter = !todayFilter;
+                // 日期这档和项目筛是两件事：同一个弹窗里给个开关，不额外占标题栏的位置。
+                // 按「全部 → 今天 → 近 7 天 → 全部」循环，一个按钮就够
+                .setNeutralButton(dayLabelNext(), (d, w) -> {
+                    dayFilter = dayFilter == 0 ? 1 : dayFilter == 1 ? 7 : 0;
                     getSharedPreferences(SP_STATE, MODE_PRIVATE).edit()
-                            .putBoolean(SP_TODAY, todayFilter).apply();
+                            .putInt(SP_TODAY, dayFilter).apply();
                     sDirty = true;
                     lastReloadMs = 0;
                     reload();
-                    toast(todayFilter ? "只看今天入库的照片" : "已恢复全部日期");
+                    toast(dayFilter == 0 ? "已恢复全部日期"
+                            : dayFilter == 1 ? "只看今天入库的照片" : "只看近 7 天的照片");
                 })
                 .setNegativeButton("取消", null)
                 .show();
     }
 
+    /** 日期档位按钮的下一个动作：全部 → 今天 → 近 7 天 → 全部 */
+    private String dayLabelNext() {
+        return dayFilter == 0 ? "只看今天" : dayFilter == 1 ? "看近 7 天" : "看全部日期";
+    }
+
     /** 列表空着时说什么：按「只看今天 / 某个项目 / 全部」三种口径各给一句 */
     private String emptyMsg() {
         if (!items.isEmpty()) return "";
-        if (todayFilter) {
+        if (dayFilter == 1) {
             return subFilter == null
                     ? "今天还没有照片；点标题里的「看全部日期」可以看以前的"
                     : "「" + subFilter + "」今天还没有照片；点标题可切项目或看全部日期";
+        }
+        if (dayFilter == 7) {
+            return subFilter == null
+                    ? "近 7 天没有照片；点标题里的下一档可以看全部日期"
+                    : "「" + subFilter + "」近 7 天没有照片；点标题可切项目或看全部日期";
         }
         return subFilter == null ? "还没有拍过照片，在相机页拍一张就行"
                 : "「" + subFilter + "」还没有照片；再点标题可以切回全部";
@@ -988,9 +1006,9 @@ public class GalleryActivity extends Activity {
             }
         } else {
             String t = (subFilter == null ? "我的照片" : subFilter)
-                    + (todayFilter ? " · 今天" : "");
+                    + (dayFilter == 1 ? " · 今天" : dayFilter == 7 ? " · 近 7 天" : "");
             // 只有真有今天的照片才带上，零张时标题保持干净；已经只看今天了就不用再报一遍
-            String today = (!todayFilter && todayCount > 0) ? "（今日 " + todayCount + "）" : "";
+            String today = (dayFilter == 0 && todayCount > 0) ? "（今日 " + todayCount + "）" : "";
             titleView.setText(items.size() == 0 ? t : t + " " + items.size() + today);
         }
     }

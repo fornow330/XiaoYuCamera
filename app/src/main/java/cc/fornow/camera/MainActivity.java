@@ -4094,7 +4094,13 @@ public class MainActivity extends Activity implements LifecycleOwner {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
         i.setType("image/*");
         i.addCategory(Intent.CATEGORY_OPENABLE);
-        startActivityForResult(i, REQ_LOGO);
+        // 全 App 里其它几个选择器（选照片/批量/视频/导入样式）都兜了这一手，
+        // 只有换 logo 这处没兜：个别 ROM 精简掉了文件选择器，点下去直接崩
+        try {
+            startActivityForResult(i, REQ_LOGO);
+        } catch (Throwable t) {
+            toast("打不开文件选择器：" + UiKit.err(t));
+        }
     }
 
     @Override
