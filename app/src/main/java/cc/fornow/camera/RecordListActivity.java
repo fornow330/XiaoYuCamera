@@ -105,7 +105,7 @@ public class RecordListActivity extends Activity {
         search.setSingleLine(true);
         search.setBackground(null);
         search.setTextSize(13.5f);
-        search.setHint("搜区域 / 内容 / 问题 / 地点 / 日期（多词空格隔开）");
+        search.setHint("搜区域 / 内容 / 问题 / 地点 / 日期 / 来源（多词空格隔开）");
         search.setHintTextColor(UiKit.fgSub());
         search.setTextColor(UiKit.fg());
         search.setPadding(d(12), d(8), d(34), d(8));
@@ -474,7 +474,10 @@ public class RecordListActivity extends Activity {
                     + "\u0001" + (r.problem == null ? "" : r.problem)
                     + "\u0001" + (r.loc == null ? "" : r.loc)
                     + "\u0001" + (r.unit == null ? "" : r.unit)
-                    + "\u0001" + (r.weather == null ? "" : r.weather);
+                    + "\u0001" + (r.weather == null ? "" : r.weather)
+                    // 来源也要能搜：核一遍「哪些是文字补录、没有照片」时，
+                    // 输入「补录」就该一次捞出来，不用逐条点开看
+                    + "\u0001" + srcText(r);
             low = low.toLowerCase(Locale.US);
             r.lowText = low;
         }
@@ -882,10 +885,7 @@ public class RecordListActivity extends Activity {
         // 来源一眼能分清是拍的、从相册加的，还是纯文字补录的，对账时省得猜
         // 老记录或外部写入的 src 可能认不出来，这里别硬当成「相机拍摄」：
         // CSV 那头的兜底写的是「相册加水印」，两处对不上会让人怀疑记录被改过
-        String src = r.src == null ? "" : r.src.trim();
-        sb.append("来源：").append("manual".equals(src) ? "文字补录"
-                : "add".equals(src) ? "相册加水印"
-                : "cam".equals(src) ? "相机拍摄" : "未标注").append('\n');
+        sb.append("来源：").append(srcText(r)).append('\n');
         // 补录没有照片，码本来就是空的（尺寸+文字才算出码），直接留白会让人以为码丢了
         String code = RecordStore.code(r);
         sb.append("校验码：").append(code.isEmpty() ? "无（文字补录没有照片指纹）" : code);
@@ -1015,6 +1015,14 @@ public class RecordListActivity extends Activity {
                 load();
             });
         }).start();
+    }
+
+    /** 来源的中文说法：详情显示、台账搜索共用一处，别两处口径不一样 */
+    private static String srcText(RecordStore.Rec r) {
+        String s = r.src == null ? "" : r.src.trim();
+        return "manual".equals(s) ? "文字补录"
+                : "add".equals(s) ? "相册加水印"
+                : "cam".equals(s) ? "相机拍摄" : "未标注";
     }
 
     /** 原样返回（去掉首尾空白），空就是空字符串 */

@@ -1,8 +1,8 @@
 {
-  "versionCode": 617,
-  "versionName": "1.0.617",
-  "notes": "相册在「只看今天/近7天」时，报告范围不再谎称「全部照片」",
-  "changelog": "- 相册开启日期筛选时，影像记录报告只给「当前筛选」一项并说明范围\n- 相册未筛选时三项范围与手动挑选、单位编制入口保持不变",
+  "versionCode": 618,
+  "versionName": "1.0.618",
+  "notes": "台账搜索支持按来源筛（相机拍摄/相册加水印/文字补录）",
+  "changelog": "- 台账搜索支持来源关键词，输入「补录」即可筛出所有文字补录记录\n- 详情页与搜索共用同一份来源文案，口径不再分叉",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1227334,
   "date": "2026-12-31"
