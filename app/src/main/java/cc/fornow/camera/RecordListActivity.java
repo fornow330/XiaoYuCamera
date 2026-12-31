@@ -144,7 +144,7 @@ public class RecordListActivity extends Activity {
                 .getString(SP_PROJECT, "");
         if (projectFilter != null && projectFilter.trim().isEmpty()) projectFilter = null;
         scope = getSharedPreferences(SP_STATE, MODE_PRIVATE).getInt(SP_SCOPE, 0);
-        if (scope < 0 || scope > 3) scope = 0;
+        if (scope < 0 || scope > 4) scope = 0;   // 0全部 1今日 2有问题 3昨天 4补录
         timeAsc = getSharedPreferences(SP_STATE, MODE_PRIVATE).getBoolean(SP_ASC, false);
 
         addChip(bar, "全部", () -> { scope = 0; projectFilter = null; saveFilterState(); applyFilter(); });
@@ -153,6 +153,9 @@ public class RecordListActivity extends Activity {
         // 「昨天」跟导出里的「昨天」同一口径（昨天 0 点到今天 0 点前），
         // 现场白天在工地、晚上回来复盘昨天，是最常用的一个范围
         addChip(bar, "昨天", () -> { scope = 3; projectFilter = null; saveFilterState(); applyFilter(); });
+        // 「补录」= 没有照片、只有文字的记录。核账时要单独看这批（对不上照片的、
+        // 需要补拍的都在里面），以前只能一条条点开看有没有「对应照片」
+        addChip(bar, "补录", () -> { scope = 4; projectFilter = null; saveFilterState(); applyFilter(); });
         addChip(bar, "项目", () -> pickProject());
         // 排序：现场复盘常要从最早那张往后看，默认新→旧；点一下换向，选了就记住
         orderBtn = UiKit.text(this, timeAsc ? "时间↑" : "时间↓", 12.5f, UiKit.fgSub(), false);
@@ -372,6 +375,7 @@ public class RecordListActivity extends Activity {
             if (scope == 1 && r.ts < start) continue;
             if (scope == 2 && (r.problem == null || r.problem.trim().isEmpty())) continue;
             if (scope == 3 && (r.ts < startY || r.ts >= start)) continue;
+            if (scope == 4 && r.file != null && !r.file.trim().isEmpty()) continue;
             if (projectFilter != null && !projectFilter.equals(
                     r.project == null ? "" : r.project.trim())) continue;
             if (tokens.length > 0) {
@@ -403,7 +407,7 @@ public class RecordListActivity extends Activity {
         // 筛选按钮高亮
         for (int i = 0; i < chips.size(); i++) {
             TextView t = chips.get(i);
-            if (i < 4) {
+            if (i < 5) {
                 boolean on = (scope == i);
                 t.setTextColor(on ? UiKit.link() : UiKit.fgSub());
                 t.setBackground(UiKit.round(on ? UiKit.chipSelBg() : UiKit.chipBg(), d(11)));

@@ -1,9 +1,9 @@
 {
-  "versionCode": 618,
-  "versionName": "1.0.618",
-  "notes": "台账搜索支持按来源筛（相机拍摄/相册加水印/文字补录）",
-  "changelog": "- 台账搜索支持来源关键词，输入「补录」即可筛出所有文字补录记录\n- 详情页与搜索共用同一份来源文案，口径不再分叉",
+  "versionCode": 619,
+  "versionName": "1.0.619",
+  "notes": "台账新增「补录」筛选，一键只看没有照片的文字记录",
+  "changelog": "- 台账筛选条新增「补录」档，只显示没有照片的文字补录记录\n- 筛选档位越界校验与高亮索引同步改为五档",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1227334,
-  "date": "2026-12-31"
+  "date": "2027-01-01"
 }
