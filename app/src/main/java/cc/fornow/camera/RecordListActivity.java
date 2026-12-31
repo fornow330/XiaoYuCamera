@@ -105,7 +105,7 @@ public class RecordListActivity extends Activity {
         search.setSingleLine(true);
         search.setBackground(null);
         search.setTextSize(13.5f);
-        search.setHint("搜区域 / 内容 / 问题 / 地点 / 单位（多个词空格隔开）");
+        search.setHint("搜区域 / 内容 / 问题 / 地点 / 日期（多词空格隔开）");
         search.setHintTextColor(UiKit.fgSub());
         search.setTextColor(UiKit.fg());
         search.setPadding(d(12), d(8), d(34), d(8));
@@ -462,7 +462,12 @@ public class RecordListActivity extends Activity {
         if (low == null) {
             // 文件名也要进搜索：台账、CSV、日报里都列着「小羽水印_20261218_083506.jpg」，
             // 想按照片名把某一条翻出来时，以前只搜文字字段，文件名里的数字一个都搜不到
-            low = (r.file == null ? "" : r.file)
+            // 日期也要能搜：台账每行都印着「26-12-30 14:22」，想按某一天把记录捞出来时，
+            // 以前输入日期一条都搜不到。格式跟行里显示的一致，yy-MM-dd 和 MM-dd 都能命中
+            low = (r.ts > 0
+                    ? new java.text.SimpleDateFormat("yy-MM-dd HH:mm", Locale.US)
+                            .format(new Date(r.ts)) : "")
+                    + "\u0001" + (r.file == null ? "" : r.file)
                     + "\u0001" + (r.area == null ? "" : r.area)
                     + "\u0001" + (r.content == null ? "" : r.content)
                     + "\u0001" + (r.project == null ? "" : r.project)
