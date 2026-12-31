@@ -95,7 +95,7 @@ public class GalleryActivity extends Activity {
     // 存 uri 而不是下标：多选期间如果新拍的照片插到最前，下标会整体后移，
     // 以前就会「删掉显示勾选的那张、其实删了另一张」
     private final java.util.LinkedHashSet<String> sel = new java.util.LinkedHashSet<>();
-    private TextView selBtn, delBtn, shareBtn, cancelBtn;
+    private TextView selBtn, delBtn, shareBtn, cancelBtn, allBtn;
     private final List<TextView> normalBtns = new ArrayList<>();
     /** 系统确认框（Android 11 起删相册照片必须走它）回来时要一起清掉的台账文件名 */
     private static final int REQ_DEL_PICKED = 0x51;
@@ -169,6 +169,13 @@ public class GalleryActivity extends Activity {
         shareBtn.setVisibility(TextView.GONE);
         shareBtn.setOnClickListener(v -> shareSelected());
         head.addView(shareBtn);
+
+        // 现场一次挑十几张，逐张点最费事：选择模式下给一个「全选」，点完直接变「全不选」
+        allBtn = UiKit.text(this, "全选", 13, UiKit.link(), false);
+        allBtn.setPadding(d(8), d(4), d(4), d(4));
+        allBtn.setVisibility(TextView.GONE);
+        allBtn.setOnClickListener(v -> toggleSelectAll());
+        head.addView(allBtn);
 
         cancelBtn = UiKit.text(this, "取消", 13, UiKit.fgSub(), false);
         cancelBtn.setPadding(d(2), d(4), d(2), d(4));
@@ -808,6 +815,18 @@ public class GalleryActivity extends Activity {
         if (adapter != null) adapter.notifyDataSetChanged();
     }
 
+    /** 全选／全不选：sel 里存的是 uri 字符串，和 toggleSel 用的是同一个键 */
+    private void toggleSelectAll() {
+        if (items.isEmpty()) return;
+        boolean all = sel.size() >= items.size();
+        sel.clear();
+        if (!all) {
+            for (Uri u : items) sel.add(u.toString());
+        }
+        updateSelTitle();
+        if (adapter != null) adapter.notifyDataSetChanged();
+    }
+
     private void toggleSel(int pos) {
         if (pos < 0 || pos >= items.size()) return;
         final String key = items.get(pos).toString();
@@ -827,6 +846,7 @@ public class GalleryActivity extends Activity {
         for (TextView b : normalBtns) {
             if (b != null) b.setVisibility(selectMode ? TextView.GONE : TextView.VISIBLE);
         }
+        if (allBtn != null) allBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
         if (delBtn != null) delBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
         if (shareBtn != null) shareBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
         if (cancelBtn != null) cancelBtn.setVisibility(selectMode ? TextView.VISIBLE : TextView.GONE);
@@ -933,6 +953,10 @@ public class GalleryActivity extends Activity {
             titleView.setText(sel.isEmpty() ? "选择照片" : "已选 " + sel.size() + " 张");
             delBtn.setText(sel.isEmpty() ? "删除" : "删除(" + sel.size() + ")");
             if (shareBtn != null) shareBtn.setText(sel.isEmpty() ? "分享" : "分享(" + sel.size() + ")");
+            if (allBtn != null) {
+                // 张数按当前列表算：重扫后 items 变了，按钮文案要跟着回「全选」
+                allBtn.setText(!items.isEmpty() && sel.size() >= items.size() ? "全不选" : "全选");
+            }
         } else {
             String t = subFilter == null ? "我的照片" : subFilter;
             // 只有真有今天的照片才带上，零张时标题保持干净
