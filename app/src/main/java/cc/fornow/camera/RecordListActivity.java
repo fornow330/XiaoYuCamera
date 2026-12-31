@@ -709,7 +709,14 @@ public class RecordListActivity extends Activity {
         String text = summaryOf(r);
         // 照片还在相簿里就一起发出去：监理群里报一条，光有文字对方还得再要图，
         // 图里本来就印着项目、区域、时间、天气和校验码
-        Uri photo = (r.file == null || r.file.isEmpty()) ? null : uriOf(r.file);
+        Uri photo = null;
+        if (r.file != null && !r.file.isEmpty()) {
+            photo = uriOf(r.file);
+            // 照片被系统清理或用户自己删了：原来这里静默降级成「只发文字」，
+            // 发的人以为图一起发出去了，对方收到的却是一条没图的记录。
+            // 和「打开照片」「重新加水印」两处保持同一口径，先明说一句
+            if (photo == null) toast("照片已不在相册里，这条只发文字");
+        }
         try {
             Intent it = new Intent(Intent.ACTION_SEND);
             if (photo != null) {

@@ -1,8 +1,8 @@
 {
-  "versionCode": 611,
-  "versionName": "1.0.611",
-  "notes": "修复历史记录「全部删除」后输入框失焦又把旧内容写回历史的问题",
-  "changelog": "- 修复水印栏目输入历史「全部删除」后自动回填一条的问题\n- 清空历史后给出明确提示",
+  "versionCode": 612,
+  "versionName": "1.0.612",
+  "notes": "分享记录时照片已被删除会明确提示，不再静默只发文字",
+  "changelog": "- 分享台账记录时若照片已不在相册，明确提示改为只发文字\n- 与打开照片、重新加水印两处口径统一",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1227334,
   "date": "2026-12-31"
