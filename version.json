@@ -1,8 +1,8 @@
 {
-  "versionCode": 616,
-  "versionName": "1.0.616",
-  "notes": "相册日期筛选扩为「今天/近7天/全部」三档；换 logo 选择器加异常兜底",
-  "changelog": "- 相册日期筛选从「只看今天」扩为 今天 / 近 7 天 / 全部 三档循环\n- 换 logo 打开选择器加兜底，个别 ROM 缺文件选择器时不再闪退",
+  "versionCode": 617,
+  "versionName": "1.0.617",
+  "notes": "相册在「只看今天/近7天」时，报告范围不再谎称「全部照片」",
+  "changelog": "- 相册开启日期筛选时，影像记录报告只给「当前筛选」一项并说明范围\n- 相册未筛选时三项范围与手动挑选、单位编制入口保持不变",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1227334,
   "date": "2026-12-31"

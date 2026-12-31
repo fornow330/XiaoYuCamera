@@ -465,6 +465,36 @@ public class GalleryActivity extends Activity {
         // 列表本来就是「当前筛选这一批」，筛着项目的时候「全部照片」是「本项目全部」，
         // 文案必须跟着说清楚：以前一律写「全部照片」，用户会以为把别的项目也印进去了
         final String inScope = subFilter == null ? "全部照片" : "本项目全部（" + subFilter + "）";
+        // 相册开着「只看今天/近 7 天」时，列表里本来就只有那一档：
+        // 再摆「全部照片」「近 7 天」「今天」三项就是在骗人（选哪个都只有这几十张，
+        // 文案却写着「全部照片」，用户会以为整本相册都印进去了）。这时只给一项，说清是当前筛选
+        if (dayFilter > 0) {
+            final String dName = dayFilter == 1 ? "今天" : "近 7 天";
+            final String[] only = {
+                    (subFilter == null ? "全部照片" : subFilter) + " · " + dName
+                            + "（" + items.size() + " 张）",
+                    "手动挑选（逐张勾）",
+                    "填写单位与编制人"};
+            new AlertDialog.Builder(this)
+                    .setTitle("生成影像记录报告")
+                    .setMessage("相册现在只看「" + dName + "」，报告也只放这一批；要看别的日期先切回全部")
+                    .setItems(only, (d, which) -> {
+                        if (which == 1) {
+                            pickManually();
+                            return;
+                        }
+                        if (which == 2) {
+                            askMeta();
+                            return;
+                        }
+                        List<Uri> cur = new ArrayList<>();
+                        for (int i = 0; i < items.size() && cur.size() < 40; i++) cur.add(items.get(i));
+                        reportPicked(cur);
+                    })
+                    .setNegativeButton("取消", null)
+                    .show();
+            return;
+        }
         final String[] scopes = {inScope,
                 subFilter == null ? "近 7 天" : "本项目近 7 天",
                 subFilter == null ? "今天" : "本项目今天",
@@ -493,20 +523,29 @@ public class GalleryActivity extends Activity {
                         toast("这个范围内没有照片");
                         return;
                     }
-                    new AlertDialog.Builder(this)
-                            .setTitle("将生成 " + (picked.size() + 1) + " 页（含封面）")
-                            .setMessage("每页一张照片，A4 竖版，另加 1 页封面（共 "
-                                    + (picked.size() + 1) + " 页）；一次最多 40 张照片"
-                                    // 只有真被 40 张上限截断才说「取的是最近 40 张」：
-                                    // 以前按「相册里还有更早的照片」就提示，可那些本来就在选的范围外，
-                                    // 用户会以为把范围外的照片漏了
-                                    + (picked.size() >= 40
-                                    ? "；这次取的是最近的 40 张，更多请分批生成" : "")
-                                    + "。范围外想加的照片可以用「手动挑选」。")
-                            .setPositiveButton("开始生成", (dd, ww) -> makeReport(picked))
-                            .setNegativeButton("取消", null)
-                            .show();
+                    reportPicked(picked);
                 })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 页数确认 + 生成：按范围选和「只看某一天」两条入口共用这一段 */
+    private void reportPicked(List<Uri> picked) {
+        if (picked == null || picked.isEmpty()) {
+            toast("这个范围内没有照片");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("将生成 " + (picked.size() + 1) + " 页（含封面）")
+                .setMessage("每页一张照片，A4 竖版，另加 1 页封面（共 "
+                        + (picked.size() + 1) + " 页）；一次最多 40 张照片"
+                        // 只有真被 40 张上限截断才说「取的是最近 40 张」：
+                        // 以前按「相册里还有更早的照片」就提示，可那些本来就在选的范围外，
+                        // 用户会以为把范围外的照片漏了
+                        + (picked.size() >= 40
+                        ? "；这次取的是最近的 40 张，更多请分批生成" : "")
+                        + "。范围外想加的照片可以用「手动挑选」。")
+                .setPositiveButton("开始生成", (dd, ww) -> makeReport(picked))
                 .setNegativeButton("取消", null)
                 .show();
     }
