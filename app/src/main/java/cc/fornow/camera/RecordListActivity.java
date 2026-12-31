@@ -664,10 +664,18 @@ public class RecordListActivity extends Activity {
         }
     }
 
+    /** 拼文本用的时间格式：整份台账一起复制时，原来是每条记录 new 一个格式化器 */
+    private static final ThreadLocal<java.text.SimpleDateFormat> SUMMARY_FMT =
+            new ThreadLocal<java.text.SimpleDateFormat>() {
+                @Override protected java.text.SimpleDateFormat initialValue() {
+                    return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",
+                            java.util.Locale.US);
+                }
+            };
+
     /** 一条记录的可粘贴文本：时间、项目、区域、内容、问题、照片名、校验码，一眼能对 */
     private static String summaryOf(RecordStore.Rec r) {
-        java.text.SimpleDateFormat f =
-                new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US);
+        java.text.SimpleDateFormat f = SUMMARY_FMT.get();
         StringBuilder sb = new StringBuilder();
         sb.append("时间：").append(f.format(new java.util.Date(r.ts))).append('\n');
         String pj = raw(r.project);
@@ -682,6 +690,34 @@ public class RecordListActivity extends Activity {
         String code = RecordStore.code(r);
         if (!code.isEmpty()) sb.append('\n').append("校验码：").append(code);
         return sb.toString();
+    }
+
+    /** 把当前筛选结果整段拼成文字复制走（发群、贴日志都省得一条条点） */
+    private void copyAllRows() {
+        if (rows.isEmpty()) {
+            toast("当前筛选没有记录，没什么可复制的");
+            return;
+        }
+        // 先拍快照：拼串和写剪贴板期间，用户还可能继续改筛选
+        final java.util.List<RecordStore.Rec> snap = new java.util.ArrayList<>(rows);
+        StringBuilder sb = new StringBuilder();
+        for (RecordStore.Rec r : snap) {
+            if (sb.length() > 0) sb.append("\n\n");
+            sb.append(summaryOf(r));
+        }
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                    getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            if (cm == null) {
+                toast("这台手机没有可用的剪贴板");
+                return;
+            }
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("水印台账", sb.toString()));
+            // 这条提示带条数，和系统「已复制」预览说的不是同一件事，33 以上也照说
+            toast("已复制 " + snap.size() + " 条，去微信/文档里粘贴");
+        } catch (Throwable t) {
+            toast("复制失败：" + (t == null ? "系统剪贴板不可用" : UiKit.err(t)));
+        }
     }
 
     private void copyRecord(RecordStore.Rec r) {
@@ -897,10 +933,17 @@ public class RecordListActivity extends Activity {
         // 「昨天」单列：给甲方补一份前一天的台账时，以前只能导「近7天」再自己删掉今天的行
         // 第一项导「屏幕上这一份」：按项目/问题/关键词筛过之后，只想把这个子集交给甲方，
         // 以前只能导全部再回 Excel 里删行
-        final String[] scopes = {"当前筛选结果（" + rows.size() + " 条）", "今天", "昨天", "近7天", "全部"};
+        final String[] scopes = {"当前筛选结果（" + rows.size() + " 条）", "今天", "昨天", "近7天", "全部",
+                "复制当前筛选结果（文字）"};
         new AlertDialog.Builder(this)
                 .setTitle("导出 CSV 台账")
                 .setItems(scopes, (d, which) -> {
+                    // 最后一项是复制文字：往监理群报一批记录时，导出 CSV 还得再打开电脑，
+                    // 这里直接一整段贴进微信/文档
+                    if (which == scopes.length - 1) {
+                        copyAllRows();
+                        return;
+                    }
                     if (which == 0) {
                         // 主线程先拍一份快照：后台线程写文件期间用户还可能继续改筛选
                         doExport(0L, Long.MAX_VALUE, "_筛选",

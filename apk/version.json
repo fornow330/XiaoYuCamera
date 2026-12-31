@@ -1,8 +1,8 @@
 {
-  "versionCode": 613,
-  "versionName": "1.0.613",
-  "notes": "栏目名删空不再写进配置，离手自动放回原名",
-  "changelog": "- 栏目名全删空时不再存成空名字，照片上不会印出孤零零的冒号行\n- 离手自动把原名放回输入框并提示",
+  "versionCode": 614,
+  "versionName": "1.0.614",
+  "notes": "导出菜单新增「复制当前筛选结果（文字）」，整批记录一段话复制走",
+  "changelog": "- 导出菜单新增「复制当前筛选结果（文字）」，整批记录拼成一段直接粘贴\n- 拼文本复用同一个时间格式化器，整批复制不再逐条新建",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1227334,
   "date": "2026-12-31"
