@@ -142,7 +142,15 @@ public class RecordListActivity extends Activity {
             }
         });
 
-        // 筛选条：全部 / 今日 / 有问题 / 项目
+        // 筛选条：全部 / 今日 / 有问题 / 昨天 / 补录 / 项目 + 排序，一共 7 个按钮，
+        // 360dp 的小屏上横排要 420dp 左右，以前是普通 LinearLayout：不换行也不滚动，
+        // 最后一个「时间↑」直接被挤出屏幕，看不见也点不到（加「补录」之后更明显）。
+        // 换成可横向滑动，档位再多也不会掉出屏幕
+        android.widget.HorizontalScrollView barScroll =
+                new android.widget.HorizontalScrollView(this);
+        barScroll.setHorizontalScrollBarEnabled(false);
+        barScroll.setFillViewport(false);
+        barScroll.setClipToPadding(false);
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setPadding(d(14), 0, d(14), d(8));
@@ -180,7 +188,9 @@ public class RecordListActivity extends Activity {
             saveFilterState();
             applyFilter();
         });
-        root.addView(bar, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
+        barScroll.addView(bar, new android.widget.FrameLayout.LayoutParams(
+                UiKit.WRAP, UiKit.WRAP));
+        root.addView(barScroll, new LinearLayout.LayoutParams(UiKit.MATCH, UiKit.WRAP));
 
         empty = UiKit.text(this, "还没有拍照记录，拍一张就有了", 15, UiKit.fgSub(), false);
         empty.setGravity(Gravity.CENTER);

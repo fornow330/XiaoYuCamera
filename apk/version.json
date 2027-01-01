@@ -1,9 +1,13 @@
 {
-  "versionCode": 620,
-  "versionName": "1.0.620",
-  "notes": "统一「补录」判据；搜索与列表滚动减少对象分配",
-  "changelog": "- 「补录」筛选与行内标记、详情、复制文本统一同一判据，不再自相矛盾\n- 搜索命中复用时间格式器，列表滚动复用 Date 对象",
+  "versionCode": 621,
+  "versionName": "1.0.621",
+  "notes": [
+    "台账筛选条改成可横向滑动：全部/今日/有问题/昨天/补录/项目+排序一共 7 个按钮，360dp 小屏上「时间↑」以前被挤出屏幕看不见也点不到"
+  ],
+  "changelog": [
+    "台账筛选条可横向滑动，小屏上排序按钮不会再被挤出屏幕"
+  ],
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1227334,
-  "date": "2027-01-01"
+  "date": "2027-01-02"
 }
