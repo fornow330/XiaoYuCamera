@@ -54,6 +54,8 @@ public class RecordListActivity extends Activity {
     private boolean timeAsc;
     private TextView orderBtn;
     private TextView titleView;
+    /** 标题的「基准串」（总条数 + 今日 + 已删），筛选后在此基础上补一句「筛出 N 条」 */
+    private String titleBase = "照片台账";
     private ListView list;
     private TextView empty;
     private Adapter adapter;
@@ -358,9 +360,10 @@ public class RecordListActivity extends Activity {
                         saveFilterState();
                     }
                 }
-                titleView.setText((got.isEmpty() ? "照片台账" : "照片台账 " + got.size()
+                titleBase = (got.isEmpty() ? "照片台账" : "照片台账 " + got.size()
                         + "（今日 " + todayN + "）")
-                        + (gone.isEmpty() ? "" : " · 已删 " + gone.size()));
+                        + (gone.isEmpty() ? "" : " · 已删 " + gone.size());
+                titleView.setText(titleBase);
                 applyFilter();
             });
         });
@@ -447,6 +450,13 @@ public class RecordListActivity extends Activity {
         projChip.setTextColor(projectFilter == null ? UiKit.fgSub() : UiKit.link());
         projChip.setBackground(UiKit.round(
                 projectFilter == null ? UiKit.chipBg() : UiKit.chipSelBg(), d(11)));
+        // 筛选/搜索之后标题还写着「共 320 条（今日 5）」，看的人分不清眼前这 3 条
+        // 到底是整本台账还是筛出来的；导出菜单里已经写「当前筛选结果（N 条）」，
+        // 标题这里一直缺这一句。改成筛过之后补一段「筛出 N 条」
+        if (titleView != null) {
+            titleView.setText(rows.size() != all.size()
+                    ? titleBase + " · 筛出 " + rows.size() + " 条" : titleBase);
+        }
     }
 
     /** 点标题：有已删照片的记录时，问一句要不要从台账里清掉（清掉会先备份） */
@@ -602,22 +612,25 @@ public class RecordListActivity extends Activity {
                         toast("登记失败：台账文件写不进去，检查一下可用存储空间");
                         return;
                     }
-                    toast("已登记到台账");
                     // 以前 load() 会把整本台账重读一遍（几千条时卡一下、闪「正在读取」）
                     // 新记录本来就排最前，直接插进去重算筛选即可
                     if (loaded) {
                         all.add(0, r);
-                        applyFilter();
                         int today = 0;
                         long start = startOfToday();
                         for (RecordStore.Rec x : all) if (x.ts >= start) today++;
-                        if (titleView != null) {
-                            titleView.setText((all.isEmpty() ? "照片台账"
-                                    : "照片台账 " + all.size() + "（今日 " + today + "）")
-                                    + (dead.isEmpty() ? "" : " · 已删 " + dead.size()));
-                        }
+                        titleBase = (all.isEmpty() ? "照片台账"
+                                : "照片台账 " + all.size() + "（今日 " + today + "）")
+                                + (dead.isEmpty() ? "" : " · 已删 " + dead.size());
+                        // 先把基准串更新好再 applyFilter：反过来的话标题上的「筛出 N 条」会被旧串盖掉
+                        applyFilter();
+                        // 补录的是今天这一刻的记录，而当前筛的可能是「昨天 / 有问题 / 某个项目」，
+                        // 列表里根本看不到它。以前一律只说「已登记到台账」，用户翻不到会以为没存上
+                        toast(rows.contains(r) ? "已登记到台账"
+                                : "已登记，但它不在当前筛选里，点「全部」能看到");
                     } else {
                         load();
+                        toast("已登记到台账");
                     }
                     dlg.dismiss();
                 }));

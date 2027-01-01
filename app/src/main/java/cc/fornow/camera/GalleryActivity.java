@@ -910,10 +910,16 @@ public class GalleryActivity extends Activity {
             return;
         }
         final java.util.List<Uri> uris = new ArrayList<>();
+        int skipped = 0;
         for (String key : sel) {
             Uri u = Uri.parse(key);
-            if (!items.contains(u)) continue;   // 多选期间被别处删掉的就不再发
+            if (!items.contains(u)) { skipped++; continue; }   // 多选期间被别处删掉的就不再发
             uris.add(u);
+        }
+        // 少发的张数以前一声不响：选了 12 张、中途有 3 张被别处删掉，实际只发出去 9 张，
+        // 发的人以为 12 张都发了，收的人也不会数。跟「分享单条记录缺图会提示」同一口径
+        if (skipped > 0) {
+            toast("有 " + skipped + " 张选完后又不在相册里了，这次只发 " + uris.size() + " 张");
         }
         if (uris.isEmpty()) {
             toast("选中的照片已经不在了，重新选一下");
