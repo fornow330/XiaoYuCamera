@@ -1,8 +1,8 @@
 {
-  "versionCode": 619,
-  "versionName": "1.0.619",
-  "notes": "台账新增「补录」筛选，一键只看没有照片的文字记录",
-  "changelog": "- 台账筛选条新增「补录」档，只显示没有照片的文字补录记录\n- 筛选档位越界校验与高亮索引同步改为五档",
+  "versionCode": 620,
+  "versionName": "1.0.620",
+  "notes": "统一「补录」判据；搜索与列表滚动减少对象分配",
+  "changelog": "- 「补录」筛选与行内标记、详情、复制文本统一同一判据，不再自相矛盾\n- 搜索命中复用时间格式器，列表滚动复用 Date 对象",
   "downloadUrl": "https://my.feishu.cn/drive/folder/WY8kfMOqElNWdjd9qFlc3TZInDd",
   "size": 1227334,
   "date": "2027-01-01"

@@ -57,6 +57,15 @@ public class RecordListActivity extends Activity {
     private ListView list;
     private TextView empty;
     private Adapter adapter;
+    /** 搜索命中用的时间格式：每条记录第一次被搜到时都要格式化，原来每次 new 一个 */
+    private static final ThreadLocal<java.text.SimpleDateFormat> HIT_FMT =
+            new ThreadLocal<java.text.SimpleDateFormat>() {
+                @Override protected java.text.SimpleDateFormat initialValue() {
+                    return new java.text.SimpleDateFormat("yy-MM-dd HH:mm", Locale.US);
+                }
+            };
+    /** 列表行绑定反复用到的时间对象，复用避免滚动时每行分配 */
+    private final Date rowDate = new Date();
     // 带年份（省两位）：工地上的台账常常跨年，一册里去年 12 月和今年 12 月都只写「12-18」时
     // 根本分不出是哪一年，翻回去核对就错行。左侧那列也因此加宽到 66dp
     private final SimpleDateFormat dayFmt = new SimpleDateFormat("yy-MM-dd", Locale.US);
@@ -375,7 +384,10 @@ public class RecordListActivity extends Activity {
             if (scope == 1 && r.ts < start) continue;
             if (scope == 2 && (r.problem == null || r.problem.trim().isEmpty())) continue;
             if (scope == 3 && (r.ts < startY || r.ts >= start)) continue;
-            if (scope == 4 && r.file != null && !r.file.trim().isEmpty()) continue;
+            // 与行内「【补录】」、详情页「无（文字补录）」、复制文本用的是同一个判据
+            // （file 空即补录）：这里若自己再加 trim，file 里带空格时会出现
+            // 列表说它是补录、行内却显示有图名的自相矛盾
+            if (scope == 4 && r.file != null && !r.file.isEmpty()) continue;
             if (projectFilter != null && !projectFilter.equals(
                     r.project == null ? "" : r.project.trim())) continue;
             if (tokens.length > 0) {
@@ -468,9 +480,7 @@ public class RecordListActivity extends Activity {
             // 想按照片名把某一条翻出来时，以前只搜文字字段，文件名里的数字一个都搜不到
             // 日期也要能搜：台账每行都印着「26-12-30 14:22」，想按某一天把记录捞出来时，
             // 以前输入日期一条都搜不到。格式跟行里显示的一致，yy-MM-dd 和 MM-dd 都能命中
-            low = (r.ts > 0
-                    ? new java.text.SimpleDateFormat("yy-MM-dd HH:mm", Locale.US)
-                            .format(new Date(r.ts)) : "")
+            low = (r.ts > 0 ? HIT_FMT.get().format(new Date(r.ts)) : "")
                     + "\u0001" + (r.file == null ? "" : r.file)
                     + "\u0001" + (r.area == null ? "" : r.area)
                     + "\u0001" + (r.content == null ? "" : r.content)
@@ -1116,8 +1126,10 @@ public class RecordListActivity extends Activity {
                 cv = row;
             }
             RecordStore.Rec r = rows.get(pos);
-            h.day.setText(dayFmt.format(new Date(r.ts)));
-            h.time.setText(timeFmt.format(new Date(r.ts)));
+            // 同一行的时间/日期共用一个 Date：滚动时每行原来要 new 两个 Date 对象
+            rowDate.setTime(r.ts);
+            h.day.setText(dayFmt.format(rowDate));
+            h.time.setText(timeFmt.format(rowDate));
             // 标题只拼真实填过的栏目：施工内容没填就只显示区域，不要拿「—」或者别的栏目顶上
             String a = r.area == null ? "" : r.area.trim();
             String c = r.content == null ? "" : r.content.trim();
