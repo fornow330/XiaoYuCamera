@@ -307,11 +307,17 @@ public class GalleryActivity extends Activity {
             boolean scanned = false;
             try {
                 Uri q = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                // DATE_TAKEN = 拍摄时间（毫秒），DATE_ADDED = 入库时间（秒）。
+                // 「今天拍了哪些」要按拍摄时间算：昨天拍的原图今天拿来加水印另存，
+                // 入库时间是今天、照片其实是昨天的。台账和日报都按拍摄时间，两边不同口径
+                // 就会出现「相册今日 8 张、台账今日 7 条」，对账时先怀疑数据丢了
                 String[] proj = Build.VERSION.SDK_INT >= 29
                         ? new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH,
-                        MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED}
+                        MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED,
+                        MediaStore.Images.Media.DATE_TAKEN}
                         : new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.DATA,
-                        MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED};
+                        MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED,
+                        MediaStore.Images.Media.DATE_TAKEN};
                 String where = Build.VERSION.SDK_INT >= 29
                         ? MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
                         : MediaStore.Images.Media.DATA + " LIKE ?";
@@ -341,14 +347,25 @@ public class GalleryActivity extends Activity {
                         if (wantSub != null && !wantSub.equals(sub)) continue;
                         // DATE_ADDED 是秒，转成毫秒，后面按今天切段
                         final long added = c.getLong(3) * 1000L;
+                        // 拍摄时间优先：截图、转码过的图没有 EXIF 拍摄时间（列值为 0 或干脆
+                        // 某些 ROM 不返回这一列），退回入库时间，至少不会把这类照片从「今天」里漏掉
+                        int ti = c.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN);
+                        long taken = 0L;
+                        if (ti >= 0) {
+                            try {
+                                taken = c.getLong(ti);
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                        final long stamp = taken > 0 ? taken : added;
                         // 「只看今天」：收工前只想过一遍今天拍的，以前得在整本相册里
-                        // 一天一天往上翻；这里直接按入库时间切掉更早的那些
-                        if (dayFromMs > 0 && added < dayFromMs) continue;
+                        // 一天一天往上翻；这里直接按拍摄时间切掉更早的那些
+                        if (dayFromMs > 0 && stamp < dayFromMs) continue;
                         long id = c.getLong(0);
                         li.add(ContentUris.withAppendedId(q, id));
                         String n = c.getString(2);
                         nm.add(n == null ? "" : n);
-                        tm.add(added);
+                        tm.add(stamp);   // 与台账、日报同一口径：这条属于哪一天看拍摄时间
                     }
                 }
                 scanned = true;
@@ -429,8 +446,8 @@ public class GalleryActivity extends Activity {
         names.addAll(nm);
         times.clear();
         times.addAll(tm);
-        // 当前这一批里今天入库的有几张：和台账标题「今日 N」同一口径，
-        // 现场收工前想知道「今天拍了多少」，不用再翻台账
+        // 当前这一批里今天拍的有几张：和台账标题「今日 N」同一口径（都按拍摄时间，
+        // 拿不到拍摄时间的图退回入库时间），现场收工前想知道「今天拍了多少」，不用再翻台账
         long dayStart0 = UiKit.dayStart(0);
         int tc = 0;
         for (long ts : times) if (ts >= dayStart0) tc++;
