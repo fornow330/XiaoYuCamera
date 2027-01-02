@@ -425,7 +425,22 @@ public class RecordListActivity extends Activity {
         empty.setVisibility(rows.isEmpty() ? View.VISIBLE :
                 (all.isEmpty() ? View.VISIBLE : View.GONE));
         if (rows.isEmpty() && !all.isEmpty()) {
-            empty.setText("没有匹配的记录，换个关键词或筛选条件");
+            // 筛到一档没有记录时，只写「没有匹配的记录」等于让人自己猜是档位筛空了还是数据没了。
+            // 按当前档位说一句该往哪点，比统一一句废话有用
+            boolean searching = query != null && !query.trim().isEmpty();
+            if (searching) {
+                empty.setText("没有匹配的记录，换个关键词或筛选条件");
+            } else if (scope == 3) {
+                empty.setText("昨天没有记录；点「今日」或「全部」看看");
+            } else if (scope == 4) {
+                empty.setText("台账里没有只有文字的补录记录，每条都带着照片");
+            } else if (scope == 5) {
+                empty.setText("最近 7 天没有记录；点「全部」看更早的");
+            } else if (projectFilter != null) {
+                empty.setText("「" + projectFilter + "」在这个范围里没有记录，点「全部」换范围试试");
+            } else {
+                empty.setText("没有匹配的记录，换个关键词或筛选条件");
+            }
         } else if (all.isEmpty() && !dead.isEmpty()) {
             // 记录都在，只是照片被删光了：以前这里照样写「还没有拍照记录」，
             // 看着像台账被清空了，其实标题上还挂着「已删 N」，点标题能清掉
@@ -1183,12 +1198,15 @@ public class RecordListActivity extends Activity {
                 if (!loc.isEmpty()) sb.append(sb.length() > 0 ? " · " : "").append(loc);
                 h.sub.setTextColor(UiKit.fgSub());
             }
-            h.sub.setText(sb.toString());
             if (!manual) {
-                // 把照片文件名（20261212_091000）挂在后面，一眼就能对上相册里那张
+                // 把照片文件名（20261212_091000）挂在后面，一眼就能对上相册里那张。
+                // 拼接放在同一次 setText 里：以前先 setText(项目/地点) 再 getText()+图名
+                // 设第二次，每行都多一次 measure/layout；项目、地点、问题全空时还会在
+                // 副标题开头留下「  · 」两个空格加一个点，看着像排版坏了
                 String fn = shortFileOf(r.file);
-                if (!fn.isEmpty()) h.sub.setText(h.sub.getText() + "  · 图 " + fn);
+                if (!fn.isEmpty()) sb.append(sb.length() > 0 ? "  · 图 " : "图 ").append(fn);
             }
+            h.sub.setText(sb);
             h.row.setBackgroundColor(pos % 2 == 0 ? UiKit.cardBg() : UiKit.rowAlt());
             return cv;
         }
