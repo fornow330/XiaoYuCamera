@@ -717,7 +717,9 @@ public class RecordListActivity extends Activity {
     private static String summaryOf(RecordStore.Rec r) {
         java.text.SimpleDateFormat f = SUMMARY_FMT.get();
         StringBuilder sb = new StringBuilder();
-        sb.append("时间：").append(f.format(new java.util.Date(r.ts))).append('\n');
+        // 时间戳缺失时别印 1970-01-01 / 1970-01-01 08:00，那看着像一条真记录
+        sb.append("时间：").append(r.ts > 0 ? f.format(new java.util.Date(r.ts))
+                : "缺失（这条记录没有时间戳）").append('\n');
         String pj = raw(r.project);
         if (!pj.isEmpty()) sb.append("项目：").append(pj).append('\n');
         String area = raw(r.area);
@@ -910,7 +912,8 @@ public class RecordListActivity extends Activity {
     private void detail(RecordStore.Rec r) {
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
         StringBuilder sb = new StringBuilder();
-        sb.append("时间：").append(f.format(new Date(r.ts))).append('\n');
+        sb.append("时间：").append(r.ts > 0 ? f.format(new Date(r.ts))
+                : "缺失（这条记录没有时间戳）").append('\n');
         // 栏目没填就留空，不要拿「—」顶上去：空着才是真的空
         sb.append("项目：").append(raw(r.project)).append('\n');
         sb.append("单位：").append(raw(r.unit)).append('\n');
@@ -1150,9 +1153,10 @@ public class RecordListActivity extends Activity {
             }
             RecordStore.Rec r = rows.get(pos);
             // 同一行的时间/日期共用一个 Date：滚动时每行原来要 new 两个 Date 对象
+            // 同上：没有时间戳的记录别在列表里显示成 1970 年那一行
             rowDate.setTime(r.ts);
-            h.day.setText(dayFmt.format(rowDate));
-            h.time.setText(timeFmt.format(rowDate));
+            h.day.setText(r.ts > 0 ? dayFmt.format(rowDate) : "--");
+            h.time.setText(r.ts > 0 ? timeFmt.format(rowDate) : "--");
             // 标题只拼真实填过的栏目：施工内容没填就只显示区域，不要拿「—」或者别的栏目顶上
             String a = r.area == null ? "" : r.area.trim();
             String c = r.content == null ? "" : r.content.trim();

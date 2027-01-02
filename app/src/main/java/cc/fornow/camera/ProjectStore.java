@@ -81,7 +81,7 @@ public class ProjectStore {
         return out;
     }
 
-    public static synchronized void save(Context c, List<P> list) {
+    public static synchronized boolean save(Context c, List<P> list) {
         JSONArray arr = new JSONArray();
         for (P p : list) {
             JSONObject o = new JSONObject();
@@ -101,12 +101,21 @@ public class ProjectStore {
         // apply() 是异步落盘，点完「锁定」马上被系统杀掉（或拔电池）时，这次写入可能还没
         // 落到磁盘上，再打开就变回「正常工程」，能拍到本不该再拍的工程里。
         // 项目表就这么几十条、几十 KB，commit() 同步写一次代价可以忽略，落盘有保证。
-        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
-                .putString(KEY, json).commit();
-        // 存完把缓存同步成刚写的内容：再读一次不必重新解析（apply 是异步落盘的，
-        // 这里缓存以「我们刚写的那份」为准，下次 load 读到的也是它）
-        cacheRaw = json;
-        cacheList = copy(list);
+        boolean ok;
+        try {
+            ok = c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                    .putString(KEY, json).commit();
+        } catch (Throwable t) {
+            ok = false;   // 存储满 / 目录不可写时 commit 也可能直接抛
+        }
+        // commit 返回 false = 没落到磁盘。以前不看这个返回值：界面和内存都显示「已锁定」，
+        // 重启回到正常工程，用户以为锁住了却还能拍到已经完工的工地。存失败就不动缓存，
+        // 让它跟磁盘保持一致，别让「读到的」比「存下的」多一份不存在的状态
+        if (ok) {
+            cacheRaw = json;
+            cacheList = copy(list);
+        }
+        return ok;
     }
 
     /** 把配置套到当前水印上 */
@@ -225,8 +234,13 @@ public class ProjectStore {
         P p = find(list, cfg);
         if (p == null) return false;
         if (p.state == st) return true;
+        int old = p.state;
         p.state = st;
-        save(c, list);
+        // 写不进去就回滚，别留一个「看着锁住了、重启又开了」的状态
+        if (!save(c, list)) {
+            p.state = old;
+            return false;
+        }
         return true;
     }
 

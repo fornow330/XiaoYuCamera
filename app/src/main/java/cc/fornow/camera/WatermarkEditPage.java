@@ -1129,7 +1129,11 @@ public class WatermarkEditPage extends LinearLayout {
                                 UiKit.hint(ctx, unlock ? "已解锁这个工程，可以接着拍"
                                         : archived ? "已取消归档，可以接着拍" : "已锁定：只能查不能拍");
                             } else {
-                                UiKit.hint(ctx, "当前配置没对上任何项目，先在项目里存一条");
+                                // 两种失败：配置对不上哪条项目 / 项目表写不进磁盘。以前一律说成
+                                // 前者，可存储满的时候用户去存新项目同样会失败，越弄越糊涂
+                                UiKit.hint(ctx, ProjectStore.current(ctx, cfg) == null
+                                        ? "当前配置没对上任何项目，先在项目里存一条"
+                                        : "没存住：项目表写不进磁盘，清一下手机空间再试");
                             }
                         })
                 .setNeutralButton("删除项目", (dg, w) -> askDeleteProject(list))
@@ -1159,7 +1163,11 @@ public class WatermarkEditPage extends LinearLayout {
                         }
                     }
                     list.add(ProjectStore.fromConfig(cfg, name));
-                    ProjectStore.save(ctx, list);
+                    // 存不进去（可用空间不足）时以前照样刷新列表、看着像加上了，退出就没了
+                    if (!ProjectStore.save(ctx, list)) {
+                        UiKit.hint(ctx, "项目没存住：项目表写不进磁盘了，清一下手机空间再试");
+                        return;
+                    }
                     rebuildList();
                     host.onCfgChanged();
                 })
@@ -1189,7 +1197,12 @@ public class WatermarkEditPage extends LinearLayout {
                             .setPositiveButton("删除", (d2, w2) -> {
                                 java.util.List<ProjectStore.P> l = ProjectStore.load(ctx);
                                 if (which >= 0 && which < l.size()) l.remove(which);
-                                ProjectStore.save(ctx, l);
+                                // 删是「不能撤销」的操作：写不进去就必须当场说，否则列表看着删了、
+                                // 重启又冒回来，用户会以为删不掉是 bug
+                                if (!ProjectStore.save(ctx, l)) {
+                                    UiKit.hint(ctx, "删除没生效：项目表写不进磁盘了，清一下手机空间再试");
+                                    return;
+                                }
                                 rebuildList();
                             })
                             .show();

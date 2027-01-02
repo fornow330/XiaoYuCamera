@@ -593,7 +593,10 @@ public class RecordStore {
         int i = 1;
         for (Rec r : all) {
             sb.append(i++).append(',')
-                    .append(csv(f.format(new Date(r.ts > 0 ? r.ts : System.currentTimeMillis())))).append(',')
+                    // 时间戳缺失时以前填成「导出这一刻」，CSV 上看着像刚拍的；可校验码算的是
+                    // timeText(0)，甲方拿这行时间去复算根本对不上，等于自己把签名毁了。
+                    // 缺就老实写「时间缺失」
+                    .append(r.ts > 0 ? csv(f.format(new Date(r.ts))) : "时间缺失").append(',')
                     .append(csv(r.project)).append(',')
                     .append(csv(r.unit)).append(',')
                     .append(csv(r.area)).append(',')
