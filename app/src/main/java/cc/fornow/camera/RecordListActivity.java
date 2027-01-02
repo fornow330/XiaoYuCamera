@@ -163,7 +163,7 @@ public class RecordListActivity extends Activity {
                 .getString(SP_PROJECT, "");
         if (projectFilter != null && projectFilter.trim().isEmpty()) projectFilter = null;
         scope = getSharedPreferences(SP_STATE, MODE_PRIVATE).getInt(SP_SCOPE, 0);
-        if (scope < 0 || scope > 4) scope = 0;   // 0全部 1今日 2有问题 3昨天 4补录
+        if (scope < 0 || scope > 5) scope = 0;   // 0全部 1今日 2有问题 3昨天 4补录 5近7天
         timeAsc = getSharedPreferences(SP_STATE, MODE_PRIVATE).getBoolean(SP_ASC, false);
 
         addChip(bar, "全部", () -> { scope = 0; projectFilter = null; saveFilterState(); applyFilter(); });
@@ -175,6 +175,9 @@ public class RecordListActivity extends Activity {
         // 「补录」= 没有照片、只有文字的记录。核账时要单独看这批（对不上照片的、
         // 需要补拍的都在里面），以前只能一条条点开看有没有「对应照片」
         addChip(bar, "补录", () -> { scope = 4; projectFilter = null; saveFilterState(); applyFilter(); });
+        // 「近 7 天」：相册早就有这一档（复盘最近一周），台账却没有，同一个人两个页面
+        // 数着不一样的档位；周会上要翻一周的照片和记录时，台账只能一档档点
+        addChip(bar, "近7天", () -> { scope = 5; projectFilter = null; saveFilterState(); applyFilter(); });
         addChip(bar, "项目", () -> pickProject());
         // 排序：现场复盘常要从最早那张往后看，默认新→旧；点一下换向，选了就记住
         orderBtn = UiKit.text(this, timeAsc ? "时间↑" : "时间↓", 12.5f, UiKit.fgSub(), false);
@@ -389,6 +392,8 @@ public class RecordListActivity extends Activity {
         rows.clear();
         long start = startOfToday();
         long startY = UiKit.dayStart(1);
+        // 与相册「近 7 天」同一口径：今天 0 点往前推 6 天（含今天共 7 天）
+        long start7 = UiKit.dayStart(6);
         // 多个关键词用空格隔开：现场想「3号楼 钢筋」这种交叉着找，
         // 以前整串当一个子串去匹配，中间只要有空格就一条都搜不到
         String q = query == null ? "" : query.trim().toLowerCase(Locale.US);
@@ -401,6 +406,7 @@ public class RecordListActivity extends Activity {
             // （file 空即补录）：这里若自己再加 trim，file 里带空格时会出现
             // 列表说它是补录、行内却显示有图名的自相矛盾
             if (scope == 4 && r.file != null && !r.file.isEmpty()) continue;
+            if (scope == 5 && r.ts < start7) continue;
             if (projectFilter != null && !projectFilter.equals(
                     r.project == null ? "" : r.project.trim())) continue;
             if (tokens.length > 0) {
@@ -432,7 +438,7 @@ public class RecordListActivity extends Activity {
         // 筛选按钮高亮
         for (int i = 0; i < chips.size(); i++) {
             TextView t = chips.get(i);
-            if (i < 5) {
+            if (i < 6) {
                 boolean on = (scope == i);
                 t.setTextColor(on ? UiKit.link() : UiKit.fgSub());
                 t.setBackground(UiKit.round(on ? UiKit.chipSelBg() : UiKit.chipBg(), d(11)));
